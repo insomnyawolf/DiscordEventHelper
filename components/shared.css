@@ -1,0 +1,12 @@
+:host { font-family: system-ui, sans-serif; }
+
+button {
+  font: inherit;
+  padding: .5em 1em;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+button:hover { background: #1d4ed8; }

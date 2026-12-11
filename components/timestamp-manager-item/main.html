@@ -1,0 +1,58 @@
+<section>
+    <div class="slot-card bg-discord-bg/60 border border-discord-border rounded-lg p-3.5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+            <strong data-ref="title" class="text-sm text-white"></strong>
+            <button data-ref="removeBtn" type="button"
+                class="px-2.5 py-1 rounded-md text-xs font-medium text-discord-red hover:bg-discord-red/20 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Remove
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="text-xs text-discord-muted">Label
+                <input data-ref="label" type="text"
+                    class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-discord-blurple">
+            </label>
+            <label class="text-xs text-discord-muted">Mode
+                <select data-ref="Mode"
+                    class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-discord-blurple">
+                    <option value="fixed">Fixed date/time</option>
+                    <option value="relative">Relative to slot</option>
+                </select>
+            </label>
+        </div>
+
+        <!-- Fixed mode -->
+        <label data-ref="FixedGroup" class="text-xs text-discord-muted">Date &amp; time
+            <input data-ref="datetime" type="datetime-local"
+                class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-discord-blurple">
+        </label>
+
+        <!-- Relative mode -->
+        <div data-ref="RelativeGroup" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <label class="col-span-2 sm:col-span-1 text-xs text-discord-muted">From
+                <select data-ref="reference"
+                    class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-2 py-2 text-sm text-white"></select>
+            </label>
+            <label class="text-xs text-discord-muted">Direction
+                <select data-ref="sign"
+                    class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-2 py-2 text-sm text-white">
+                    <option value="+">+ After</option>
+                    <option value="-">− Before</option>
+                </select>
+            </label>
+            <label class="text-xs text-discord-muted">Hours
+                <input data-ref="hours" type="number" min="0" step="1"
+                    class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-2 py-2 text-sm text-white">
+            </label>
+            <label class="text-xs text-discord-muted">Minutes
+                <input data-ref="minutes" type="number" min="0" max="59" step="1"
+                    class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-2 py-2 text-sm text-white">
+            </label>
+            <label class="col-span-2 sm:col-span-4 text-xs text-discord-muted">Result
+                <input data-ref="computed" type="datetime-local" disabled
+                    class="mt-1 w-full bg-discord-bg border border-discord-border rounded-lg px-3 py-2 text-sm text-discord-muted">
+            </label>
+        </div>
+    </div>
+</section>

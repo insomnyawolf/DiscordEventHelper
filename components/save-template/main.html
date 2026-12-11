@@ -1,0 +1,24 @@
+<div id="saveTemplateModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div class="bg-discord-surface border border-discord-border rounded-xl max-w-md w-full p-6 shadow-2xl">
+        <h3 class="text-lg font-bold text-white mb-2">Save Custom Template</h3>
+        <p class="text-xs text-discord-muted mb-4">Save your current base format and timestamp slots to your browser
+            so
+            you can reuse or export them later.</p>
+        <label for="customTemplateNameInput"
+            class="block text-xs font-semibold uppercase tracking-wider text-discord-muted mb-1.5">Template
+            Name</label>
+        <input id="customTemplateNameInput" type="text" placeholder="e.g., Friday Raid Night"
+            class="w-full bg-discord-input border border-discord-border rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-discord-blurple mb-5" />
+        <div class="flex justify-end gap-3">
+            <button id="saveTemplateCancelBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-discord-elevated hover:bg-discord-border text-discord-text transition">
+                Cancel
+            </button>
+            <button id="saveTemplateConfirmBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-discord-blurple hover:bg-discord-blurpleHover text-white transition">
+                Save Template
+            </button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,65 @@
+/** @template {Record<string, HTMLElement>} [RefDictionary=Record<string, HTMLElement>] */
+
+export default class Component extends HTMLElement {
+  /** @type {HTMLTemplateElement | null} set by define.js for each component */
+  static template = null;
+
+  #Rendered = false;
+  /** @type {RefDictionary} */
+  #DataRef = {};
+
+  /** Render once, on first need (connect, $ query, refs access) */
+  Render() {
+    if (this.#Rendered) return;
+    this.#Rendered = true;
+
+    const template = /** @type {typeof Component} */ (this.constructor).template;
+    if (!template) throw new Error(`<${this.localName}> has no template. Was it registered with define()?`);
+
+    if (!template.content.querySelector('slot') && this.children.length) {
+      console.warn(`<${this.localName}> has children but no <slot>. Did you write <${this.localName}/>?`, this);
+    }
+
+    const content = /** @type {DocumentFragment} */ (template.content.cloneNode(true));
+    FillSlots(content, [...this.childNodes]);
+    this.replaceChildren(content);
+
+    this.#CollectRefs();
+    this.ComponentReady();
+  }
+
+  /** One-time setup hook: override in your component */
+  ComponentReady() { }
+
+  get DataRef() { this.Render(); return this.#DataRef; }
+
+  $(sel) { this.Render(); return this.querySelector(sel); }
+  $$(sel) { this.Render(); return this.querySelectorAll(sel); }
+
+  Emit(type, detail) {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true }));
+  }
+
+  connectedCallback() {
+    this.Render();
+  }
+
+  #CollectRefs() {
+    for (const el of this.querySelectorAll('[data-ref]')) {
+      let owner = el.parentElement;
+      while (owner && !owner.localName.includes('-')) owner = owner.parentElement;
+      if (owner === this) this.#DataRef[/** @type {HTMLElement} */(el).dataset.ref] = el;
+    }
+  }
+}
+
+// Emulated <slot>: move the element's original children into place
+function FillSlots(fragment, children) {
+  for (const slot of fragment.querySelectorAll('slot')) {
+    const name = slot.getAttribute('name');
+    const matches = children.filter(n =>
+      name ? n.nodeType === 1 && n.getAttribute('slot') === name
+        : !(n.nodeType === 1 && n.hasAttribute('slot')));
+    slot.replaceWith(...(matches.length ? matches : slot.childNodes));
+  }
+}

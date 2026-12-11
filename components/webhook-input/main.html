@@ -1,0 +1,53 @@
+<section class="bg-discord-surface border border-discord-border rounded-xl p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                <span>1. Webhook Connection</span>
+            </h2>
+            <p class="text-xs text-discord-muted mt-0.5">Stored strictly in your browser's <code
+                    class="discord-inline-code">localStorage</code> — never hardcoded.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="copySetupLinkBtn" type="button"
+                title="Generate a private URL with #webhook=... so fellow organizers can auto-import it in one click"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-discord-elevated hover:bg-discord-border text-discord-text border border-discord-border transition">
+                <svg class="w-3.5 h-3.5 text-discord-blurple" fill="none" stroke="currentColor" stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                Copy Setup Link
+            </button>
+            <button id="clearWebhookBtn" type="button"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-discord-muted hover:text-discord-red hover:bg-discord-bg transition">
+                Reset
+            </button>
+        </div>
+    </div>
+    <div class="relative flex items-center">
+        <input id="webhookInput" type="password" autocomplete="off" spellcheck="false"
+            placeholder="https://discord.com/api/webhooks/..."
+            class="w-full bg-discord-input border border-discord-border rounded-lg pl-3.5 pr-11 py-2.5 text-sm font-mono text-white placeholder-discord-faint focus:outline-none focus:border-discord-blurple transition" />
+        <button id="toggleWebhookVisBtn" type="button" aria-label="Toggle webhook visibility"
+            class="absolute right-2.5 p-1.5 rounded-md text-discord-muted hover:text-white transition">
+            <!-- Eye Icon -->
+            <svg id="eyeOpenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <svg id="eyeClosedIcon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+            </svg>
+        </button>
+    </div>
+    <p class="text-[11px] text-discord-faint mt-2">
+        Tip: <strong class="text-discord-muted">Copy Setup Link</strong> encodes your webhook into the URL
+        hash (<code class="discord-inline-code">#webhook=...</code>). When another organizer opens it, the
+        page saves it locally
+        and strips it from their address bar.
+    </p>
+</section>

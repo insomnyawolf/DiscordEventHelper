@@ -1,0 +1,80 @@
+<section class="bg-discord-surface border border-discord-border rounded-xl p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">3. Base Format &amp; Templates
+            </h2>
+            <p class="text-xs text-discord-muted mt-0.5">Edit the announcement template or switch between
+                presets.</p>
+        </div>
+
+        <!-- Template Controls -->
+        <div class="flex flex-wrap items-center gap-1.5">
+            <button id="openSaveTemplateBtn" type="button"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-discord-blurple hover:bg-discord-blurpleHover text-white transition">
+                Save Preset
+            </button>
+            <button id="exportTemplatesBtn" type="button" title="Export custom templates as JSON"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-discord-elevated hover:bg-discord-border text-discord-text border border-discord-border transition">
+                Export JSON
+            </button>
+            <button id="importTemplatesBtn" type="button" title="Import templates from JSON"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-discord-elevated hover:bg-discord-border text-discord-text border border-discord-border transition">
+                Import JSON
+            </button>
+        </div>
+    </div>
+
+    <!-- Preset Selector Bar -->
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+        <select id="templateSelect"
+            class="flex-1 min-w-[200px] bg-discord-input border border-discord-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-discord-blurple"></select>
+        <button id="renameCustomTemplateBtn" type="button"
+            class="hidden px-3 py-2 rounded-lg text-xs font-medium bg-discord-elevated hover:bg-discord-border text-discord-text border border-discord-border transition">
+            Rename
+        </button>
+        <button id="deleteCustomTemplateBtn" type="button"
+            class="hidden px-3 py-2 rounded-lg text-xs font-medium bg-discord-elevated hover:bg-discord-red/20 text-discord-red border border-discord-border transition">
+            Delete
+        </button>
+    </div>
+
+    <!-- Quick Placeholder Insert Chips -->
+    <div id="placeholderChips" class="flex flex-wrap items-center gap-1.5 mb-2.5">
+        <span class="text-[11px] text-discord-faint mr-1">Insert tag:</span>
+    </div>
+
+    <!-- Base Format Textarea -->
+    <textarea id="templateTextarea" rows="9" spellcheck="true" placeholder="Write your Discord message template here..."
+        class="w-full bg-discord-input border border-discord-border rounded-lg p-3.5 text-sm font-mono text-white leading-relaxed focus:outline-none focus:border-discord-blurple transition"></textarea>
+
+    <!-- Rich Embed Options -->
+    <div class="mt-4 pt-4 border-t border-discord-border/60">
+        <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                <input id="embedToggle" type="checkbox" class="w-4 h-4 rounded accent-discord-blurple cursor-pointer" />
+                <span class="text-sm font-semibold text-white">Send as Rich Embed</span>
+            </label>
+            <span class="text-xs text-discord-faint">Optional colored card layout</span>
+        </div>
+
+        <div id="embedOptionsPanel"
+            class="hidden mt-3 grid grid-cols-1 sm:grid-cols-12 gap-3 bg-discord-bg/70 p-3.5 rounded-lg border border-discord-border">
+            <div class="sm:col-span-9">
+                <label for="embedTitleInput" class="block text-xs font-medium text-discord-muted mb-1">Embed
+                    Title</label>
+                <input id="embedTitleInput" type="text" placeholder="e.g., Community Event Schedule"
+                    class="w-full bg-discord-surface border border-discord-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-discord-blurple" />
+            </div>
+            <div class="sm:col-span-3">
+                <label for="embedColorInput" class="block text-xs font-medium text-discord-muted mb-1">Accent
+                    Color</label>
+                <div
+                    class="flex items-center gap-2 bg-discord-surface border border-discord-border rounded-lg px-2.5 py-1.5">
+                    <input id="embedColorInput" type="color" value="#5865f2"
+                        class="w-7 h-6 bg-transparent border-0 cursor-pointer rounded" />
+                    <span id="embedColorHex" class="text-xs font-mono text-discord-muted">#5865F2</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

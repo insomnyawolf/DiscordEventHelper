@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Discord Event Poster — Organizer Tool</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./styles/tailwind.js"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="./styles/discord.css">
+</head>
+
+<body
+    class="bg-discord-bg text-discord-text font-sans min-h-screen flex flex-col selection:bg-discord-blurple selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer"
+        class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Confirmation Modal (Replaces native confirm()) -->
+    <confirm-modal></confirm-modal>
+
+
+    <!-- Save / Rename Custom Template Modal -->
+    <save-template></save-template>
+
+    <!-- Hidden File Input for JSON Template Import -->
+    <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+
+    <!-- Top Navigation Header -->
+    <navigation-bar></navigation-bar>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN: Configuration, Timestamps & Base Format (7 cols on lg) -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+
+            <!-- 3. Base Format & Template System -->
+            <template-system></template-system>
+
+            <!-- 2. Dynamic Timestamp Manager -->
+            <timestamp-manager></timestamp-manager>
+
+        </div>
+
+        <!-- RIGHT COLUMN: Live Discord Preview & Send Controls (5 cols on lg) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 flex flex-col gap-5">
+
+
+            <live-preview></live-preview>
+
+            <!-- 1. Webhook Management Card -->
+            <webhook-input></webhook-input>
+        </div>
+    </main>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./components/main.js"></script>
+    <!-- <script src="./functionality.js"></script> -->
+</body>
+
+</html>
