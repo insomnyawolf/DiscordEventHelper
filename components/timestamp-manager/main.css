@@ -1,0 +1,97 @@
+timestamp-manager {
+  .card {
+    background: var(--discord-surface);
+    border: 1px solid var(--discord-border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--discord-text);
+  }
+
+  .subtitle {
+    margin: 0.125rem 0 0;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  .style-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .style-picker label {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .style-picker select {
+    margin-top: 0;
+    width: auto;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  [data-ref="timestampList"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .footer {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in srgb, var(--discord-border) 60%, transparent);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .btn-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--discord-elevated);
+    color: var(--discord-text);
+    border: 1px solid var(--discord-border);
+    transition: background-color 150ms;
+  }
+
+  .btn-add:hover {
+    background: var(--discord-border);
+  }
+
+  .btn-add svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--discord-green);
+  }
+
+  .hint {
+    font-size: 11px;
+    color: var(--discord-faint);
+  }
+}

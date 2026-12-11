@@ -1,5 +1,21 @@
 :host { font-family: system-ui, sans-serif; }
 
+:root {
+  --discord-bg: #313338;
+  --discord-surface: #2b2d31;
+  --discord-elevated: #383a40;
+  --discord-input: #1e1f22;
+  --discord-border: #3f4147;
+  --discord-text: #ffffff;
+  --discord-muted: #949ba4;
+  --discord-faint: #72767d;
+  --discord-blurple: #5865f2;
+  --discord-blurple-hover: #4752c4;
+  --discord-green: #23a55a;
+  --discord-yellow: #f0b232;
+  --discord-red: #f23f42;
+}
+
 button {
   font: inherit;
   padding: .5em 1em;
@@ -10,3 +26,37 @@ button {
   cursor: pointer;
 }
 button:hover { background: #1d4ed8; }
+
+:is(webhook-input, live-preview, confirm-modal, save-template, timestamp-manager, timestamp-manager-item, template-system) {
+  label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  input:not([type="checkbox"]):not([type="color"]),
+  select,
+  textarea {
+    margin-top: 0.25rem;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--discord-input);
+    border: 1px solid var(--discord-border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--discord-text);
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--discord-blurple);
+  }
+
+  input:disabled {
+    background: var(--discord-bg);
+    color: var(--discord-muted);
+  }
+}

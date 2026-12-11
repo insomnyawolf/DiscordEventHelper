@@ -1,17 +1,13 @@
-<section class="bg-discord-surface border border-discord-border rounded-xl p-5 shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+<section class="card">
+    <div class="header">
         <div>
-            <h2 class="text-sm font-bold uppercase tracking-wider text-white">2. Event Timestamps</h2>
-            <p class="text-xs text-discord-muted mt-0.5">Pick dates in your local time; Discord converts
-                them
-                automatically for every reader.</p>
+            <h2>2. Event Timestamps</h2>
+            <p class="subtitle">Pick dates in your local time; Discord converts them automatically for every reader.</p>
         </div>
 
-        <div class="flex items-center gap-2">
-            <label for="defaultStyleSelect" class="text-xs text-discord-muted font-medium">Default
-                Style:</label>
-            <select id="defaultStyleSelect"
-                class="bg-discord-input border border-discord-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-discord-blurple">
+        <div class="style-picker">
+            <label for="defaultStyleSelect">Default Style:</label>
+            <select id="defaultStyleSelect">
                 <option value="F">F — Full Date &amp; Time</option>
                 <option value="f" selected>f — Short Date &amp; Time</option>
                 <option value="t">t — Short Time Only</option>
@@ -22,20 +18,15 @@
     </div>
 
     <!-- Timestamp Slots Container -->
-    <div data-ref="timestampList" class="flex flex-col gap-3">
+    <div data-ref="timestampList"></div>
 
-    </div>
-
-    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-discord-border/60">
-        <button data-ref="addTimestampBtn" type="button"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-discord-elevated hover:bg-discord-border text-white border border-discord-border transition">
-            <svg class="w-4 h-4 text-discord-green" fill="none" stroke="currentColor" stroke-width="2.5"
-                viewBox="0 0 24 24">
+    <div class="footer">
+        <button data-ref="addTimestampBtn" type="button" class="btn-add">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
             Add Timestamp Slot
         </button>
-        <span class="text-[11px] text-discord-faint">Override any tag's style inline, e.g. <code
-                class="discord-inline-code">{t2:R}</code> or <code class="discord-inline-code">{t1:t}</code></span>
+        <span class="hint">Override any tag's style inline, e.g. <code class="discord-inline-code">{t2:R}</code> or <code class="discord-inline-code">{t1:t}</code></span>
     </div>
 </section>

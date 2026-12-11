@@ -1,0 +1,58 @@
+timestamp-manager-item {
+  .slot-card {
+    background: color-mix(in srgb, var(--discord-bg) 60%, transparent);
+    border: 1px solid var(--discord-border);
+    border-radius: 0.5rem;
+    padding: 0.875rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .slot-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .slot-header strong {
+    font-size: 0.875rem;
+    color: var(--discord-text);
+  }
+
+  .btn-danger {
+    padding: 0.25rem 0.625rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: transparent;
+    color: var(--discord-red);
+    transition: background-color 150ms;
+  }
+
+  .btn-danger:hover {
+    background: color-mix(in srgb, var(--discord-red) 20%, transparent);
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.5rem;
+  }
+
+  [data-ref="RelativeGroup"] {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+  }
+
+  [data-ref="RelativeGroup"] .full {
+    grid-column: 1 / -1;
+  }
+}

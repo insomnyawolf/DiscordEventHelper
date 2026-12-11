@@ -1,25 +1,24 @@
-<header class="bg-discord-surface border-b border-discord-border sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-discord-blurple flex items-center justify-center shadow-md shrink-0">
+<header>
+    <div class="nav-inner">
+        <div class="brand">
+            <div class="brand-icon">
                 <!-- Calendar / Megaphone SVG Icon -->
-                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
             </div>
             <div>
-                <h1 class="text-base sm:text-lg font-bold text-white leading-tight">Discord Event Poster</h1>
-                <p class="text-xs text-discord-muted">Zero-backend static organizer tool &bull; Local timezone:
-                    <span id="localTzBadge" class="text-discord-text font-medium"></span>
+                <h1>Discord Event Poster</h1>
+                <p class="subtitle">Zero-backend static organizer tool &bull; Local timezone:
+                    <span id="localTzBadge"></span>
                 </p>
             </div>
         </div>
 
-        <div class="flex items-center gap-2">
-            <span id="webhookStatusPill"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-discord-bg border border-discord-border text-discord-muted">
-                <span id="webhookStatusDot" class="w-2 h-2 rounded-full bg-discord-yellow"></span>
+        <div>
+            <span id="webhookStatusPill">
+                <span id="webhookStatusDot"></span>
                 <span id="webhookStatusText">No Webhook Set</span>
             </span>
         </div>

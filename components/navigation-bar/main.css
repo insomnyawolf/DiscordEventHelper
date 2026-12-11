@@ -1,0 +1,83 @@
+navigation-bar {
+  header {
+    background: var(--discord-surface);
+    border-bottom: 1px solid var(--discord-border);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .nav-inner {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0.875rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .brand-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.75rem;
+    background: var(--discord-blurple);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.25);
+  }
+
+  .brand-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--discord-text);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--discord-text);
+    line-height: 1.25;
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  #localTzBadge {
+    color: var(--discord-text);
+    font-weight: 500;
+  }
+
+  #webhookStatusPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: var(--discord-bg);
+    border: 1px solid var(--discord-border);
+    color: var(--discord-muted);
+  }
+
+  #webhookStatusDot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--discord-yellow);
+  }
+}
