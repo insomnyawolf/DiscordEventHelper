@@ -21,23 +21,23 @@
         </div>
     </div>
 
-    <div class="flex flex-wrap gap-3">
-        <label>Mode
-            <select data-ref="Mode">
+    <div class="flex">
+        <label class="flex flex-col gap-1 text-xs text-discord-muted">Mode
+            <select data-ref="Mode" class="!w-21">
                 <option value="fixed">Fixed</option>
                 <option value="relative">Relative</option>
             </select>
         </label>
 
         <!-- Fixed mode -->
-        <label data-ref="FixedGroup">Date & time
+        <label data-ref="FixedGroup" class="flex flex-col gap-1 text-xs text-discord-muted">Date & time
             <input data-ref="DateTimeInput" type="datetime-local">
         </label>
 
         <!-- Relative mode -->
         <div data-ref="RelativeGroup" class="virtual">
-            <label>From
-                <select data-ref="Reference"></select>
+            <label class="flex flex-col gap-1 text-xs text-discord-muted">From
+                <select data-ref="Reference" class="!w-22"></select>
             </label>
 
 
