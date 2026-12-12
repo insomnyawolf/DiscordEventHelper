@@ -1,3 +1,5 @@
+[hidden] { display: none !important; }
+
 :host { font-family: system-ui, sans-serif; }
 
 :root {

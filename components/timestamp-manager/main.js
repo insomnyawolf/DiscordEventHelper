@@ -10,7 +10,6 @@ export default class extends Component {
     /** @type {Slot[]} slots */
     Slots = [];
 
-    // When componrnt is ready
     ComponentReady() {
         this.childrenDom = this.DataRef.timestampList;
         this.DataRef.addTimestampBtn.addEventListener('click', () => this.AddSlot());
@@ -29,26 +28,24 @@ export default class extends Component {
         return 't' + n;
     }
 
-    // 1. Runs when the element is added to the page (after the template is rendered)
     AddSlot() {
         const newId = this.GetNextSlotId(this.Slots);
         const lastSlot = this.Slots[this.Slots.length - 1];
 
         /** @type {Slot} */
         const item = document.createElement('timestamp-manager-item');
+        item.SlotID = newId;
+        item.Manager = this;
 
         this.childrenDom.appendChild(item);
 
-        item.Manager = this;
-
-        item.SlotID = newId;
         item.Label = 'Slot ' + newId.toUpperCase();
         item.DatetimeLocal = '';
+        item.InputDate = new Date();
         item.Mode = lastSlot ? 'relative' : 'fixed';
-        item.OffsetMinutes= lastSlot ? 60 : 0;
+        item.OffsetMinutes = lastSlot ? 60 : 0;
 
         this.Slots.push(item);
-
     }
 
     /** @param {Slot} Slot */
@@ -57,10 +54,9 @@ export default class extends Component {
         this.Slots = this.Slots.filter(i => i !== Slot);
 
         for (const s of this.Slots) {
-            if (s.ReferenceSlot === Slot)
-            {
+            if (s.ReferenceSlot === Slot) {
                 s.Mode = "fixed";
-                s.ChangeRelativeSlot(undefined)
+                s.ReferenceSlot = undefined;
             }
         }
     }

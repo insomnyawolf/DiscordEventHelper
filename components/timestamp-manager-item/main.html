@@ -2,7 +2,7 @@
     <div class="slot-card">
         <div class="slot-header">
             <strong data-ref="title"></strong>
-            <button data-ref="removeBtn" type="button" class="btn-danger">
+            <button data-ref="RemoveSlot" type="button" class="btn-danger">
                 Remove
             </button>
         </div>
@@ -20,9 +20,11 @@
         </div>
 
         <!-- Fixed mode -->
-        <label data-ref="FixedGroup">Date &amp; time
-            <input data-ref="datetime" type="datetime-local">
-        </label>
+        <div data-ref="FixedGroup">
+            <label>Date & time
+                <input data-ref="DateTimeInput" type="datetime-local">
+            </label>
+        </div>
 
         <!-- Relative mode -->
         <div data-ref="RelativeGroup">
@@ -30,19 +32,19 @@
                 <select data-ref="reference"></select>
             </label>
             <label>Direction
-                <select data-ref="sign">
-                    <option value="+">+ After</option>
-                    <option value="-">− Before</option>
+                <select data-ref="OffsetSignSelect">
+                    <option value="+1">+ After</option>
+                    <option value="-1">- Before</option>
                 </select>
             </label>
             <label>Hours
-                <input data-ref="hours" type="number" min="0" step="1">
+                <input data-ref="OffsetHours" type="number" min="0" step="1">
             </label>
             <label>Minutes
-                <input data-ref="minutes" type="number" min="0" max="59" step="1">
+                <input data-ref="OffsetMinutes" type="number" min="0" max="59" step="1">
             </label>
             <label class="full">Result
-                <input data-ref="computed" type="datetime-local" disabled>
+                <input data-ref="FinalDate" type="datetime-local" disabled>
             </label>
         </div>
     </div>

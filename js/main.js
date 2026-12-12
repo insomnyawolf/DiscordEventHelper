@@ -2,7 +2,7 @@
 import {
   recomputeRelativeTimestamps,
 } from './timestamps.js';
-import { cloneSlots, DEFAULT_PRESETS, getAllPresets } from './presets.js';
+import { getAllPresets } from './presets.js';
 import {
   buildWebhookPayload,
   postWebhookPayload,
@@ -11,43 +11,12 @@ import {
   STORAGE_WEBHOOK_KEY
 } from './webhook.js';
 
-function createDefaultState() {
-  const first = DEFAULT_PRESETS[0];
-  return {
-    selectedPresetId: first.id,
-    customPresets: [],
-    template: first.template,
-    globalFormat: first.globalFormat,
-    embedMode: first.embedMode,
-    embedTitle: first.embedTitle,
-    embedColor: first.embedColor,
-    slots: cloneSlots(first.slots),
-    rawPreview: false
-  };
-}
-
-let state = createDefaultState();
-
-function getEl(id) {
-  return document.getElementById(id);
-}
 
 function setStatus(message, isError) {
   const box = getEl('statusBox');
   if (!box) return;
   box.textContent = message;
   box.style.color = isError ? '#ed4245' : '#57f287';
-}
-
-function syncRelativeInputsInPlace() {
-  for (const slot of state.slots) {
-    const dtInput = document.querySelector('[data-slot-datetime="' + slot.id + '"]');
-    if (dtInput && dtInput.value !== (slot.datetimeLocal || '')) {
-      dtInput.value = slot.datetimeLocal || '';
-    }
-  }
-  renderPreview();
-  saveState();
 }
 
 function renderPreview() {
@@ -86,127 +55,8 @@ function renderPresetSelect() {
   }
 }
 
-function applyPresetById(presetId) {
-  const preset = getAllPresets(state.customPresets).find(function (p) {
-    return p.id === presetId;
-  });
-  if (!preset) return;
 
-  state.selectedPresetId = preset.id;
-  state.template = preset.template || '';
-  state.globalFormat = preset.globalFormat || 'F';
-  state.embedMode = Boolean(preset.embedMode);
-  state.embedTitle = preset.embedTitle || '';
-  state.embedColor = preset.embedColor || '#5865f2';
-  state.slots = cloneSlots(preset.slots);
 
-  syncControlsFromState();
-  renderSlots();
-  renderPreview();
-  saveState();
-}
-
-function saveCurrentAsPreset() {
-  const name = window.prompt('Preset name:');
-  if (!name || !name.trim()) return;
-
-  const cleanName = name.trim();
-  const id = 'custom-' + Date.now();
-  const newPreset = {
-    id: id,
-    name: cleanName,
-    template: state.template,
-    globalFormat: state.globalFormat,
-    embedMode: state.embedMode,
-    embedTitle: state.embedTitle,
-    embedColor: state.embedColor,
-    slots: cloneSlots(state.slots)
-  };
-
-  state.customPresets.push(newPreset);
-  state.selectedPresetId = id;
-  renderPresetSelect();
-  saveState();
-  setStatus('Saved preset "' + cleanName + '".', false);
-}
-
-function renameCurrentPreset() {
-  const custom = state.customPresets.find(function (p) {
-    return p.id === state.selectedPresetId;
-  });
-  if (!custom) {
-    setStatus('Built-in presets cannot be renamed.', true);
-    return;
-  }
-  const nextName = window.prompt('New preset name:', custom.name);
-  if (!nextName || !nextName.trim()) return;
-  custom.name = nextName.trim();
-  renderPresetSelect();
-  saveState();
-  setStatus('Renamed preset.', false);
-}
-
-function deleteCurrentPreset() {
-  const idx = state.customPresets.findIndex(function (p) {
-    return p.id === state.selectedPresetId;
-  });
-  if (idx === -1) {
-    setStatus('Only custom presets can be deleted.', true);
-    return;
-  }
-  state.customPresets.splice(idx, 1);
-  state.selectedPresetId = DEFAULT_PRESETS[0].id;
-  renderPresetSelect();
-  saveState();
-  setStatus('Deleted custom preset.', false);
-}
-
-function exportTemplatesJson() {
-  const data = {
-    exportedAt: new Date().toISOString(),
-    customPresets: state.customPresets
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'discord-event-templates.json';
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function importTemplatesJson(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function () {
-    try {
-      const parsed = JSON.parse(String(reader.result || '{}'));
-      const incoming = Array.isArray(parsed.customPresets) ? parsed.customPresets : [];
-
-      for (const item of incoming) {
-        if (!item || !item.name) continue;
-        state.customPresets.push({
-          id: 'imported-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          name: String(item.name),
-          template: String(item.template || ''),
-          globalFormat: String(item.globalFormat || 'F'),
-          embedMode: Boolean(item.embedMode),
-          embedTitle: String(item.embedTitle || ''),
-          embedColor: String(item.embedColor || '#5865f2'),
-          slots: cloneSlots(item.slots)
-        });
-      }
-
-      renderPresetSelect();
-      saveState();
-      setStatus('Imported templates successfully.', false);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      setStatus('Invalid JSON file: ' + message, true);
-    }
-  };
-  reader.readAsText(file);
-}
 
 function loadWebhookFromHashOrStorage() {
   const hash = window.location.hash || '';
@@ -259,19 +109,6 @@ function saveState() {
   }
 }
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_STATE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    state = Object.assign(createDefaultState(), parsed, {
-      slots: cloneSlots(parsed.slots),
-      customPresets: Array.isArray(parsed.customPresets) ? parsed.customPresets : []
-    });
-  } catch {
-    state = createDefaultState();
-  }
-}
 
 function syncControlsFromState() {
   const templateEl = getEl('templateText');
