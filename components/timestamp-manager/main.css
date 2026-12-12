@@ -1,12 +1,4 @@
 timestamp-manager {
-  .card {
-    background: var(--discord-surface);
-    border: 1px solid var(--discord-border);
-    border-radius: 0.75rem;
-    padding: 1.25rem;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
-  }
-
   .header {
     display: flex;
     flex-wrap: wrap;

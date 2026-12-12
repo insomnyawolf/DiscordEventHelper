@@ -263,7 +263,6 @@ async function init() {
       showToast('Please enter at least one Discord webhook URL.', true);
       return;
     }
-    livePreview.setSending(true);
     try {
       const state = getCurrentState();
       const editUrl = targets.some(t => t.includeTemplateLink)
@@ -280,8 +279,6 @@ async function init() {
       showToast(`Message sent to ${label}!`);
     } catch (err) {
       showToast(`Failed to send: ${err.message}`, true);
-    } finally {
-      livePreview.setSending(false);
     }
   });
 }

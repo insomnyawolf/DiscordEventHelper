@@ -81,6 +81,10 @@ live-preview {
     gap: 0.875rem;
   }
 
+  #renderedPreviewPane.hidden {
+    display: none;
+  }
+
   .bot-avatar {
     width: 2.5rem;
     height: 2.5rem;
@@ -213,47 +217,14 @@ live-preview {
     flex-shrink: 0;
   }
 
-  .footer {
-    padding: 1rem;
-    background: var(--discord-surface);
-    border-top: 1px solid var(--discord-border);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.625rem;
-  }
-
-  #sendDiscordBtn {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.625rem 1rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    background: var(--discord-blurple);
-    color: var(--discord-text);
-  }
-
-  #sendDiscordBtn:hover {
-    background: var(--discord-blurple-hover);
-  }
-
-  #sendDiscordBtn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
   #copyMarkdownBtn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
-    padding: 0.625rem 0.875rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
     font-weight: 500;
     background: var(--discord-elevated);
     color: var(--discord-text);
@@ -264,8 +235,8 @@ live-preview {
     background: var(--discord-border);
   }
 
-  .footer svg {
-    width: 1rem;
-    height: 1rem;
+  #copyMarkdownBtn svg {
+    width: 0.875rem;
+    height: 0.875rem;
   }
 }

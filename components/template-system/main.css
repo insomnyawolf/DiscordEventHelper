@@ -1,5 +1,11 @@
 template-system {
+  display: flex;
+  flex-direction: column;
+
   .card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     background: var(--discord-surface);
     border: 1px solid var(--discord-border);
     border-radius: 0.75rem;
@@ -107,6 +113,8 @@ template-system {
   }
 
   #templateTextarea {
+    flex: 1;
+    min-height: 220px;
     margin-top: 0;
     padding: 0.875rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

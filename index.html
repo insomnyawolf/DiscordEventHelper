@@ -38,16 +38,11 @@
     <navigation-bar></navigation-bar>
 
     <!-- Main Workspace -->
-    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-        <!-- COLUMN 1: Template -->
+        <!-- COLUMN 1: Rich Data (Timestamps & Embeds) -->
         <div class="lg:col-span-4 flex flex-col gap-6">
-            <template-system></template-system>
-        </div>
-
-        <!-- COLUMN 2: Rich Data (Timestamps & Embeds) -->
-        <div class="lg:col-span-4 flex flex-col gap-6">
-            <details open class="bg-discord-surface border border-discord-border rounded-xl p-4">
+            <details class="bg-discord-surface border border-discord-border rounded-xl p-4">
                 <summary class="text-sm font-bold uppercase tracking-wider text-white cursor-pointer select-none mb-3">Timestamps</summary>
                 <timestamp-manager></timestamp-manager>
             </details>
@@ -61,6 +56,11 @@
                     </label>
                 </div>
             </details>
+        </div>
+
+        <!-- COLUMN 2: Template -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            <template-system class="flex-1 flex flex-col"></template-system>
         </div>
 
         <!-- COLUMN 3: Live Discord Preview & Webhook Settings -->

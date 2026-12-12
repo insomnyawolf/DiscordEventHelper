@@ -75,8 +75,6 @@ export default class LivePreview extends Component {
     this.warningBox = dr.warningBox;
     this.warningText = dr.warningText;
 
-    this.sendBtn = dr.sendBtn;
-    this.sendLabel = dr.sendLabel;
     this.copyBtn = dr.copyBtn;
 
     this.tabRenderedBtn.addEventListener('click', () => this.#setTab(false));
@@ -87,10 +85,6 @@ export default class LivePreview extends Component {
       if (!text) return;
       await navigator.clipboard.writeText(text);
       this.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Markdown copied to clipboard!' }, bubbles: true }));
-    });
-
-    this.sendBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('send-discord', { bubbles: true }));
     });
   }
 
@@ -131,11 +125,6 @@ export default class LivePreview extends Component {
     if (overLimit) {
       this.warningText.textContent = `Message is ${text.length} characters (Discord limit is 2000).`;
     }
-  }
-
-  setSending(sending) {
-    this.sendBtn.disabled = sending;
-    this.sendLabel.textContent = sending ? 'Sending...' : 'Send to Discord';
   }
 
   #setTab(raw) {
