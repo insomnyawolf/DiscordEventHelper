@@ -8,9 +8,8 @@ navigation-bar {
   }
 
   .nav-inner {
-    max-width: 80rem;
-    margin: 0 auto;
-    padding: 0.875rem 1.5rem;
+    width: 100%;
+    padding: 0.75rem 1rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

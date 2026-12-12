@@ -1,19 +1,23 @@
-<section>
-    <div class="header">
-        <div class="style-picker">
-            <label>Default Style:</label>
-            <select data-ref="styleSelect">
-                <option value="F">F — Full Date &amp; Time</option>
-                <option value="f" selected>f — Short Date &amp; Time</option>
-                <option value="t">t — Short Time Only</option>
-                <option value="d">d — Short Date Only</option>
-                <option value="R">R — Relative Countdown</option>
-            </select>
-        </div>
-    </div>
+<details class="group bg-discord-surface border border-discord-border rounded-xl p-4" open>
+  <summary class="flex items-center gap-3 cursor-pointer select-none">
+    <span class="text-discord-muted text-xs transition-transform group-open:rotate-90">▶</span>
+    <span class="text-sm font-bold uppercase tracking-wider text-white">Timestamps</span>
 
-    <!-- Timestamp Slots Container -->
-    <div data-ref="timestampList"></div>
+    <label data-ref="DefaultStylePicker"
+           class="whitespace-nowrap ml-auto hidden group-open:flex items-center gap-2 text-xs text-discord-muted">
+      Default Style:
+      <select data-ref="styleSelect"
+        class="bg-discord-input border border-discord-border rounded-md px-2 py-1 text-xs text-white">
+        <option value="F">F — Full Date &amp; Time</option>
+        <option value="f" selected>f — Short Date &amp; Time</option>
+        <option value="t">t — Short Time Only</option>
+        <option value="d">d — Short Date Only</option>
+        <option value="R">R — Relative Countdown</option>
+      </select>
+    </label>
+  </summary>
+
+  <div data-ref="TimestampList" class="mt-4 flex flex-col gap-3"></div>
 
     <div class="footer">
         <button data-ref="addTimestampBtn" type="button" class="btn-add">
@@ -22,6 +26,7 @@
             </svg>
             Add Timestamp Slot
         </button>
-        <span class="hint">Override any tag's style inline, e.g. <code class="discord-inline-code">{t2:R}</code> or <code class="discord-inline-code">{t1:t}</code></span>
+        <span class="hint">Override any tag's style inline, e.g. <code class="discord-inline-code">{t2:R}</code> or
+            <code class="discord-inline-code">{t1:t}</code></span>
     </div>
-</section>
+</details>

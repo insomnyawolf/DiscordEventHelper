@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
-
-<head>
-    <meta charset="UTF-8" />
+    
+    <head>
+        <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Discord Event Poster — Organizer Tool</title>
     <!-- Tailwind CSS -->
@@ -12,9 +12,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-        rel="stylesheet">
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="./styles/main.css">
     <link rel="stylesheet" type="text/css" href="./styles/discord.css">
+    <link rel="stylesheet" type="text/css" href="./components/shared.css">
 </head>
 
 <body
@@ -38,14 +40,11 @@
     <navigation-bar></navigation-bar>
 
     <!-- Main Workspace -->
-    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <main class="flex-1 w-full px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
 
         <!-- COLUMN 1: Rich Data (Timestamps & Embeds) -->
         <div class="lg:col-span-4 flex flex-col gap-6">
-            <details class="bg-discord-surface border border-discord-border rounded-xl p-4">
-                <summary class="text-sm font-bold uppercase tracking-wider text-white cursor-pointer select-none">Timestamps</summary>
-                <timestamp-manager></timestamp-manager>
-            </details>
+            <timestamp-manager></timestamp-manager>
 
             <details class="bg-discord-surface border border-discord-border rounded-xl p-4">
                 <summary class="text-sm font-bold uppercase tracking-wider text-white cursor-pointer select-none">Embeds</summary>
@@ -71,7 +70,6 @@
     </main>
     <script type="module" src="./js/main.js"></script>
     <script type="module" src="./components/main.js"></script>
-    <link rel="stylesheet" type="text/css" href="./components/shared.css">
     <!-- <script src="./functionality.js"></script> -->
 </body>
 

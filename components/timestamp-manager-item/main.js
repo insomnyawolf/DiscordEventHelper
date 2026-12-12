@@ -20,7 +20,6 @@ export default class TimestampEntry extends Component {
     get Label() { return this.DataRef.label.value; }
     set Label(val) {
         this.DataRef.label.value = val ?? '';
-        this.DataRef.title.textContent = `{${this.SlotID}} — ${val || 'Untitled'}`;
     }
 
     get DatetimeLocal() { return this.DataRef.DateTimeInput.value; }
@@ -57,8 +56,6 @@ export default class TimestampEntry extends Component {
         this.FixedGroup = dr.FixedGroup;
         this.ReferenceSelect = dr.Reference;
 
-        dr.title.textContent = `{${this.SlotID}}`;
-
         dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
         dr.MoveDown.addEventListener('click', () => this.Manager.MoveSlot(this, 1));
         dr.RemoveSlot.addEventListener('click', () => this.Remove());
@@ -78,7 +75,7 @@ export default class TimestampEntry extends Component {
                     bubbles: true
                 }));
             }
-            dr.title.textContent = `{${this.SlotID}} — ${dr.label.value || 'Untitled'}`;
+            dr.Title.textContent = `{${this.SlotID}} — ${dr.label.value || 'UnTitled'}`;
             this.#notifyManager();
         });
 
@@ -117,7 +114,8 @@ export default class TimestampEntry extends Component {
         const refs = this.GetValidReferenceSlots();
 
         const options = refs.map(ref => {
-            const opt = new Option(`${ref.Label || ref.SlotID} ({${ref.SlotID}})`, ref.SlotID);
+            const val = ref.Label || ref.SlotID;
+            const opt = new Option(val, val);
             opt.refValue = ref;
             return opt;
         });
