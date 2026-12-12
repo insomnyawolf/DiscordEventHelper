@@ -1,26 +1,34 @@
-import Component from "../component.js"
+import Component from "../component.js";
+import Slot from "../timestamp-manager-item/main.js";
+import { recomputeRelativeTimestamps, toLocalDatetimeInputValue } from "../../js/timestamps.js";
 
-import Slot from "../timestamp-manager-item/main.js"
-
-export default class extends Component {
-
+export default class TimestampManager extends Component {
     /** @type {HTMLElement} */
     childrenDom = undefined;
 
-    /** @type {Slot[]} slots */
+    /** @type {Slot[]} */
     Slots = [];
 
     ComponentReady() {
         this.childrenDom = this.DataRef.timestampList;
+        this.styleSelect = this.DataRef.styleSelect;
+
         this.DataRef.addTimestampBtn.addEventListener('click', () => this.AddSlot());
+        this.styleSelect?.addEventListener('change', () => this.#emitChange());
+    }
+
+    get globalFormat() {
+        return this.styleSelect ? this.styleSelect.value : 'f';
+    }
+
+    set globalFormat(val) {
+        if (this.styleSelect && val) {
+            this.styleSelect.value = val;
+        }
     }
 
     GetNextSlotId(slots) {
-        const used = new Set(
-            slots.map(function (s) {
-                return s.id;
-            })
-        );
+        const used = new Set(slots.map(s => s.SlotID));
         let n = slots.length + 1;
         while (used.has('t' + n)) {
             n += 1;
@@ -28,8 +36,8 @@ export default class extends Component {
         return 't' + n;
     }
 
-    AddSlot() {
-        const newId = this.GetNextSlotId(this.Slots);
+    AddSlot(initialData = null) {
+        const newId = initialData?.id || this.GetNextSlotId(this.Slots);
         const lastSlot = this.Slots[this.Slots.length - 1];
 
         /** @type {Slot} */
@@ -38,26 +46,74 @@ export default class extends Component {
         item.Manager = this;
 
         this.childrenDom.appendChild(item);
-
-        item.Label = 'Slot ' + newId.toUpperCase();
-        item.DatetimeLocal = '';
-        item.InputDate = new Date();
-        item.Mode = lastSlot ? 'relative' : 'fixed';
-        item.OffsetMinutes = lastSlot ? 60 : 0;
-
         this.Slots.push(item);
+
+        item.Label = initialData?.label || ('Slot ' + newId.toUpperCase());
+        item.DatetimeLocal = initialData?.datetimeLocal || (lastSlot ? '' : toLocalDatetimeInputValue(new Date()));
+        item.OffsetMinutes = initialData?.offsetMinutes ?? (lastSlot ? 60 : 0);
+
+        const mode = initialData?.mode || (lastSlot ? 'relative' : 'fixed');
+        item.Mode = mode;
+
+        if (initialData?.refId) {
+            item.ReferenceSlot = this.Slots.find(s => s.SlotID === initialData.refId);
+        } else if (mode === 'relative' && lastSlot) {
+            item.ReferenceSlot = lastSlot;
+        }
+
+        item.FillReferenceOptions();
+        this.RecomputeAll();
+        return item;
     }
 
     /** @param {Slot} Slot */
     RemoveSlot(Slot) {
-       
         this.Slots = this.Slots.filter(i => i !== Slot);
 
         for (const s of this.Slots) {
             if (s.ReferenceSlot === Slot) {
-                s.Mode = "fixed";
+                s.Mode = 'fixed';
                 s.ReferenceSlot = undefined;
             }
+            s.FillReferenceOptions();
         }
+        this.RecomputeAll();
+    }
+
+    setSlots(slotsData) {
+        this.childrenDom.innerHTML = '';
+        this.Slots = [];
+        for (const data of (slotsData || [])) {
+            this.AddSlot(data);
+        }
+        // Second pass to resolve forward references
+        for (const item of this.Slots) {
+            item.FillReferenceOptions();
+        }
+        this.RecomputeAll();
+    }
+
+    getSlots() {
+        const raw = this.Slots.map(s => s.toSlotData());
+        recomputeRelativeTimestamps(raw);
+        return raw;
+    }
+
+    RecomputeAll() {
+        const raw = this.Slots.map(s => s.toSlotData());
+        recomputeRelativeTimestamps(raw);
+        for (let i = 0; i < this.Slots.length; i++) {
+            if (this.Slots[i].Mode === 'relative') {
+                this.Slots[i].ComputedDatetimeLocal = raw[i].datetimeLocal || '';
+            }
+        }
+        this.#emitChange();
+    }
+
+    #emitChange() {
+        this.dispatchEvent(new CustomEvent('slots-change', {
+            detail: { slots: this.getSlots(), globalFormat: this.globalFormat },
+            bubbles: true
+        }));
     }
 }

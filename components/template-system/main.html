@@ -6,42 +6,42 @@
         </div>
 
         <div class="controls">
-            <button id="openSaveTemplateBtn" type="button" class="btn-primary">Save Preset</button>
-            <button id="exportTemplatesBtn" type="button" class="btn-secondary" title="Export custom templates as JSON">Export JSON</button>
-            <button id="importTemplatesBtn" type="button" class="btn-secondary" title="Import templates from JSON">Import JSON</button>
+            <button data-ref="saveBtn" type="button" class="btn-primary">Save Preset</button>
+            <button data-ref="exportBtn" type="button" class="btn-secondary" title="Export custom templates as JSON">Export JSON</button>
+            <button data-ref="importBtn" type="button" class="btn-secondary" title="Import templates from JSON">Import JSON</button>
         </div>
     </div>
 
     <div class="selector-bar">
-        <select id="templateSelect"></select>
-        <button id="renameCustomTemplateBtn" type="button" class="hidden btn-secondary">Rename</button>
-        <button id="deleteCustomTemplateBtn" type="button" class="hidden btn-danger">Delete</button>
+        <select id="templateSelect" data-ref="select"></select>
+        <button data-ref="renameBtn" type="button" class="hidden btn-secondary">Rename</button>
+        <button data-ref="deleteBtn" type="button" class="hidden btn-danger">Delete</button>
     </div>
 
-    <div id="placeholderChips">
+    <div id="placeholderChips" data-ref="chipsContainer">
         <span class="hint">Insert tag:</span>
     </div>
 
-    <textarea id="templateTextarea" rows="9" spellcheck="true"
+    <textarea id="templateTextarea" data-ref="textarea" rows="9" spellcheck="true"
         placeholder="Write your Discord message template here..."></textarea>
 
     <div class="embed-section">
         <div class="embed-toggle-row">
             <label class="checkbox-label">
-                <input id="embedToggle" type="checkbox" />
+                <input data-ref="embedToggle" type="checkbox" />
                 <span>Send as Rich Embed</span>
             </label>
             <span class="embed-note">Optional colored card layout</span>
         </div>
 
-        <div id="embedOptionsPanel" class="hidden">
+        <div id="embedOptionsPanel" data-ref="embedPanel" class="hidden">
             <label>Embed Title
-                <input id="embedTitleInput" type="text" placeholder="e.g., Community Event Schedule" />
+                <input data-ref="embedTitleInput" type="text" placeholder="e.g., Community Event Schedule" />
             </label>
             <label>Accent Color
                 <div class="color-picker">
-                    <input id="embedColorInput" type="color" value="#5865f2" />
-                    <span id="embedColorHex">#5865F2</span>
+                    <input id="embedColorInput" data-ref="embedColorInput" type="color" value="#5865f2" />
+                    <span id="embedColorHex" data-ref="embedColorHex">#5865F2</span>
                 </div>
             </label>
         </div>

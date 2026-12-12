@@ -1,13 +1,13 @@
-<div id="saveTemplateModal" class="hidden">
+<div id="saveTemplateModal" data-ref="modal" class="hidden">
     <div class="modal-card">
         <h3>Save Custom Template</h3>
         <p class="subtitle">Save your current base format and timestamp slots to your browser so you can reuse or export them later.</p>
         <label>Template Name
-            <input id="customTemplateNameInput" type="text" placeholder="e.g., Friday Raid Night" />
+            <input data-ref="input" type="text" placeholder="e.g., Friday Raid Night" />
         </label>
         <div class="modal-actions">
-            <button id="saveTemplateCancelBtn" class="btn-cancel">Cancel</button>
-            <button id="saveTemplateConfirmBtn" class="btn-primary">Save Template</button>
+            <button data-ref="cancelBtn" class="btn-cancel">Cancel</button>
+            <button data-ref="confirmBtn" class="btn-primary">Save Template</button>
         </div>
     </div>
 </div>

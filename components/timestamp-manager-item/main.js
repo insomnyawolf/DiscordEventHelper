@@ -1,333 +1,141 @@
-import Component from "../component.js"
-import Manager from "../timestamp-manager/main.js"
+import Component from "../component.js";
 
-export default class TimestampEntry extends Component {
-    SlotID = -1;
-
-    Label = "";
-    DatetimeLocal = '';
-
-    /** @type {HTMLInputElement}  */
-    #OffsetHours;
-    /** @type {HTMLInputElement}  */
-    #OffsetMinutes;
-
-    /** @returns {number}  */
-    get OffsetMinutes() {
-        const hours = Number(this.#OffsetHours.value) || 0;
-        const minutes = Number(this.#OffsetMinutes.value) || 0;
-        const total = hours * 60 + minutes;
-        return total;
-    }
-
-    /** @param {number} value */
-    set OffsetMinutes(value) {
-        const total = Math.abs(Math.round(value || 0));
-        this.#OffsetHours.value = Math.floor(total / 60);
-        this.#OffsetMinutes.value = total % 60;
-    }
-
-    /** @type {HTMLInputElement}  */
-    #ModeInput;
-
-    /** @returns {SlotMode}  */
-    get Mode() { return this.#ModeInput.value; }
-
-    /** @param {SlotMode} value */
-    set Mode(value) {
-        this.#ModeInput.value = value;
-
-        if (value === SlotMode.Relative) {
-            this.SetUiMode(true, false);
-            return;
-        }
-
-        this.SetUiMode(false, true);
-    }
-
-    /** @type {TimestampEntry} */
-    #ReferenceSlot = undefined
-
-    get ReferenceSlot() { return this.#ReferenceSlot; }
-
-    /** @param {TimestampEntry} Slot */
-    set ReferenceSlot(ReferenceSlot) {
-
-        let current = this.#ReferenceSlot;
-
-        if (current === ReferenceSlot) {
-            return;
-        }
-
-        if (current) {
-            current.removeEventListener('time-change', this.ComputeFinalDate);
-        }
-
-        current = ReferenceSlot;
-
-        if (current) {
-            current.addEventListener('time-change', this.ComputeFinalDate);
-        }
-
-        this.#ReferenceSlot = current;
-
-        this.ComputeFinalDate();
-
-        const select = this.#ReferenceSelect;
-
-        if (!ReferenceSlot) {
-            select.selectedIndex = -1
-            return;
-        }
-
-        select.value = ReferenceSlot.SlotID;
-
-        this.ComputeFinalDate();
-    }
-
-    /** @type {HTMLInputElement} */
-    #DateTimeInput;
-
-    /** @type {Date} */
-    get InputDate() {
-        const ms = this.#DateTimeInput.value;
-        return Number.isNaN(ms) ? null : new Date(ms);
-    }
-
-    /** @param {Date} date */
-    set InputDate(date) {
-        this.#DateTimeInput.value = this.ToLocalInputValue(date);
-        this.ComputeFinalDate();
-    }
-
-    /** @type {HTMLInputElement} */
-    #FinalDate;
-
-    /** @type {Date} */
-    get FinalDate() {
-        const ms = this.#FinalDate.value;
-        return Number.isNaN(ms) ? null : new Date(ms);
-    }
-
-    set FinalDate(date) {
-        const fDat = this.#FinalDate;
-
-        const val = this.ToLocalInputValue(date);
-
-        if (fDat.value === val){
-            return;
-        }
-
-        fDat.value = val;
-    }
-
-    /** @type {Manager} */
-    Manager = undefined;
-
-    Remove() {
-        this.Manager.RemoveSlot(this);
-        this.remove();
-    }
-
-    SetUiMode(fixed, relative) {
-        this.#FixedGroup.hidden = fixed;
-        this.#RelativeGroup.hidden = relative;
-
-        this.#FixedGroup.hidden = false;
-        this.#RelativeGroup.hidden = false;
-    }
-
-    GetValidReferenceSlots() {
-        const slots = this.Manager.Slots.filter(i => i !== this);
-        return slots;
-    }
-
-    FillReferenceOptions() {
-        const Reference = this.#ReferenceSelect;
-
-        const current = Reference.value;
-
-        const refs = this.GetValidReferenceSlots();
-
-        const values = refs.map(ref => {
-            const opt = new Option(ref.Label, ref.SlotID);
-            opt.refValue = ref;
-            return opt;
-        });
-
-        Reference.replaceChildren(...values);
-
-        Reference.value = current;
-    }
-
-    ChangeRelativeSlotCallback() {
-        const Select = this.#ReferenceSelect;
-        const Selected = Select.selectedOptions[0].refValue;
-        this.ReferenceSlot = Selected;
-    }
-
-    ComputeFinalDate() {
-        const oldFinal = this.FinalDate;
-
-        if (this.Mode === "fixed") {
-            this.ComputeFinalDateAbsolute();
-        }
-        else if (this.Mode === "relative") {
-            this.ComputeFinalDateRelative();
-        }
-        
-        if (oldFinal.getTime() !== this.FinalDate.getTime()){
-            console.log(this.FinalDate);
-            this.OnTimeChanged();
-        }
-    }
-
-    OnTimeChanged(){
-        this.dispatchEvent(new CustomEvent('time-change'));
-    }
-
-    ComputeFinalDateAbsolute() {
-        this.FinalDate = this.InputDate;
-    }
-
-    ComputeFinalDateRelative() {
-        console.log("RecomputeRelativeTimestamps Called");
-
-        const ref = this.#ReferenceSlot;
-
-        const refTime = ref.FinalDate;
-
-        if (!refTime) {
-            this.InputDate = null;
-            return;
-        }
-
-        this.FinalDate = new Date(refTime.getTime() + this.OffsetMinutes * 60_000 * this.Sign.value);
-    }
-
-    /** @type {HTMLElement} */
-    #FixedGroup;
-    /** @type {HTMLElement} */
-    #RelativeGroup;
-
-    /** @type {HTMLSelectElement} */
-    #ReferenceSelect;
-    /** @type {HTMLSelectElement} */
-    #OffsetSignSelect;
-
-    ComponentReady() {
-
-        this.#RelativeGroup = this.DataRef.RelativeGroup;
-        this.#FixedGroup = this.DataRef.FixedGroup;
-        this.#ModeInput = this.DataRef.Mode;
-        this.#OffsetHours = this.DataRef.OffsetHours;
-        this.#OffsetMinutes = this.DataRef.OffsetMinutes;
-        this.#FinalDate = this.DataRef.FinalDate;
-        this.#DateTimeInput = this.DataRef.DateTimeInput;
-
-
-        this.DataRef.DateTimeInput.addEventListener('change', () => this.ComputeFinalDate())
-        this.DataRef.OffsetSignSelect.addEventListener('change', () => this.ComputeFinalDate());
-        this.DataRef.OffsetHours.addEventListener('change', () => this.ComputeFinalDate());
-        this.DataRef.OffsetMinutes.addEventListener('change', () => this.ComputeFinalDate());
-
-        this.DataRef.RemoveSlot.addEventListener('click', () => this.Remove());
-        this.DataRef.Mode.addEventListener('change', () => this.Mode = this.DataRef.Mode.value);
-
-        this.#ReferenceSelect = this.DataRef.reference;
-        this.#ReferenceSelect.addEventListener('focus', () => this.FillReferenceOptions());
-        this.#ReferenceSelect.addEventListener('change', () => this.ChangeRelativeSlotCallback());
-
-        this.#OffsetSignSelect = this.DataRef.OffsetSignSelect;
-    }
-
-    /** @param {Date} date  */
-    ToLocalInputValue(date) {
-        return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-            .toISOString()
-            .slice(0, 16);
-    }
-}
-
-
-/** @typedef {typeof SlotMode[keyof typeof SlotMode]} SlotMode */
 export const SlotMode = Object.freeze({
     Fixed: 'fixed',
     Relative: 'relative',
 });
 
-// export function pad2(num) {
-//     return String(num).padStart(2, '0');
-// }
+export default class TimestampEntry extends Component {
+    SlotID = '';
+    #Mode = SlotMode.Fixed;
+    ReferenceSlot = undefined;
+    Manager = undefined;
 
-// export function datetimeLocalToUnix(datetimeLocal) {
-//     if (!datetimeLocal) return null;
-//     const ms = new Date(datetimeLocal).getTime();
-//     if (Number.isNaN(ms)) return null;
-//     return Math.floor(ms / 1000);
-// }
+    get Mode() { return this.#Mode; }
+    set Mode(value) {
+        const next = value === SlotMode.Relative ? SlotMode.Relative : SlotMode.Fixed;
+        this.#Mode = next;
+        if (this.DataRef?.Mode) {
+            this.DataRef.Mode.value = next;
+        }
+        this.SetUiMode(next === SlotMode.Fixed, next === SlotMode.Relative);
+    }
 
-// export function recomputeRelativeTimestamps(slots) {
-//     const byId = new Map(
-//         slots.map(function (s) {
-//             return [s.id, s];
-//         })
-//     );
+    get Label() { return this.DataRef?.label?.value ?? ''; }
+    set Label(val) {
+        if (this.DataRef?.label) this.DataRef.label.value = val ?? '';
+        if (this.DataRef?.title) this.DataRef.title.textContent = `{${this.SlotID}} — ${val || 'Untitled'}`;
+    }
 
-//     for (const slot of slots) {
-//         if (slot.mode === 'relative') {
-//             slot.datetimeLocal = '';
-//         }
-//     }
+    get DatetimeLocal() { return this.DataRef?.datetime?.value ?? ''; }
+    set DatetimeLocal(val) {
+        if (this.DataRef?.datetime) this.DataRef.datetime.value = val ?? '';
+    }
 
-//     const maxPasses = Math.max(1, slots.length);
-//     for (let pass = 0; pass < maxPasses; pass += 1) {
-//         let changed = false;
+    get OffsetMinutes() {
+        const sign = this.DataRef?.sign?.value === '-' ? -1 : 1;
+        const hrs = parseInt(this.DataRef?.hours?.value || '0', 10) || 0;
+        const mins = parseInt(this.DataRef?.minutes?.value || '0', 10) || 0;
+        return sign * (hrs * 60 + mins);
+    }
+    set OffsetMinutes(total) {
+        const num = Number(total) || 0;
+        const sign = num < 0 ? '-' : '+';
+        const abs = Math.abs(num);
+        const hrs = Math.floor(abs / 60);
+        const mins = abs % 60;
+        if (this.DataRef?.sign) this.DataRef.sign.value = sign;
+        if (this.DataRef?.hours) this.DataRef.hours.value = String(hrs);
+        if (this.DataRef?.minutes) this.DataRef.minutes.value = String(mins);
+    }
 
-//         for (const slot of slots) {
-//             if (slot.mode !== 'relative') continue;
-//             const ref = byId.get(slot.refId);
-//             if (!ref || !ref.datetimeLocal) continue;
+    set ComputedDatetimeLocal(val) {
+        if (this.DataRef?.computed) this.DataRef.computed.value = val ?? '';
+    }
 
-//             const baseMs = new Date(ref.datetimeLocal).getTime();
-//             if (Number.isNaN(baseMs)) continue;
+    ComponentReady() {
+        const dr = this.DataRef;
+        this.RelativeGroup = dr.RelativeGroup;
+        this.FixedGroup = dr.FixedGroup;
+        this.ReferenceSelect = dr.reference;
 
-//             const offsetMs = (Number(slot.offsetMinutes) || 0) * 60 * 1000;
-//             const nextVal = this.toLocalDatetimeInputValue(new Date(baseMs + offsetMs));
+        if (dr.title) dr.title.textContent = `{${this.SlotID}}`;
 
-//             if (slot.datetimeLocal !== nextVal) {
-//                 slot.datetimeLocal = nextVal;
-//                 changed = true;
-//             }
-//         }
+        dr.removeBtn.addEventListener('click', () => this.Remove());
+        dr.Mode.addEventListener('change', () => {
+            this.Mode = dr.Mode.value;
+            this.FillReferenceOptions();
+            this.#notifyManager();
+        });
 
-//         if (!changed) break;
-//     }
-// }
+        dr.label.addEventListener('input', () => {
+            if (dr.title) dr.title.textContent = `{${this.SlotID}} — ${dr.label.value || 'Untitled'}`;
+            this.#notifyManager();
+        });
 
-// export function splitOffsetMinutes(totalMinutes) {
-//     const safe = Number.isFinite(Number(totalMinutes)) ? Math.trunc(Number(totalMinutes)) : 0;
-//     const isNegative = safe < 0;
-//     const absMins = Math.abs(safe);
-//     return {
-//         isNegative: isNegative,
-//         hours: Math.floor(absMins / 60),
-//         minutes: absMins % 60
-//     };
-// }
+        dr.datetime.addEventListener('input', () => this.#notifyManager());
+        dr.sign.addEventListener('change', () => this.#notifyManager());
+        dr.hours.addEventListener('input', () => this.#notifyManager());
+        dr.minutes.addEventListener('input', () => this.#notifyManager());
 
-// export function combineOffsetMinutes(isNegative, hours, minutes) {
-//     const h = Math.max(0, Math.trunc(Number(hours) || 0));
-//     const m = Math.max(0, Math.trunc(Number(minutes) || 0));
-//     const total = h * 60 + m;
-//     return isNegative ? -total : total;
-// }
+        this.ReferenceSelect.addEventListener('focus', () => this.FillReferenceOptions());
+        this.ReferenceSelect.addEventListener('change', () => {
+            const selectedOpt = this.ReferenceSelect.selectedOptions[0];
+            this.ReferenceSlot = selectedOpt ? selectedOpt.refValue : undefined;
+            this.#notifyManager();
+        });
+    }
 
-// export function formatDiscordTag(slot, globalFormat, overrideStyle) {
-//     const unix = datetimeLocalToUnix(slot.datetimeLocal);
-//     if (!unix) {
-//         return '[' + slot.id + ' unset]';
-//     }
-//     const style = overrideStyle || globalFormat || 'F';
-//     return '<t:' + unix + ':' + style + '>';
-// }
+    Remove() {
+        this.Manager?.RemoveSlot(this);
+        this.remove();
+    }
+
+    SetUiMode(fixedVisible, relativeVisible) {
+        if (this.FixedGroup) this.FixedGroup.hidden = !fixedVisible;
+        if (this.RelativeGroup) this.RelativeGroup.hidden = !relativeVisible;
+    }
+
+    GetValidReferenceSlots() {
+        return (this.Manager?.Slots || []).filter(i => i !== this);
+    }
+
+    FillReferenceOptions() {
+        const refSelect = this.ReferenceSelect;
+        if (!refSelect) return;
+        const currentId = this.ReferenceSlot?.SlotID || refSelect.value;
+        const refs = this.GetValidReferenceSlots();
+
+        const options = refs.map(ref => {
+            const opt = new Option(`${ref.Label || ref.SlotID} ({${ref.SlotID}})`, ref.SlotID);
+            opt.refValue = ref;
+            return opt;
+        });
+
+        refSelect.replaceChildren(...options);
+        if (currentId && refs.some(r => r.SlotID === currentId)) {
+            refSelect.value = currentId;
+            this.ReferenceSlot = refs.find(r => r.SlotID === currentId);
+        } else if (refs.length > 0) {
+            refSelect.selectedIndex = 0;
+            this.ReferenceSlot = refs[0];
+        } else {
+            this.ReferenceSlot = undefined;
+        }
+    }
+
+    toSlotData() {
+        return {
+            id: this.SlotID,
+            label: this.Label,
+            mode: this.Mode,
+            datetimeLocal: this.DatetimeLocal,
+            refId: this.ReferenceSlot ? this.ReferenceSlot.SlotID : '',
+            offsetMinutes: this.OffsetMinutes,
+        };
+    }
+
+    #notifyManager() {
+        this.Manager?.RecomputeAll();
+    }
+}

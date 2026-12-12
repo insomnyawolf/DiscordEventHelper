@@ -1,238 +1,193 @@
-
-import {
-  recomputeRelativeTimestamps,
-} from './timestamps.js';
-import { getAllPresets } from './presets.js';
+import { DEFAULT_PRESETS, cloneSlots } from './presets.js';
 import {
   buildWebhookPayload,
   postWebhookPayload,
-  renderMessageText,
   STORAGE_STATE_KEY,
-  STORAGE_WEBHOOK_KEY
 } from './webhook.js';
 
-
-function setStatus(message, isError) {
-  const box = getEl('statusBox');
-  if (!box) return;
-  box.textContent = message;
-  box.style.color = isError ? '#ed4245' : '#57f287';
+function showToast(message, isError = false) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.textContent = message;
+  toast.style.cssText = `
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #fff;
+    background: ${isError ? '#f23f42' : '#23a55a'};
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
+    pointer-events: auto;
+  `;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
 }
 
-function renderPreview() {
-  const rendered = renderMessageText(state);
-  const previewBox = getEl('previewBox');
-  const rawBox = getEl('rawPreviewBox');
-  const embedTitleInput = getEl('embedTitle');
-
-  if (previewBox) {
-    previewBox.textContent = rendered;
-    previewBox.style.display = state.rawPreview ? 'none' : 'block';
-  }
-  if (rawBox) {
-    const payload = buildWebhookPayload(state, embedTitleInput ? embedTitleInput.value : undefined);
-    rawBox.textContent = JSON.stringify(payload, null, 2);
-    rawBox.style.display = state.rawPreview ? 'block' : 'none';
-  }
-}
-
-
-
-function renderPresetSelect() {
-  const select = getEl('templateSelect');
-  if (!select) return;
-  select.innerHTML = '';
-
-  for (const preset of getAllPresets(state.customPresets)) {
-    const opt = document.createElement('option');
-    opt.value = preset.id;
-    opt.textContent = preset.name;
-    select.appendChild(opt);
-  }
-
-  if (state.selectedPresetId) {
-    select.value = state.selectedPresetId;
-  }
-}
-
-
-
-
-function loadWebhookFromHashOrStorage() {
-  const hash = window.location.hash || '';
-  if (hash.startsWith('#webhook=')) {
-    const encoded = hash.slice('#webhook='.length);
-    const decoded = decodeURIComponent(encoded).trim();
-    if (decoded) {
-      localStorage.setItem(STORAGE_WEBHOOK_KEY, decoded);
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      setStatus('Webhook loaded from setup link and saved locally.', false);
-    }
-  }
-
-  const webhookInput = getEl('webhookUrl');
-  if (webhookInput) {
-    webhookInput.value = localStorage.getItem(STORAGE_WEBHOOK_KEY) || '';
-  }
-}
-
-function copySetupLink() {
-  const webhookInput = getEl('webhookUrl');
-  const url = webhookInput ? webhookInput.value.trim() : '';
-  if (!url) {
-    setStatus('Enter a webhook URL first to generate a setup link.', true);
-    return;
-  }
-
-  const baseUrl = window.location.origin + window.location.pathname + window.location.search;
-  const setupLink = baseUrl + '#webhook=' + encodeURIComponent(url);
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(setupLink).then(
-      function () {
-        setStatus('Setup link copied to clipboard.', false);
-      },
-      function () {
-        window.prompt('Copy this setup link:', setupLink);
-      }
-    );
-  } else {
-    window.prompt('Copy this setup link:', setupLink);
-  }
-}
-
-function saveState() {
+function loadSavedState() {
   try {
-    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+    const raw = localStorage.getItem(STORAGE_STATE_KEY);
+    if (raw) return JSON.parse(raw);
   } catch {
-    // Ignore storage quota errors
+    // ignore corrupt state
   }
+  return null;
 }
 
+async function init() {
+  await Promise.all([
+    customElements.whenDefined('navigation-bar'),
+    customElements.whenDefined('webhook-input'),
+    customElements.whenDefined('template-system'),
+    customElements.whenDefined('timestamp-manager'),
+    customElements.whenDefined('timestamp-manager-item'),
+    customElements.whenDefined('live-preview'),
+    customElements.whenDefined('confirm-modal'),
+    customElements.whenDefined('save-template'),
+  ]);
 
-function syncControlsFromState() {
-  const templateEl = getEl('templateText');
-  const formatEl = getEl('globalFormat');
-  const embedModeEl = getEl('embedMode');
-  const embedTitleEl = getEl('embedTitle');
-  const embedColorEl = getEl('embedColor');
+  const navBar = document.querySelector('navigation-bar');
+  const webhookInput = document.querySelector('webhook-input');
+  const templateSystem = document.querySelector('template-system');
+  const timestampManager = document.querySelector('timestamp-manager');
+  const livePreview = document.querySelector('live-preview');
+  const confirmModal = document.querySelector('confirm-modal');
+  const saveModal = document.querySelector('save-template');
+  const importInput = document.getElementById('importJsonInput');
 
-  if (templateEl) templateEl.value = state.template;
-  if (formatEl) formatEl.value = state.globalFormat;
-  if (embedModeEl) embedModeEl.checked = Boolean(state.embedMode);
-  if (embedTitleEl) embedTitleEl.value = state.embedTitle || '';
-  if (embedColorEl) embedColorEl.value = state.embedColor || '#5865f2';
+  const saved = loadSavedState();
+  const fallback = DEFAULT_PRESETS[0];
+  let customPresets = saved?.customPresets || [];
+
+  const getCurrentState = () => ({
+    ...templateSystem.state,
+    globalFormat: timestampManager.globalFormat,
+    slots: timestampManager.getSlots(),
+    customPresets,
+  });
+
+  const syncAll = () => {
+    const state = getCurrentState();
+    templateSystem.updateChips(state.slots);
+    livePreview.updatePreview(state);
+    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+  };
+
+  // Initial hydration
+  const initialPresetId = saved?.selectedPresetId || fallback.id;
+  templateSystem.setPresets(customPresets, initialPresetId);
+  templateSystem.applyData(saved || fallback);
+  timestampManager.globalFormat = saved?.globalFormat || fallback.globalFormat;
+  timestampManager.setSlots(cloneSlots(saved?.slots || fallback.slots));
+  navBar.setWebhookStatus(Boolean(webhookInput.value));
+  syncAll();
+
+  // Event wiring
+  document.addEventListener('toast', (e) => showToast(e.detail.message, e.detail.isError));
+  document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
+  document.addEventListener('slots-change', syncAll);
+  document.addEventListener('template-change', syncAll);
+
+  document.addEventListener('preset-select', (e) => {
+    const preset = e.detail.preset;
+    templateSystem.applyData(preset);
+    timestampManager.globalFormat = preset.globalFormat || 'f';
+    timestampManager.setSlots(cloneSlots(preset.slots));
+    syncAll();
+  });
+
+  document.addEventListener('save-preset-request', async () => {
+    const name = await saveModal.open();
+    if (!name) return;
+    const current = getCurrentState();
+    const id = 'custom-' + Date.now();
+    customPresets = [...customPresets, {
+      id,
+      name,
+      template: current.template,
+      globalFormat: current.globalFormat,
+      embedMode: current.embedMode,
+      embedTitle: current.embedTitle,
+      embedColor: current.embedColor,
+      slots: cloneSlots(current.slots),
+    }];
+    templateSystem.setPresets(customPresets, id);
+    syncAll();
+    showToast(`Saved preset "${name}"`);
+  });
+
+  document.addEventListener('rename-preset-request', async (e) => {
+    const target = customPresets.find(p => p.id === e.detail.id);
+    if (!target) return;
+    const name = await saveModal.open(target.name);
+    if (!name) return;
+    target.name = name;
+    templateSystem.setPresets(customPresets, target.id);
+    syncAll();
+    showToast(`Renamed preset to "${name}"`);
+  });
+
+  document.addEventListener('delete-preset-request', async (e) => {
+    const target = customPresets.find(p => p.id === e.detail.id);
+    if (!target) return;
+    const ok = await confirmModal.open('Delete Preset', `Delete custom preset "${target.name}"?`);
+    if (!ok) return;
+    customPresets = customPresets.filter(p => p.id !== target.id);
+    const next = DEFAULT_PRESETS[0];
+    templateSystem.setPresets(customPresets, next.id);
+    templateSystem.applyData(next);
+    timestampManager.globalFormat = next.globalFormat || 'f';
+    timestampManager.setSlots(cloneSlots(next.slots));
+    syncAll();
+    showToast('Preset deleted');
+  });
+
+  document.addEventListener('export-presets-request', () => {
+    const blob = new Blob([JSON.stringify(customPresets, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'discord-event-presets.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.addEventListener('import-presets-request', () => importInput?.click());
+
+  importInput?.addEventListener('change', async () => {
+    const file = importInput.files?.[0];
+    if (!file) return;
+    try {
+      const imported = JSON.parse(await file.text());
+      if (!Array.isArray(imported)) throw new Error('Invalid format');
+      customPresets = [...customPresets, ...imported];
+      templateSystem.setPresets(customPresets, templateSystem.state.selectedPresetId);
+      syncAll();
+      showToast(`Imported ${imported.length} preset(s)`);
+    } catch {
+      showToast('Failed to import presets JSON', true);
+    } finally {
+      importInput.value = '';
+    }
+  });
+
+  document.addEventListener('send-discord', async () => {
+    const url = webhookInput.value;
+    if (!url) {
+      showToast('Please enter a Discord webhook URL first.', true);
+      return;
+    }
+    livePreview.setSending(true);
+    try {
+      const payload = buildWebhookPayload(getCurrentState());
+      await postWebhookPayload(url, payload);
+      showToast('Message sent to Discord!');
+    } catch (err) {
+      showToast(`Failed to send: ${err.message}`, true);
+    } finally {
+      livePreview.setSending(false);
+    }
+  });
 }
 
-async function sendToDiscord() {
-  const webhookInput = getEl('webhookUrl');
-  const embedTitleInput = getEl('embedTitle');
-  const webhookUrl = webhookInput ? webhookInput.value.trim() : '';
-
-  if (!webhookUrl) {
-    setStatus('Please enter a Discord webhook URL.', true);
-    return;
-  }
-
-  recomputeRelativeTimestamps(state.slots);
-  const payload = buildWebhookPayload(state, embedTitleInput ? embedTitleInput.value : undefined);
-
-  setStatus('Sending to Discord...', false);
-  try {
-    await postWebhookPayload(webhookUrl, payload);
-    setStatus('Message sent to Discord!', false);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    setStatus('Failed to send: ' + message, true);
-  }
-}
-
-function bindEvents() {
-  const webhookInput = getEl('webhookUrl');
-  if (webhookInput) {
-    webhookInput.addEventListener('input', function () {
-      localStorage.setItem(STORAGE_WEBHOOK_KEY, webhookInput.value.trim());
-    });
-  }
-
-  getEl('copySetupLinkBtn')?.addEventListener('click', copySetupLink);
-
-  getEl('templateSelect')?.addEventListener('change', function (e) {
-    applyPresetById(e.target.value);
-  });
-
-  getEl('addPresetBtn')?.addEventListener('click', saveCurrentAsPreset);
-  getEl('renamePresetBtn')?.addEventListener('click', renameCurrentPreset);
-  getEl('deletePresetBtn')?.addEventListener('click', deleteCurrentPreset);
-  getEl('exportTemplatesBtn')?.addEventListener('click', exportTemplatesJson);
-
-  const importBtn = getEl('importTemplatesBtn');
-  const importInput = getEl('importFileInput');
-  if (importBtn && importInput) {
-    importBtn.addEventListener('click', function () {
-      importInput.click();
-    });
-    importInput.addEventListener('change', function (e) {
-      const target = e.target;
-      const file = target.files && target.files[0];
-      importTemplatesJson(file);
-      target.value = '';
-    });
-  }
-
-  getEl('templateText')?.addEventListener('input', function (e) {
-    state.template = e.target.value;
-    renderPreview();
-    saveState();
-  });
-
-  getEl('globalFormat')?.addEventListener('change', function (e) {
-    state.globalFormat = e.target.value;
-    renderPreview();
-    saveState();
-  });
-
-  getEl('embedMode')?.addEventListener('change', function (e) {
-    state.embedMode = e.target.checked;
-    renderPreview();
-    saveState();
-  });
-
-  getEl('embedTitle')?.addEventListener('input', function (e) {
-    state.embedTitle = e.target.value;
-    renderPreview();
-    saveState();
-  });
-
-  getEl('embedColor')?.addEventListener('input', function (e) {
-    state.embedColor = e.target.value;
-    renderPreview();
-    saveState();
-  });
-
-  getEl('addSlotBtn')?.addEventListener('click', addSlot);
-
-  getEl('toggleRawBtn')?.addEventListener('click', function () {
-    state.rawPreview = !state.rawPreview;
-    renderPreview();
-    saveState();
-  });
-
-  getEl('sendBtn')?.addEventListener('click', sendToDiscord);
-}
-
-function init() {
-  loadState();
-  loadWebhookFromHashOrStorage();
-  renderPresetSelect();
-  syncControlsFromState();
-  bindEvents();
-  renderSlots();
-  renderPreview();
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
-}
+init();
