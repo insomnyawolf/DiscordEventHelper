@@ -16,6 +16,7 @@ export default class TemplateSystem extends Component {
     this.embedColorHex = dr.embedColorHex;
 
     this.saveBtn = dr.saveBtn;
+    this.updateBtn = dr.updateBtn;
     this.exportBtn = dr.exportBtn;
     this.importBtn = dr.importBtn;
     this.renameBtn = dr.renameBtn;
@@ -43,6 +44,9 @@ export default class TemplateSystem extends Component {
 
     this.saveBtn.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('save-preset-request', { bubbles: true }));
+    });
+    this.updateBtn.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent('update-preset-request', { detail: { id: this.select.value }, bubbles: true }));
     });
     this.renameBtn.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('rename-preset-request', { detail: { id: this.select.value }, bubbles: true }));
@@ -93,12 +97,13 @@ export default class TemplateSystem extends Component {
     this.chipsContainer.replaceChildren(...(label ? [label] : []));
 
     for (const slot of (slots || [])) {
+      const tag = slot.label || slot.id;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = `{${slot.id}}`;
-      btn.title = slot.label || slot.id;
+      btn.textContent = `{${tag}}`;
+      btn.title = tag;
       btn.style.cssText = 'padding: 2px 8px; font-size: 11px; border-radius: 4px; background: var(--discord-elevated); color: var(--discord-text); border: 1px solid var(--discord-border);';
-      btn.addEventListener('click', () => this.#insertAtCursor(`{${slot.id}}`));
+      btn.addEventListener('click', () => this.#insertAtCursor(`{${tag}}`));
       this.chipsContainer.appendChild(btn);
     }
   }
@@ -113,6 +118,7 @@ export default class TemplateSystem extends Component {
 
   #updateCustomButtons(selectedId) {
     const isCustom = this.#customPresets.some(p => p.id === selectedId);
+    this.updateBtn.classList.toggle('hidden', !isCustom);
     this.renameBtn.classList.toggle('hidden', !isCustom);
     this.deleteBtn.classList.toggle('hidden', !isCustom);
   }

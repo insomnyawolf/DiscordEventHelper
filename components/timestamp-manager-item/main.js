@@ -7,82 +7,61 @@ export const SlotMode = Object.freeze({
 
 export default class TimestampEntry extends Component {
     SlotID = '';
-    #Mode = SlotMode.Fixed;
-    #label = '';
-    #datetimeLocal = '';
-    #offsetMinutes = 0;
-    #style = '';
     ReferenceSlot = undefined;
     Manager = undefined;
 
-    get Mode() { return this.#Mode; }
+    get Mode() { return this.DataRef.Mode.value; }
     set Mode(value) {
         const next = value === SlotMode.Relative ? SlotMode.Relative : SlotMode.Fixed;
-        this.#Mode = next;
-        if (this.DataRef?.Mode) {
-            this.DataRef.Mode.value = next;
-        }
+        this.DataRef.Mode.value = next;
         this.SetUiMode(next === SlotMode.Fixed, next === SlotMode.Relative);
     }
 
-    get Label() { return this.DataRef?.label ? this.DataRef.label.value : this.#label; }
+    get Label() { return this.DataRef.label.value; }
     set Label(val) {
-        this.#label = val ?? '';
-        if (this.DataRef?.label) this.DataRef.label.value = this.#label;
-        if (this.DataRef?.title) this.DataRef.title.textContent = `{${this.SlotID}} — ${this.#label || 'Untitled'}`;
+        this.DataRef.label.value = val ?? '';
+        this.DataRef.title.textContent = `{${this.SlotID}} — ${val || 'Untitled'}`;
     }
 
-    get DatetimeLocal() { return this.DataRef?.datetime ? this.DataRef.datetime.value : this.#datetimeLocal; }
+    get DatetimeLocal() { return this.DataRef.DateTimeInput.value; }
     set DatetimeLocal(val) {
-        this.#datetimeLocal = val ?? '';
-        if (this.DataRef?.datetime) this.DataRef.datetime.value = this.#datetimeLocal;
+        this.DataRef.DateTimeInput.value = val ?? '';
     }
 
     get OffsetMinutes() {
-        if (!this.DataRef?.hours) return this.#offsetMinutes;
-        const sign = this.DataRef?.sign?.value === '-' ? -1 : 1;
-        const hrs = parseInt(this.DataRef?.hours?.value || '0', 10) || 0;
-        const mins = parseInt(this.DataRef?.minutes?.value || '0', 10) || 0;
+        const sign = Number(this.DataRef.OffsetSignSelect.value) < 0 ? -1 : 1;
+        const hrs = parseInt(this.DataRef.OffsetHours.value || '0', 10) || 0;
+        const mins = parseInt(this.DataRef.OffsetMinutes.value || '0', 10) || 0;
         return sign * (hrs * 60 + mins);
     }
     set OffsetMinutes(total) {
         const num = Number(total) || 0;
-        this.#offsetMinutes = num;
-        const sign = num < 0 ? '-' : '+';
         const abs = Math.abs(num);
-        const hrs = Math.floor(abs / 60);
-        const mins = abs % 60;
-        if (this.DataRef?.sign) this.DataRef.sign.value = sign;
-        if (this.DataRef?.hours) this.DataRef.hours.value = String(hrs);
-        if (this.DataRef?.minutes) this.DataRef.minutes.value = String(mins);
+        this.DataRef.OffsetSignSelect.value = num < 0 ? '-1' : '+1';
+        this.DataRef.OffsetHours.value = String(Math.floor(abs / 60));
+        this.DataRef.OffsetMinutes.value = String(abs % 60);
     }
 
-    get Style() { return this.DataRef?.style ? this.DataRef.style.value : this.#style; }
+    get Style() { return this.DataRef.style.value; }
     set Style(val) {
-        this.#style = val ?? '';
-        if (this.DataRef?.style) this.DataRef.style.value = this.#style;
+        this.DataRef.style.value = val ?? '';
     }
 
     set ComputedDatetimeLocal(val) {
-        if (this.DataRef?.computed) this.DataRef.computed.value = val ?? '';
+        this.DataRef.FinalDate.value = val ?? '';
     }
 
     ComponentReady() {
         const dr = this.DataRef;
         this.RelativeGroup = dr.RelativeGroup;
         this.FixedGroup = dr.FixedGroup;
-        this.ReferenceSelect = dr.reference;
+        this.ReferenceSelect = dr.Reference;
 
-        if (dr.title) dr.title.textContent = `{${this.SlotID}} — ${this.#label || 'Untitled'}`;
-        if (dr.label) dr.label.value = this.#label;
-        if (dr.datetime) dr.datetime.value = this.#datetimeLocal;
-        if (dr.style) dr.style.value = this.#style;
-        this.OffsetMinutes = this.#offsetMinutes;
-        this.Mode = this.#Mode;
+        dr.title.textContent = `{${this.SlotID}}`;
 
-        dr.moveUpBtn?.addEventListener('click', () => this.Manager?.MoveSlot(this, -1));
-        dr.moveDownBtn?.addEventListener('click', () => this.Manager?.MoveSlot(this, 1));
-        dr.removeBtn.addEventListener('click', () => this.Remove());
+        dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
+        dr.MoveDown.addEventListener('click', () => this.Manager.MoveSlot(this, 1));
+        dr.RemoveSlot.addEventListener('click', () => this.Remove());
         dr.Mode.addEventListener('change', () => {
             this.Mode = dr.Mode.value;
             this.FillReferenceOptions();
@@ -90,15 +69,24 @@ export default class TimestampEntry extends Component {
         });
 
         dr.label.addEventListener('input', () => {
-            if (dr.title) dr.title.textContent = `{${this.SlotID}} — ${dr.label.value || 'Untitled'}`;
+            const oldId = this.SlotID;
+            const newId = dr.label.value.trim() || oldId;
+            if (newId !== oldId) {
+                this.SlotID = newId;
+                this.dispatchEvent(new CustomEvent('slot-id-change', {
+                    detail: { oldId, newId },
+                    bubbles: true
+                }));
+            }
+            dr.title.textContent = `{${this.SlotID}} — ${dr.label.value || 'Untitled'}`;
             this.#notifyManager();
         });
 
-        dr.datetime.addEventListener('input', () => this.#notifyManager());
-        dr.style?.addEventListener('change', () => this.#notifyManager());
-        dr.sign.addEventListener('change', () => this.#notifyManager());
-        dr.hours.addEventListener('input', () => this.#notifyManager());
-        dr.minutes.addEventListener('input', () => this.#notifyManager());
+        dr.DateTimeInput.addEventListener('input', () => this.#notifyManager());
+        dr.style.addEventListener('change', () => this.#notifyManager());
+        dr.OffsetSignSelect.addEventListener('change', () => this.#notifyManager());
+        dr.OffsetHours.addEventListener('input', () => this.#notifyManager());
+        dr.OffsetMinutes.addEventListener('input', () => this.#notifyManager());
 
         this.ReferenceSelect.addEventListener('focus', () => this.FillReferenceOptions());
         this.ReferenceSelect.addEventListener('change', () => {
@@ -114,8 +102,8 @@ export default class TimestampEntry extends Component {
     }
 
     SetUiMode(fixedVisible, relativeVisible) {
-        this.FixedGroup.hidden = fixedVisible;
-        this.RelativeGroup.hidden = relativeVisible;
+        this.FixedGroup.hidden = !fixedVisible;
+        this.RelativeGroup.hidden = !relativeVisible;
     }
 
     GetValidReferenceSlots() {
@@ -159,6 +147,6 @@ export default class TimestampEntry extends Component {
     }
 
     #notifyManager() {
-        this.Manager?.RecomputeAll();
+        this.Manager.RecomputeAll();
     }
 }

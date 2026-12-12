@@ -57,8 +57,6 @@ function renderDiscordMarkdown(text) {
 }
 
 export default class LivePreview extends Component {
-  #lastText = '';
-
   ComponentReady() {
     const dr = this.DataRef;
     this.tabRenderedBtn = dr.tabRenderedBtn;
@@ -84,8 +82,9 @@ export default class LivePreview extends Component {
     this.tabRawBtn.addEventListener('click', () => this.#setTab(true));
 
     this.copyBtn.addEventListener('click', async () => {
-      if (!this.#lastText) return;
-      await navigator.clipboard.writeText(this.#lastText);
+      const text = this.rawOutput.textContent;
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
       this.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Markdown copied to clipboard!' }, bubbles: true }));
     });
 
@@ -96,7 +95,6 @@ export default class LivePreview extends Component {
 
   updatePreview(state) {
     const text = renderMessageText(state);
-    this.#lastText = text;
     const html = renderDiscordMarkdown(text);
 
     if (state.embedMode) {

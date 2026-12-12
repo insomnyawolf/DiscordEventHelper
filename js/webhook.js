@@ -11,12 +11,14 @@ export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
     const styledTag = formatDiscordTag(slot, state.globalFormat, slot.style || null);
-    text = text.replaceAll('{' + slot.id + '}', styledTag);
-
-    const overridePattern = new RegExp('\\{' + escapeRegExp(slot.id) + ':([a-zA-Z])\\}', 'g');
-    text = text.replace(overridePattern, function (_, styleCode) {
-      return formatDiscordTag(slot, state.globalFormat, styleCode);
-    });
+    const keys = [slot.label, slot.id].filter(Boolean);
+    for (const key of keys) {
+      text = text.replaceAll('{' + key + '}', styledTag);
+      const overridePattern = new RegExp('\\{' + escapeRegExp(key) + ':([a-zA-Z])\\}', 'g');
+      text = text.replace(overridePattern, function (_, styleCode) {
+        return formatDiscordTag(slot, state.globalFormat, styleCode);
+      });
+    }
   }
   return text;
 }

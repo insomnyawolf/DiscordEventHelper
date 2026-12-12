@@ -86,6 +86,16 @@ async function init() {
   document.addEventListener('toast', (e) => showToast(e.detail.message, e.detail.isError));
   document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
   document.addEventListener('slots-change', syncAll);
+  document.addEventListener('slot-id-change', (e) => {
+    const { oldId, newId } = e.detail;
+    const escaped = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`\\{${escaped}(:[a-zA-Z])?\\}`, 'g');
+    templateSystem.textarea.value = templateSystem.textarea.value.replace(
+      pattern,
+      (_, style) => `{${newId}${style || ''}}`
+    );
+    syncAll();
+  });
   document.addEventListener('template-change', syncAll);
 
   document.addEventListener('preset-select', (e) => {
@@ -114,6 +124,20 @@ async function init() {
     templateSystem.setPresets(customPresets, id);
     syncAll();
     showToast(`Saved preset "${name}"`);
+  });
+
+  document.addEventListener('update-preset-request', (e) => {
+    const target = customPresets.find(p => p.id === e.detail.id);
+    if (!target) return;
+    const current = getCurrentState();
+    target.template = current.template;
+    target.globalFormat = current.globalFormat;
+    target.embedMode = current.embedMode;
+    target.embedTitle = current.embedTitle;
+    target.embedColor = current.embedColor;
+    target.slots = cloneSlots(current.slots);
+    syncAll();
+    showToast(`Updated preset "${target.name}"`);
   });
 
   document.addEventListener('rename-preset-request', async (e) => {
