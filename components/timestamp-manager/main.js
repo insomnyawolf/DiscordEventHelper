@@ -49,6 +49,7 @@ export default class TimestampManager extends Component {
         this.Slots.push(item);
 
         item.Label = initialData?.label || ('Slot ' + newId.toUpperCase());
+        item.Style = initialData?.style || '';
         item.DatetimeLocal = initialData?.datetimeLocal || (lastSlot ? '' : toLocalDatetimeInputValue(new Date()));
         item.OffsetMinutes = initialData?.offsetMinutes ?? (lastSlot ? 60 : 0);
 

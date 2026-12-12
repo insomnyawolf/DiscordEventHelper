@@ -10,7 +10,7 @@ export function escapeRegExp(str) {
 export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
-    const styledTag = formatDiscordTag(slot, state.globalFormat, null);
+    const styledTag = formatDiscordTag(slot, state.globalFormat, slot.style || null);
     text = text.replaceAll('{' + slot.id + '}', styledTag);
 
     const overridePattern = new RegExp('\\{' + escapeRegExp(slot.id) + ':([a-zA-Z])\\}', 'g');

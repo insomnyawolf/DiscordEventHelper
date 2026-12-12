@@ -49,6 +49,11 @@ export default class TimestampEntry extends Component {
         if (this.DataRef?.minutes) this.DataRef.minutes.value = String(mins);
     }
 
+    get Style() { return this.DataRef?.style?.value ?? ''; }
+    set Style(val) {
+        if (this.DataRef?.style) this.DataRef.style.value = val ?? '';
+    }
+
     set ComputedDatetimeLocal(val) {
         if (this.DataRef?.computed) this.DataRef.computed.value = val ?? '';
     }
@@ -74,6 +79,7 @@ export default class TimestampEntry extends Component {
         });
 
         dr.datetime.addEventListener('input', () => this.#notifyManager());
+        dr.style?.addEventListener('change', () => this.#notifyManager());
         dr.sign.addEventListener('change', () => this.#notifyManager());
         dr.hours.addEventListener('input', () => this.#notifyManager());
         dr.minutes.addEventListener('input', () => this.#notifyManager());
@@ -129,6 +135,7 @@ export default class TimestampEntry extends Component {
             id: this.SlotID,
             label: this.Label,
             mode: this.Mode,
+            style: this.Style,
             datetimeLocal: this.DatetimeLocal,
             refId: this.ReferenceSlot ? this.ReferenceSlot.SlotID : '',
             offsetMinutes: this.OffsetMinutes,
