@@ -38,26 +38,34 @@
     <navigation-bar></navigation-bar>
 
     <!-- Main Workspace -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-        <!-- LEFT COLUMN: Configuration, Timestamps & Base Format (7 cols on lg) -->
-        <div class="lg:col-span-7 flex flex-col gap-6">
-
-            <!-- 3. Base Format & Template System -->
+        <!-- COLUMN 1: Template -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
             <template-system></template-system>
-
-            <!-- 2. Dynamic Timestamp Manager -->
-            <timestamp-manager></timestamp-manager>
-
         </div>
 
-        <!-- RIGHT COLUMN: Live Discord Preview & Send Controls (5 cols on lg) -->
-        <div class="lg:col-span-5 lg:sticky lg:top-20 flex flex-col gap-5">
+        <!-- COLUMN 2: Rich Data (Timestamps & Embeds) -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            <details open class="bg-discord-surface border border-discord-border rounded-xl p-4">
+                <summary class="text-sm font-bold uppercase tracking-wider text-white cursor-pointer select-none mb-3">Timestamps</summary>
+                <timestamp-manager></timestamp-manager>
+            </details>
 
+            <details class="bg-discord-surface border border-discord-border rounded-xl p-4">
+                <summary class="text-sm font-bold uppercase tracking-wider text-white cursor-pointer select-none">Embeds</summary>
+                <div class="mt-3 flex flex-col gap-2">
+                    <label class="text-xs text-discord-muted">Links (one per line, appended at the bottom)
+                        <textarea id="embedLinksInput" rows="4" placeholder="https://example.com/image1.png&#10;https://example.com/image2.png"
+                            class="mt-1 w-full bg-discord-input border border-discord-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-discord-blurple"></textarea>
+                    </label>
+                </div>
+            </details>
+        </div>
 
+        <!-- COLUMN 3: Live Discord Preview & Webhook Settings -->
+        <div class="lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-5">
             <live-preview></live-preview>
-
-            <!-- 1. Webhook Management Card -->
             <webhook-input></webhook-input>
         </div>
     </main>

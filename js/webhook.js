@@ -20,6 +20,9 @@ export function renderMessageText(state) {
       });
     }
   }
+  if (state.embedLinks?.length) {
+    text = (text ? text + '\n' : '') + state.embedLinks.join('\n');
+  }
   return text;
 }
 
@@ -32,15 +35,18 @@ export function buildWebhookPayload(state, embedTitleOverride) {
   const hex = (state.embedColor || '#5865f2').replace('#', '');
   const parsedColor = parseInt(hex, 16);
 
+  const embed = {
+    title: (embedTitleOverride && embedTitleOverride.trim()) || state.embedTitle || 'Event',
+    description: content,
+    color: Number.isNaN(parsedColor) ? 5793266 : parsedColor
+  };
+  if (state.embedLinks?.length) {
+    embed.image = { url: state.embedLinks[0] };
+  }
+
   return {
     content: '',
-    embeds: [
-      {
-        title: (embedTitleOverride && embedTitleOverride.trim()) || state.embedTitle || 'Event',
-        description: content,
-        color: Number.isNaN(parsedColor) ? 5793266 : parsedColor
-      }
-    ]
+    embeds: [embed]
   };
 }
 

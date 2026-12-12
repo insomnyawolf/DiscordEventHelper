@@ -54,6 +54,7 @@ async function init() {
   const confirmModal = document.querySelector('confirm-modal');
   const saveModal = document.querySelector('save-template');
   const importInput = document.getElementById('importJsonInput');
+  const embedLinksInput = document.getElementById('embedLinksInput');
 
   const saved = loadSavedState();
   const fallback = DEFAULT_PRESETS[0];
@@ -61,6 +62,7 @@ async function init() {
 
   const getCurrentState = () => ({
     ...templateSystem.state,
+    embedLinks: (embedLinksInput?.value || '').split('\n').map(s => s.trim()).filter(Boolean),
     globalFormat: timestampManager.globalFormat,
     slots: timestampManager.getSlots(),
     customPresets,
@@ -77,6 +79,7 @@ async function init() {
   const initialPresetId = saved?.selectedPresetId || fallback.id;
   templateSystem.setPresets(customPresets, initialPresetId);
   templateSystem.applyData(saved || fallback);
+  if (embedLinksInput) embedLinksInput.value = (saved?.embedLinks || []).join('\n');
   timestampManager.globalFormat = saved?.globalFormat || fallback.globalFormat;
   timestampManager.setSlots(cloneSlots(saved?.slots || fallback.slots));
   navBar.setWebhookStatus(Boolean(webhookInput.value));
@@ -97,6 +100,7 @@ async function init() {
     syncAll();
   });
   document.addEventListener('template-change', syncAll);
+  embedLinksInput?.addEventListener('input', syncAll);
 
   document.addEventListener('preset-select', (e) => {
     const preset = e.detail.preset;

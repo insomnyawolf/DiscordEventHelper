@@ -44,13 +44,14 @@ function renderDiscordMarkdown(text) {
     return `<span class="discord-ts" style="background:rgba(88,101,242,0.2);color:#dee0fc;padding:0 4px;border-radius:3px;">${formatted}</span>`;
   });
 
-  // Inline code, bold, italic, underline, strikethrough
+  // Inline code, bold, italic, underline, strikethrough, and inline image URLs
   html = html
     .replace(/`([^`]+)`/g, '<code class="discord-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/__([^_]+)__/g, '<u>$1</u>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/(https?:\/\/\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?)/gi, '<br><img src="$1" style="margin:0.35rem 0;max-width:100%;max-height:260px;border-radius:0.375rem;" /><br>')
     .replace(/\n/g, '<br>');
 
   return html;
@@ -103,6 +104,19 @@ export default class LivePreview extends Component {
       this.embedContainer.style.borderLeftColor = state.embedColor || '#5865f2';
       this.embedTitle.textContent = state.embedTitle || 'Event';
       this.embedDesc.innerHTML = html;
+
+      let img = this.embedContainer.querySelector('.embed-preview-img');
+      if (state.embedImage) {
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'embed-preview-img';
+          img.style.cssText = 'margin-top: 0.5rem; max-width: 100%; border-radius: 0.375rem;';
+          this.embedContainer.appendChild(img);
+        }
+        img.src = state.embedImage;
+      } else if (img) {
+        img.remove();
+      }
     } else {
       this.embedContainer.classList.add('hidden');
       this.plainContainer.classList.remove('hidden');
