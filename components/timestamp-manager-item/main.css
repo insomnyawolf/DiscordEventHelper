@@ -21,6 +21,26 @@ timestamp-manager-item {
     color: var(--discord-text);
   }
 
+  .slot-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .btn-move {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--discord-elevated);
+    color: var(--discord-text);
+    border: 1px solid var(--discord-border);
+  }
+
+  .btn-move:hover {
+    background: var(--discord-border);
+  }
+
   .btn-danger {
     padding: 0.25rem 0.625rem;
     border-radius: 0.375rem;
@@ -50,6 +70,11 @@ timestamp-manager-item {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 0.5rem;
+  }
+
+  [data-ref="RelativeGroup"][hidden],
+  [data-ref="FixedGroup"][hidden] {
+    display: none;
   }
 
   [data-ref="RelativeGroup"] .full {

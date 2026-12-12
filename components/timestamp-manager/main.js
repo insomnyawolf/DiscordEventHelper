@@ -81,6 +81,20 @@ export default class TimestampManager extends Component {
         this.RecomputeAll();
     }
 
+    /**
+     * @param {Slot} slot
+     * @param {number} delta
+     */
+    MoveSlot(slot, delta) {
+        const idx = this.Slots.indexOf(slot);
+        const targetIdx = idx + delta;
+        if (idx === -1 || targetIdx < 0 || targetIdx >= this.Slots.length) return;
+
+        [this.Slots[idx], this.Slots[targetIdx]] = [this.Slots[targetIdx], this.Slots[idx]];
+        this.childrenDom.replaceChildren(...this.Slots);
+        this.RecomputeAll();
+    }
+
     setSlots(slotsData) {
         this.childrenDom.innerHTML = '';
         this.Slots = [];

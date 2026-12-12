@@ -8,6 +8,10 @@ export const SlotMode = Object.freeze({
 export default class TimestampEntry extends Component {
     SlotID = '';
     #Mode = SlotMode.Fixed;
+    #label = '';
+    #datetimeLocal = '';
+    #offsetMinutes = 0;
+    #style = '';
     ReferenceSlot = undefined;
     Manager = undefined;
 
@@ -21,18 +25,21 @@ export default class TimestampEntry extends Component {
         this.SetUiMode(next === SlotMode.Fixed, next === SlotMode.Relative);
     }
 
-    get Label() { return this.DataRef?.label?.value ?? ''; }
+    get Label() { return this.DataRef?.label ? this.DataRef.label.value : this.#label; }
     set Label(val) {
-        if (this.DataRef?.label) this.DataRef.label.value = val ?? '';
-        if (this.DataRef?.title) this.DataRef.title.textContent = `{${this.SlotID}} — ${val || 'Untitled'}`;
+        this.#label = val ?? '';
+        if (this.DataRef?.label) this.DataRef.label.value = this.#label;
+        if (this.DataRef?.title) this.DataRef.title.textContent = `{${this.SlotID}} — ${this.#label || 'Untitled'}`;
     }
 
-    get DatetimeLocal() { return this.DataRef?.datetime?.value ?? ''; }
+    get DatetimeLocal() { return this.DataRef?.datetime ? this.DataRef.datetime.value : this.#datetimeLocal; }
     set DatetimeLocal(val) {
-        if (this.DataRef?.datetime) this.DataRef.datetime.value = val ?? '';
+        this.#datetimeLocal = val ?? '';
+        if (this.DataRef?.datetime) this.DataRef.datetime.value = this.#datetimeLocal;
     }
 
     get OffsetMinutes() {
+        if (!this.DataRef?.hours) return this.#offsetMinutes;
         const sign = this.DataRef?.sign?.value === '-' ? -1 : 1;
         const hrs = parseInt(this.DataRef?.hours?.value || '0', 10) || 0;
         const mins = parseInt(this.DataRef?.minutes?.value || '0', 10) || 0;
@@ -40,6 +47,7 @@ export default class TimestampEntry extends Component {
     }
     set OffsetMinutes(total) {
         const num = Number(total) || 0;
+        this.#offsetMinutes = num;
         const sign = num < 0 ? '-' : '+';
         const abs = Math.abs(num);
         const hrs = Math.floor(abs / 60);
@@ -49,9 +57,10 @@ export default class TimestampEntry extends Component {
         if (this.DataRef?.minutes) this.DataRef.minutes.value = String(mins);
     }
 
-    get Style() { return this.DataRef?.style?.value ?? ''; }
+    get Style() { return this.DataRef?.style ? this.DataRef.style.value : this.#style; }
     set Style(val) {
-        if (this.DataRef?.style) this.DataRef.style.value = val ?? '';
+        this.#style = val ?? '';
+        if (this.DataRef?.style) this.DataRef.style.value = this.#style;
     }
 
     set ComputedDatetimeLocal(val) {
@@ -64,8 +73,15 @@ export default class TimestampEntry extends Component {
         this.FixedGroup = dr.FixedGroup;
         this.ReferenceSelect = dr.reference;
 
-        if (dr.title) dr.title.textContent = `{${this.SlotID}}`;
+        if (dr.title) dr.title.textContent = `{${this.SlotID}} — ${this.#label || 'Untitled'}`;
+        if (dr.label) dr.label.value = this.#label;
+        if (dr.datetime) dr.datetime.value = this.#datetimeLocal;
+        if (dr.style) dr.style.value = this.#style;
+        this.OffsetMinutes = this.#offsetMinutes;
+        this.Mode = this.#Mode;
 
+        dr.moveUpBtn?.addEventListener('click', () => this.Manager?.MoveSlot(this, -1));
+        dr.moveDownBtn?.addEventListener('click', () => this.Manager?.MoveSlot(this, 1));
         dr.removeBtn.addEventListener('click', () => this.Remove());
         dr.Mode.addEventListener('change', () => {
             this.Mode = dr.Mode.value;
@@ -98,8 +114,8 @@ export default class TimestampEntry extends Component {
     }
 
     SetUiMode(fixedVisible, relativeVisible) {
-        if (this.FixedGroup) this.FixedGroup.hidden = !fixedVisible;
-        if (this.RelativeGroup) this.RelativeGroup.hidden = !relativeVisible;
+        this.FixedGroup.hidden = fixedVisible;
+        this.RelativeGroup.hidden = relativeVisible;
     }
 
     GetValidReferenceSlots() {
