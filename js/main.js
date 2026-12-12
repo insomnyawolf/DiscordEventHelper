@@ -24,7 +24,50 @@ function showToast(message, isError = false) {
   setTimeout(() => toast.remove(), 3500);
 }
 
-function loadSavedState() {
+async function compressState(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  const stream = new CompressionStream('deflate-raw');
+  const writer = stream.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  const buf = await new Response(stream.readable).arrayBuffer();
+  const bin = String.fromCharCode(...new Uint8Array(buf));
+  return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+async function decompressState(b64) {
+  const std = b64.replaceAll('-', '+').replaceAll('_', '/');
+  const bin = atob(std);
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  const stream = new DecompressionStream('deflate-raw');
+  const writer = stream.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  const text = await new Response(stream.readable).text();
+  return JSON.parse(text);
+}
+
+async function loadSavedState() {
+  const hash = window.location.hash || '';
+  if (hash.startsWith('#t=')) {
+    try {
+      const parsed = await decompressState(hash.slice(3));
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      return parsed;
+    } catch {
+      // ignore invalid compressed hash
+    }
+  }
+  if (hash.startsWith('#template=')) {
+    try {
+      const json = decodeURIComponent(hash.slice('#template='.length));
+      const parsed = JSON.parse(json);
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      return parsed;
+    } catch {
+      // ignore invalid template hash
+    }
+  }
   try {
     const raw = localStorage.getItem(STORAGE_STATE_KEY);
     if (raw) return JSON.parse(raw);
@@ -32,6 +75,20 @@ function loadSavedState() {
     // ignore corrupt state
   }
   return null;
+}
+
+async function buildTemplateEditUrl(state) {
+  const shareable = {
+    template: state.template,
+    globalFormat: state.globalFormat,
+    embedMode: state.embedMode,
+    embedTitle: state.embedTitle,
+    embedColor: state.embedColor,
+    embedLinks: state.embedLinks,
+    slots: state.slots,
+  };
+  const compressed = await compressState(shareable);
+  return `${window.location.origin}${window.location.pathname}#t=${compressed}`;
 }
 
 async function init() {
@@ -56,7 +113,7 @@ async function init() {
   const importInput = document.getElementById('importJsonInput');
   const embedLinksInput = document.getElementById('embedLinksInput');
 
-  const saved = loadSavedState();
+  const saved = await loadSavedState();
   const fallback = DEFAULT_PRESETS[0];
   let customPresets = saved?.customPresets || [];
 
@@ -199,17 +256,28 @@ async function init() {
     }
   });
 
-  document.addEventListener('send-discord', async () => {
-    const url = webhookInput.value;
-    if (!url) {
-      showToast('Please enter a Discord webhook URL first.', true);
+  document.addEventListener('send-discord', async (e) => {
+    const singleTarget = e.detail?.target;
+    const targets = singleTarget ? [singleTarget] : webhookInput.webhooks;
+    if (!targets.length) {
+      showToast('Please enter at least one Discord webhook URL.', true);
       return;
     }
     livePreview.setSending(true);
     try {
-      const payload = buildWebhookPayload(getCurrentState());
-      await postWebhookPayload(url, payload);
-      showToast('Message sent to Discord!');
+      const state = getCurrentState();
+      const editUrl = targets.some(t => t.includeTemplateLink)
+        ? await buildTemplateEditUrl(state)
+        : '';
+      for (const target of targets) {
+        const targetState = target.includeTemplateLink
+          ? { ...state, editUrl }
+          : state;
+        const payload = buildWebhookPayload(targetState);
+        await postWebhookPayload(target.url, payload);
+      }
+      const label = singleTarget ? (singleTarget.name || 'webhook') : `${targets.length} webhook(s)`;
+      showToast(`Message sent to ${label}!`);
     } catch (err) {
       showToast(`Failed to send: ${err.message}`, true);
     } finally {

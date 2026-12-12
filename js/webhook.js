@@ -23,6 +23,9 @@ export function renderMessageText(state) {
   if (state.embedLinks?.length) {
     text = (text ? text + '\n' : '') + state.embedLinks.join('\n');
   }
+  if (state.editUrl) {
+    text = (text ? text + '\n\n' : '') + `[Edit Template](${state.editUrl})`;
+  }
   return text;
 }
 

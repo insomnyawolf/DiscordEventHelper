@@ -73,34 +73,59 @@ webhook-input {
     background: var(--discord-bg);
   }
 
-  .input-wrap {
-    position: relative;
+  .webhook-list {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 
-  #webhookInput {
+  .webhook-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.625rem;
+    background: var(--discord-bg);
+    border: 1px solid var(--discord-border);
+    border-radius: 0.5rem;
+  }
+
+  .webhook-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .webhook-input-row input {
     margin-top: 0;
-    padding: 0.625rem 2.75rem 0.625rem 0.875rem;
+    flex: 1;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
-  #toggleWebhookVisBtn {
-    position: absolute;
-    right: 0.625rem;
-    padding: 0.375rem;
-    border-radius: 0.375rem;
-    background: transparent;
-    color: var(--discord-muted);
+  .webhook-options-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
-  #toggleWebhookVisBtn:hover {
-    color: var(--discord-text);
+  .webhook-options-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    cursor: pointer;
+    user-select: none;
   }
 
-  #toggleWebhookVisBtn svg {
-    width: 1rem;
-    height: 1rem;
+  .webhook-options-row input[type="checkbox"] {
+    width: 0.875rem;
+    height: 0.875rem;
+    accent-color: var(--discord-blurple);
+  }
+
+  .btn-add-webhook {
+    margin-top: 0.5rem;
+    width: 100%;
+    justify-content: center;
   }
 
   .tip {
