@@ -268,12 +268,12 @@ async function init() {
       const editUrl = targets.some(t => t.includeTemplateLink)
         ? await buildTemplateEditUrl(state)
         : '';
+      const payload = buildWebhookPayload(state);
       for (const target of targets) {
-        const targetState = target.includeTemplateLink
-          ? { ...state, editUrl }
-          : state;
-        const payload = buildWebhookPayload(targetState);
         await postWebhookPayload(target.url, payload);
+        if (target.includeTemplateLink) {
+          await postWebhookPayload(target.url, { content: `[Edit Template](${editUrl})` });
+        }
       }
       const label = singleTarget ? (singleTarget.name || 'webhook') : `${targets.length} webhook(s)`;
       showToast(`Message sent to ${label}!`);
