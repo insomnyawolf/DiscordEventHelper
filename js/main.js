@@ -132,15 +132,19 @@ async function init() {
     localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
   };
 
+  const applyPreset = (preset) => {
+    templateSystem.applyData(preset);
+    timestampManager.globalFormat = preset.globalFormat || fallback.globalFormat;
+    timestampManager.setSlots(cloneSlots(preset.slots));
+    syncAll();
+  };
+
   // Initial hydration
   const initialPresetId = saved?.selectedPresetId || fallback.id;
   templateSystem.setPresets(customPresets, initialPresetId);
-  templateSystem.applyData(saved || fallback);
   if (embedLinksInput) embedLinksInput.value = (saved?.embedLinks || []).join('\n');
-  timestampManager.globalFormat = saved?.globalFormat || fallback.globalFormat;
-  timestampManager.setSlots(cloneSlots(saved?.slots || fallback.slots));
   navBar.setWebhookStatus(Boolean(webhookInput.value));
-  syncAll();
+  applyPreset(saved || fallback);
 
   // Event wiring
   document.addEventListener('toast', (e) => showToast(e.detail.message, e.detail.isError));
@@ -159,13 +163,7 @@ async function init() {
   document.addEventListener('template-change', syncAll);
   embedLinksInput?.addEventListener('input', syncAll);
 
-  document.addEventListener('preset-select', (e) => {
-    const preset = e.detail.preset;
-    templateSystem.applyData(preset);
-    timestampManager.globalFormat = preset.globalFormat || 'f';
-    timestampManager.setSlots(cloneSlots(preset.slots));
-    syncAll();
-  });
+  document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
   document.addEventListener('save-preset-request', async () => {
     const name = await saveModal.open();
@@ -220,10 +218,7 @@ async function init() {
     customPresets = customPresets.filter(p => p.id !== target.id);
     const next = DEFAULT_PRESETS[0];
     templateSystem.setPresets(customPresets, next.id);
-    templateSystem.applyData(next);
-    timestampManager.globalFormat = next.globalFormat || 'f';
-    timestampManager.setSlots(cloneSlots(next.slots));
-    syncAll();
+    applyPreset(next);
     showToast('Preset deleted');
   });
 
