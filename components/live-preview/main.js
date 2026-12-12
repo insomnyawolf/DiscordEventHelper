@@ -1,5 +1,60 @@
 import Component from '../component.js';
-import { buildWebhookPayload, renderMessageText } from '../../js/webhook.js';
+import { renderMessageText } from '../../js/webhook.js';
+
+function escapeHtml(str) {
+  return str
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function formatRelative(unixSec) {
+  const diffSec = Math.round(unixSec - Date.now() / 1000);
+  const abs = Math.abs(diffSec);
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (abs < 60) return rtf.format(diffSec, 'second');
+  const diffMin = Math.round(diffSec / 60);
+  if (Math.abs(diffMin) < 60) return rtf.format(diffMin, 'minute');
+  const diffHr = Math.round(diffMin / 60);
+  if (Math.abs(diffHr) < 24) return rtf.format(diffHr, 'hour');
+  return rtf.format(Math.round(diffHr / 24), 'day');
+}
+
+function formatTimestampPreview(unixSec, style) {
+  const date = new Date(unixSec * 1000);
+  switch (style) {
+    case 't': return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    case 'T': return date.toLocaleTimeString();
+    case 'd': return date.toLocaleDateString();
+    case 'D': return date.toLocaleDateString([], { dateStyle: 'long' });
+    case 'F': return date.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+    case 'R': return formatRelative(unixSec);
+    case 'f':
+    default:
+      return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  }
+}
+
+function renderDiscordMarkdown(text) {
+  let html = escapeHtml(text || '');
+
+  // Discord timestamp tags: <t:1234567890:F>
+  html = html.replace(/&lt;t:(\d+)(?::([tTdDfFR]))?&gt;/g, (_, unix, style) => {
+    const formatted = formatTimestampPreview(Number(unix), style || 'f');
+    return `<span class="discord-ts" style="background:rgba(88,101,242,0.2);color:#dee0fc;padding:0 4px;border-radius:3px;">${formatted}</span>`;
+  });
+
+  // Inline code, bold, italic, underline, strikethrough
+  html = html
+    .replace(/`([^`]+)`/g, '<code class="discord-inline-code">$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<u>$1</u>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/\n/g, '<br>');
+
+  return html;
+}
 
 export default class LivePreview extends Component {
   #lastText = '';
@@ -42,21 +97,21 @@ export default class LivePreview extends Component {
   updatePreview(state) {
     const text = renderMessageText(state);
     this.#lastText = text;
+    const html = renderDiscordMarkdown(text);
 
     if (state.embedMode) {
       this.plainContainer.classList.add('hidden');
       this.embedContainer.classList.remove('hidden');
       this.embedContainer.style.borderLeftColor = state.embedColor || '#5865f2';
       this.embedTitle.textContent = state.embedTitle || 'Event';
-      this.embedDesc.textContent = text;
+      this.embedDesc.innerHTML = html;
     } else {
       this.embedContainer.classList.add('hidden');
       this.plainContainer.classList.remove('hidden');
-      this.plainContainer.textContent = text;
+      this.plainContainer.innerHTML = html;
     }
 
-    const payload = buildWebhookPayload(state);
-    this.rawOutput.textContent = JSON.stringify(payload, null, 2);
+    this.rawOutput.textContent = text;
     this.charBadge.textContent = `${text.length} / 2000 chars`;
 
     const overLimit = text.length > 2000;
