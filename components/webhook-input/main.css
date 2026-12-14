@@ -45,12 +45,6 @@ webhook-input {
     margin: 0;
   }
 
-  .subtitle {
-    margin: 0.125rem 0 0;
-    font-size: 0.75rem;
-    color: var(--discord-muted);
-  }
-
   .actions {
     display: flex;
     align-items: center;

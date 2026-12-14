@@ -1,4 +1,4 @@
-import { STORAGE_STATE_KEY } from './webhook.js';
+import { STORAGE_STATE_KEY } from './storage.js';
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 

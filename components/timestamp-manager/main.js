@@ -2,6 +2,7 @@ import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
 import { recomputeRelativeTimestamps, toLocalDatetimeInputValue } from "../../js/timestamps.js";
 import { uniqueName } from "../../js/presets.js";
+import { DEFAULT_FORMAT } from "../../js/defaults.js";
 
 export default class TimestampManager extends Component {
     /** @type {HTMLElement} */
@@ -10,6 +11,7 @@ export default class TimestampManager extends Component {
     /** @type {Slot[]} */
     Slots = [];
 
+    #slots = null; // cached result of the last RecomputeAll
     #quiet = false; // set while a whole slot list is being loaded: no change events until it is done
 
     ComponentReady() {
@@ -24,7 +26,7 @@ export default class TimestampManager extends Component {
     }
 
     get globalFormat() {
-        return this.styleSelect ? this.styleSelect.value : 'f';
+        return this.styleSelect ? this.styleSelect.value : DEFAULT_FORMAT;
     }
 
     set globalFormat(val) {
@@ -122,6 +124,7 @@ export default class TimestampManager extends Component {
         try {
             this.Children.innerHTML = '';
             this.Slots = [];
+            this.#slots = null;
             for (const data of (slotsData || [])) {
                 this.AddSlot(data);
             }
@@ -135,15 +138,21 @@ export default class TimestampManager extends Component {
         }
     }
 
+    /** Fresh copies of the slot data; the computed list is cached until the next RecomputeAll. */
     getSlots() {
+        if (!this.#slots) this.#compute();
+        return this.#slots.map(s => ({ ...s }));
+    }
+
+    #compute() {
         const raw = this.Slots.map(s => s.toSlotData());
         recomputeRelativeTimestamps(raw);
+        this.#slots = raw;
         return raw;
     }
 
     RecomputeAll() {
-        const raw = this.Slots.map(s => s.toSlotData());
-        recomputeRelativeTimestamps(raw);
+        const raw = this.#compute();
         const labelCounts = new Map();
         for (const s of raw) {
             const key = s.label.trim();
@@ -153,11 +162,11 @@ export default class TimestampManager extends Component {
             this.Slots[i].ComputedTime = raw[i].datetimeLocal || '';
             this.Slots[i].Duplicate = labelCounts.get(raw[i].label.trim()) > 1;
         }
-        this.#emitChange(raw);
+        this.#emitChange();
     }
 
-    #emitChange(slots = this.getSlots()) {
+    #emitChange() {
         if (this.#quiet) return;
-        this.Emit('slots-change', { slots, globalFormat: this.globalFormat });
+        this.Emit('slots-change', { slots: this.getSlots(), globalFormat: this.globalFormat });
     }
 }

@@ -1,3 +1,4 @@
+import { DEFAULT_FORMAT } from './defaults.js';
 export function pad2(num) {
   return String(num).padStart(2, '0');
 }
@@ -57,6 +58,6 @@ export function formatDiscordTag(slot, globalFormat, styleOverride) {
   if (unix === null) {
     return `[unset: ${slot?.label || '?'}]`;
   }
-  const style = styleOverride || globalFormat || 'f';
+  const style = styleOverride || globalFormat || DEFAULT_FORMAT;
   return `<t:${unix}:${style}>`;
 }

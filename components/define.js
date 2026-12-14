@@ -41,36 +41,26 @@ async function loadClass(url) {
   }
 }
 
-// Emulated <slot>: move the element's original children into place
-function fillSlots(fragment, children) {
-  for (const slot of fragment.querySelectorAll('slot')) {
-    const name = slot.getAttribute('name');
-    const matches = children.filter(n =>
-      name ? n.nodeType === 1 && n.getAttribute('slot') === name
-        : !(n.nodeType === 1 && n.hasAttribute('slot')));
-    slot.replaceWith(...(matches.length ? matches : slot.childNodes)); // fallback content
-  }
-}
-
-
-// --- Define one component from its folder ---------------------------------
-// /** @param {string | string[] | null | undefined} names */
-/** @param {string | string[]} names */
-export function define(names) {
-  if (names == null) return Promise.resolve();          // covers null and undefined
+// --- Define components from their folders --------------------------------
+/**
+ * Fetches every component's files in parallel, then registers them in the order given: a parent that
+ * builds child elements while it initialises needs those children defined before it.
+ * @param {string | string[]} names folder names under components/
+ */
+export async function load(names) {
   const list = Array.isArray(names) ? names : [names];
-  return Promise.all(list.map(defineInternal));
+  const prepared = list.map(prepare);   // all downloads start now
+  for (const job of prepared) await register(await job);
 }
 
 /** @param {string} name */
-async function defineInternal(name) {
-  const dir = new URL(`${name}/`, root);
+async function prepare(name) {
   const unhide = hideUntilDefined(name);
-
   try {
     if (!/^[a-z][a-z0-9._]*-[a-z0-9._-]*$/.test(name)) {
       throw new Error(`"${name}" is not a valid tag name: use lowercase kebab-case`);
     }
+    const dir = new URL(`${name}/`, root);
 
     const [html, Base] = await Promise.all([
       text(new URL('main.html', dir)).then(h => {
@@ -86,21 +76,25 @@ async function defineInternal(name) {
 
     // No main.js → use a fresh subclass so each component gets its own static template
     const Class = Base === HTMLElement ? class extends Component { } : Base;
-
     if (!(Class.prototype instanceof Component)) {
-      throw new Error(`main.js must export a class that extends Component`);
+      throw new Error('main.js must export a class that extends Component');
     }
-
-    Class.template = template;
-    customElements.define(name, Class);
-
+    return { name, Class, template, unhide };
   } catch (err) {
     console.error(`[components] ${name} failed:`, err);
-  } finally {
     unhide();
+    return null;
   }
 }
 
-/** @param {...string} names folder names under components/ */
-export const load = (...names) => Promise.all(names.map(define));
-
+function register(job) {
+  if (!job) return;
+  try {
+    job.Class.template = job.template;
+    customElements.define(job.name, job.Class);
+  } catch (err) {
+    console.error(`[components] ${job.name} failed:`, err);
+  } finally {
+    job.unhide();
+  }
+}

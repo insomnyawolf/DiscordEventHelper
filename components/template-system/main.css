@@ -146,7 +146,7 @@ template-system {
 
   #embedColorHex {
     font-size: 0.75rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
     color: var(--discord-muted);
   }
 

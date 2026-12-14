@@ -1,3 +1,5 @@
+import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
+
 // Starting points offered from the nav bar's Examples menu; choosing one copies it into the user's own presets.
 export const EXAMPLES = [
   {
@@ -11,7 +13,7 @@ export const EXAMPLES = [
     globalFormat: 'F',
     embedMode: false,
     embedTitle: 'Weekly Group Event',
-    embedColor: '#5865f2',
+    embedColor: DEFAULT_COLOR,
     slots: [
       { id: 't1', label: 'Check-in', mode: 'fixed' },
       { id: 't2', label: 'Start', mode: 'relative', refId: 't1', offsetMinutes: 30 }
@@ -23,7 +25,7 @@ export const EXAMPLES = [
     template:
       '⚡ **Starting Soon!**\n' +
       'We kick off {Kickoff:R} at {Kickoff:t}.',
-    globalFormat: 'f',
+    globalFormat: DEFAULT_FORMAT,
     embedMode: false,
     embedTitle: 'Starting Soon',
     embedColor: '#57f287',
@@ -57,7 +59,7 @@ export const EXAMPLES = [
       '📝 **Registrations close {Deadline:R}**\n' +
       'Deadline: {Deadline:F}\n' +
       'Event starts: {Event:F}',
-    globalFormat: 'f',
+    globalFormat: DEFAULT_FORMAT,
     embedMode: true,
     embedTitle: 'Registration Open',
     embedColor: '#faa61a',
@@ -132,10 +134,10 @@ export function blankPreset(name = 'Untitled') {
     id: newPresetId(),
     name,
     template: '',
-    globalFormat: 'f',
+    globalFormat: DEFAULT_FORMAT,
     embedMode: false,
     embedTitle: '',
-    embedColor: '#5865f2',
+    embedColor: DEFAULT_COLOR,
     embedLinks: [],
     slots: [],
     updatedAt: Date.now(),

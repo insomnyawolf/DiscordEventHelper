@@ -17,12 +17,6 @@ timestamp-manager {
     color: var(--discord-text);
   }
 
-  .subtitle {
-    margin: 0.125rem 0 0;
-    font-size: 0.75rem;
-    color: var(--discord-muted);
-  }
-
   .style-picker {
     display: flex;
     align-items: center;

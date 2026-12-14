@@ -81,10 +81,6 @@ live-preview {
     gap: 0.875rem;
   }
 
-  #renderedPreviewPane.hidden {
-    display: none;
-  }
-
   .bot-avatar {
     width: 2.5rem;
     height: 2.5rem;
@@ -145,7 +141,7 @@ live-preview {
     margin-top: 0.375rem;
     background: #2b2d31;
     border-radius: 0.375rem;
-    border-left: 4px solid #5865f2;
+    border-left: 4px solid var(--discord-blurple);
     padding: 0.875rem;
     max-width: 100%;
   }
@@ -180,7 +176,7 @@ live-preview {
   }
 
   #charCountBadge {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
   }
 
   #rawMarkdownOutput {
@@ -189,7 +185,7 @@ live-preview {
     border-radius: 0.5rem;
     padding: 0.875rem;
     font-size: 0.75rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
     color: var(--discord-text);
     white-space: pre-wrap;
     overflow-wrap: break-word;
@@ -205,10 +201,6 @@ live-preview {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-  }
-
-  #validationWarningBox.hidden {
-    display: none;
   }
 
   #validationWarningBox svg {

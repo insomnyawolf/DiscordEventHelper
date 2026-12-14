@@ -16,7 +16,7 @@ tag-editor {
   .editor-wrap textarea,
   .tag-overlay {
     padding: 0.875rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
     font-size: 0.875rem;
     font-weight: 400;
     line-height: 1.625;

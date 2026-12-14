@@ -1,5 +1,5 @@
 import { toShareable } from './presets.js';
-import { STORAGE_STATE_KEY } from './webhook.js';
+import { STORAGE_STATE_KEY, readJSON } from './storage.js';
 
 async function pipeThrough(bytes, stream) {
   const writer = stream.writable.getWriter();
@@ -27,15 +27,6 @@ export async function buildTemplateEditUrl(state) {
   return `${window.location.origin}${window.location.pathname}#t=${compressed}`;
 }
 
-function readStoredState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_STATE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null; // ignore corrupt state
-  }
-}
-
 // State from a share link (#t=) or, failing that, from localStorage.
 // A link carries one template, so the receiver's own preset library is kept alongside it.
 export async function loadSavedState() {
@@ -44,7 +35,7 @@ export async function loadSavedState() {
     try {
       const shared = await decompressState(hash.slice(3));
       history.replaceState(null, '', window.location.pathname + window.location.search);
-      const stored = readStoredState();
+      const stored = readJSON(STORAGE_STATE_KEY);
       return {
         ...shared,
         sharedName: typeof shared.name === 'string' ? shared.name.trim() : '',
@@ -55,5 +46,5 @@ export async function loadSavedState() {
       // ignore invalid share hash
     }
   }
-  return readStoredState();
+  return readJSON(STORAGE_STATE_KEY);
 }

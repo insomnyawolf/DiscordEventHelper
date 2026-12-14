@@ -1,12 +1,10 @@
 import { load } from './define.js';
 
-
-
-// Parents use these while they initialise (webhook-input creates rows, template-system reads its
-// editor), so the child elements must exist first
-await load('webhook-row', 'tag-editor');
-
-await load([
+// Every component folder under components/. Parents use their children while they initialise
+// (webhook-input creates rows, template-system reads its editor), so those are listed first.
+const COMPONENTS = [
+  'webhook-row',
+  'tag-editor',
   'webhook-input',
   'live-preview',
   'confirm-modal',
@@ -15,7 +13,6 @@ await load([
   'timestamp-manager',
   'timestamp-manager-item',
   'template-system',
-  // 'my-modal',
-  // 'my-badge',
-]
-);
+];
+
+await load(COMPONENTS);

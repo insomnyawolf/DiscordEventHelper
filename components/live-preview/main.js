@@ -1,6 +1,7 @@
 import Component from '../component.js';
 import { renderMessageText } from '../../js/webhook.js';
 import { copyText } from '../../js/ui.js';
+import { DEFAULT_COLOR, DEFAULT_FORMAT } from '../../js/defaults.js';
 
 function escapeHtml(str) {
   return str
@@ -41,7 +42,7 @@ function renderDiscordMarkdown(text) {
 
   // Discord timestamp tags: <t:1234567890:F>
   html = html.replace(/&lt;t:(\d+)(?::([tTdDfFR]))?&gt;/g, (_, unix, style) => {
-    const formatted = formatTimestampPreview(Number(unix), style || 'f');
+    const formatted = formatTimestampPreview(Number(unix), style || DEFAULT_FORMAT);
     return `<span class="discord-ts" style="background:rgba(88,101,242,0.2);color:#dee0fc;padding:0 4px;border-radius:3px;">${formatted}</span>`;
   });
 
@@ -70,7 +71,6 @@ export default class LivePreview extends Component {
     this.embedContainer = dr.embedContainer;
     this.embedTitle = dr.embedTitle;
     this.embedDesc = dr.embedDesc;
-    this.embedImage = dr.embedImage;
 
     this.rawOutput = dr.rawOutput;
     this.charBadge = dr.charBadge;
@@ -93,18 +93,13 @@ export default class LivePreview extends Component {
     const text = renderMessageText(state);
     const html = renderDiscordMarkdown(text);
 
+    this.embedContainer.hidden = !state.embedMode;
+    this.plainContainer.hidden = state.embedMode;
     if (state.embedMode) {
-      this.plainContainer.classList.add('hidden');
-      this.embedContainer.classList.remove('hidden');
-      this.embedContainer.style.borderLeftColor = state.embedColor || '#5865f2';
+      this.embedContainer.style.borderLeftColor = state.embedColor || DEFAULT_COLOR;
       this.embedTitle.textContent = state.embedTitle || 'Event';
       this.embedDesc.innerHTML = html;
-
-      this.embedImage.hidden = !state.embedImage;
-      if (state.embedImage) this.embedImage.src = state.embedImage;
     } else {
-      this.embedContainer.classList.add('hidden');
-      this.plainContainer.classList.remove('hidden');
       this.plainContainer.innerHTML = html;
     }
 
@@ -112,15 +107,15 @@ export default class LivePreview extends Component {
     this.charBadge.textContent = `${text.length} / 2000 chars`;
 
     const overLimit = text.length > 2000;
-    this.warningBox.classList.toggle('hidden', !overLimit);
+    this.warningBox.hidden = !overLimit;
     if (overLimit) {
       this.warningText.textContent = `Message is ${text.length} characters (Discord limit is 2000).`;
     }
   }
 
   #setTab(raw) {
-    this.renderedPane.classList.toggle('hidden', raw);
-    this.rawPane.classList.toggle('hidden', !raw);
+    this.renderedPane.hidden = raw;
+    this.rawPane.hidden = !raw;
     this.tabRenderedBtn.style.background = raw ? 'transparent' : 'var(--discord-blurple)';
     this.tabRenderedBtn.style.color = raw ? 'var(--discord-muted)' : 'var(--discord-text)';
     this.tabRawBtn.style.background = raw ? 'var(--discord-blurple)' : 'transparent';

@@ -1,8 +1,8 @@
 import Component from '../component.js';
 import { toShareable, parseLinks, blankPreset, newPresetId, contentKey, normalizePreset, uniqueName } from '../../js/presets.js';
-import { renameSlotTag } from '../../js/webhook.js';
+import { renameSlotTag } from '../../js/tags.js';
+import { DEFAULT_COLOR } from '../../js/defaults.js';
 
-const DEFAULT_COLOR = '#5865f2';
 
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
 // are saved straight into the selected one (see `commit`). Examples live in the nav bar.

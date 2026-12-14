@@ -1,13 +1,13 @@
-import Component from '../component.js';
+import Modal from '../modal.js';
 
-export default class ConfirmModal extends Component {
+export default class ConfirmModal extends Modal {
   #resolver = null;
   #queue = Promise.resolve();
   #dismissable = true;
 
   ComponentReady() {
+    super.ComponentReady();
     const dr = this.DataRef;
-    this.modal = dr.modal;
     this.titleEl = dr.title;
     this.msgEl = dr.message;
     this.cancelBtn = dr.cancelBtn;
@@ -15,9 +15,10 @@ export default class ConfirmModal extends Component {
 
     this.cancelBtn.addEventListener('click', () => this.#close(false));
     this.acceptBtn.addEventListener('click', () => this.#close(true));
-    this.modal.addEventListener('click', (e) => {
-      if (e.target === this.modal && this.#dismissable) this.#close(false);
-    });
+  }
+
+  onBackdrop() {
+    if (this.#dismissable) this.#close(false);
   }
 
   /**
@@ -40,16 +41,14 @@ export default class ConfirmModal extends Component {
     this.acceptBtn.textContent = confirm;
     this.cancelBtn.textContent = cancel;
     this.#dismissable = dismissable;
-    this.modal.classList.remove('hidden');
-    this.modal.style.display = 'flex';
+    this.show();
     return new Promise((resolve) => {
       this.#resolver = resolve;
     });
   }
 
   #close(result) {
-    this.modal.classList.add('hidden');
-    this.modal.style.display = '';
+    this.hide();
     if (this.#resolver) {
       this.#resolver(result);
       this.#resolver = null;

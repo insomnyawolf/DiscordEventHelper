@@ -1,18 +1,17 @@
 import { cloneSlots, toShareable } from './presets.js';
-import { STORAGE_STATE_KEY } from './webhook.js';
+import { STORAGE_STATE_KEY, writeJSON } from './storage.js';
 import { loadSavedState } from './share.js';
 import { debounce } from './util.js';
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 import { syncLibraryAcrossTabs } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
+import { COMPONENTS } from '../components/main.js';
+import { DEFAULT_FORMAT } from './defaults.js';
 
 async function init() {
   const [, saved] = await Promise.all([
-    Promise.all([
-      'navigation-bar', 'webhook-row', 'tag-editor', 'webhook-input', 'template-system', 'timestamp-manager',
-      'timestamp-manager-item', 'live-preview', 'confirm-modal', 'save-template',
-    ].map(name => customElements.whenDefined(name))),
+    Promise.all(COMPONENTS.map(name => customElements.whenDefined(name))),
     loadSavedState(),
   ]);
 
@@ -47,7 +46,7 @@ async function init() {
     const body = JSON.stringify(templateSystem.persistable);
     if (body !== lastWritten) {
       lastWritten = body;
-      localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify({ ...templateSystem.persistable, savedAt: Date.now() }));
+      writeJSON(STORAGE_STATE_KEY, { ...templateSystem.persistable, savedAt: Date.now() });
     }
     templateSystem.setSaveStatus('saved');
   }, 300);
@@ -66,7 +65,7 @@ async function init() {
   // one explicit sync.
   const applyPreset = (preset) => {
     templateSystem.applyData(preset);
-    timestampManager.globalFormat = preset.globalFormat || 'f';
+    timestampManager.globalFormat = preset.globalFormat || DEFAULT_FORMAT;
     timestampManager.setSlots(cloneSlots(preset.slots));
     sync();
   };

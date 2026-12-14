@@ -3,6 +3,7 @@
 :host { font-family: system-ui, sans-serif; }
 
 :root {
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --discord-bg: #313338;
   --discord-surface: #2b2d31;
   --discord-elevated: #383a40;
@@ -164,6 +165,44 @@ button:hover { background: #1d4ed8; }
   }
 
   .hidden { display: none; }
+
+  .subtitle {
+    margin: 0.125rem 0 0;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(0 0 0 / 0.7);
+    backdrop-filter: blur(2px);
+    padding: 1rem;
+  }
+  .modal-card {
+    background: var(--discord-surface);
+    border: 1px solid var(--discord-border);
+    border-radius: 0.75rem;
+    max-width: 28rem;
+    width: 100%;
+    padding: 1.5rem;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+  }
+  .modal-card h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--discord-text);
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
 
   .btn-lg {
     padding: 0.5rem 1rem;

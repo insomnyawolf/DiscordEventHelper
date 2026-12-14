@@ -62,8 +62,6 @@ navigation-bar {
 
   .subtitle {
     margin: 0;
-    font-size: 0.75rem;
-    color: var(--discord-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

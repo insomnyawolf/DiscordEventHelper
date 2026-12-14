@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { STORAGE_WEBHOOK_KEY } from '../../js/webhook.js';
+import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON } from '../../js/storage.js';
 import { debounce } from '../../js/util.js';
 import { confirmAction } from '../../js/confirm.js';
 import { onRemoteChange } from '../../js/cross-tab.js';
@@ -17,7 +17,7 @@ export default class WebhookInput extends Component {
     // Typing fires per keystroke; persist/announce once things settle (and on the way out).
     this.#saveAndEmit = debounce(() => {
       this.#pendingSave = false;
-      localStorage.setItem(STORAGE_WEBHOOK_KEY, JSON.stringify(this.#readRows()));
+      writeJSON(STORAGE_WEBHOOK_KEY, this.#readRows());
       this.#emitChange();
     }, 250);
     window.addEventListener('pagehide', () => this.#saveAndEmit.flush());
@@ -141,12 +141,7 @@ export default class WebhookInput extends Component {
   #loadInitial() {
     this.#importSetupLink();
 
-    let items = [];
-    try {
-      items = JSON.parse(localStorage.getItem(STORAGE_WEBHOOK_KEY)) || [];
-    } catch {
-      // corrupt entry: start empty
-    }
+    const items = readJSON(STORAGE_WEBHOOK_KEY, []);
 
     for (const item of items.length ? items : [{}]) {
       this.#addRow(item);
@@ -160,11 +155,11 @@ export default class WebhookInput extends Component {
     if (!hash.startsWith('#webhooks=')) return;
     try {
       const incoming = JSON.parse(decodeURIComponent(hash.slice('#webhooks='.length)));
-      const stored = JSON.parse(localStorage.getItem(STORAGE_WEBHOOK_KEY)) || [];
+      const stored = readJSON(STORAGE_WEBHOOK_KEY, []);
       const known = new Set(stored.map(w => w.url));
       const added = incoming.filter(w => typeof w?.url === 'string' && w.url.trim() && !known.has(w.url.trim()))
         .map(w => ({ name: String(w.name ?? ''), url: w.url.trim() }));
-      localStorage.setItem(STORAGE_WEBHOOK_KEY, JSON.stringify([...stored, ...added]));
+      writeJSON(STORAGE_WEBHOOK_KEY, [...stored, ...added]);
     } catch {
       // malformed link: ignore it
     }

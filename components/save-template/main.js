@@ -1,11 +1,11 @@
-import Component from '../component.js';
+import Modal from '../modal.js';
 
-export default class SaveTemplateModal extends Component {
+export default class SaveTemplateModal extends Modal {
   #resolver = null;
 
   ComponentReady() {
+    super.ComponentReady();
     const dr = this.DataRef;
-    this.modal = dr.modal;
     this.input = dr.input;
     this.cancelBtn = dr.cancelBtn;
     this.confirmBtn = dr.confirmBtn;
@@ -23,9 +23,10 @@ export default class SaveTemplateModal extends Component {
         this.#close(null);
       }
     });
-    this.modal.addEventListener('click', (e) => {
-      if (e.target === this.modal) this.#close(null);
-    });
+  }
+
+  onBackdrop() {
+    this.#close(null);
   }
 
   /**
@@ -39,8 +40,7 @@ export default class SaveTemplateModal extends Component {
     this.DataRef.hint.hidden = !hint;
     this.confirmBtn.textContent = confirm;
     this.input.value = initialName;
-    this.modal.classList.remove('hidden');
-    this.modal.style.display = 'flex';
+    this.show();
     setTimeout(() => this.input.focus(), 0);
     return new Promise((resolve) => {
       this.#resolver = resolve;
@@ -48,8 +48,7 @@ export default class SaveTemplateModal extends Component {
   }
 
   #close(result) {
-    this.modal.classList.add('hidden');
-    this.modal.style.display = '';
+    this.hide();
     if (this.#resolver) {
       this.#resolver(result);
       this.#resolver = null;

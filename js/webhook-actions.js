@@ -5,7 +5,7 @@ import { showToast, copyText } from './ui.js';
 
 // What can be posted to a webhook: what to call it in toasts, and how to build the payload.
 const PAYLOADS = {
-  message: { label: 'Message', build: async (state) => buildWebhookPayload(state) },
+  message: { label: 'Message', build: buildWebhookPayload },
   link: { label: 'Edit link', build: async (state) => ({ content: `[Edit Template](${await buildTemplateEditUrl(state)})` }) },
 };
 

@@ -1,7 +1,7 @@
 import Component from "../component.js";
 import { confirmAction } from "../../js/confirm.js";
 
-export const SlotMode = Object.freeze({
+const SlotMode = Object.freeze({
     Fixed: 'fixed',
     Relative: 'relative',
 });
@@ -18,7 +18,8 @@ export default class TimestampEntry extends Component {
         const next = value === SlotMode.Relative ? SlotMode.Relative : SlotMode.Fixed;
         this.DataRef.Mode.value = next;
         this.dataset.mode = next;
-        this.SetUiMode(next === SlotMode.Fixed, next === SlotMode.Relative);
+        this.FixedGroup.hidden = next !== SlotMode.Fixed;
+        this.RelativeGroup.hidden = next !== SlotMode.Relative;
     }
 
     get Label() { return this.DataRef.label.value; }
@@ -119,20 +120,11 @@ export default class TimestampEntry extends Component {
         this.remove();
     }
 
-    SetUiMode(fixedVisible, relativeVisible) {
-        this.FixedGroup.hidden = !fixedVisible;
-        this.RelativeGroup.hidden = !relativeVisible;
-    }
-
-    GetValidReferenceSlots() {
-        return (this.Manager?.Slots || []).filter(i => i !== this);
-    }
-
     FillReferenceOptions() {
         const refSelect = this.ReferenceSelect;
         if (!refSelect) return;
         const currentId = this.ReferenceSlot?.SlotID || refSelect.value;
-        const refs = this.GetValidReferenceSlots();
+        const refs = (this.Manager?.Slots || []).filter(i => i !== this);
 
         const options = refs.map(ref => {
             const opt = new Option(ref.Label || ref.SlotID, ref.SlotID);

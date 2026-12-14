@@ -24,7 +24,7 @@ webhook-row {
   input {
     margin-top: 0;
     min-width: 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
   }
 
   input[data-ref="urlInput"] {

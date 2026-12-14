@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { splitTemplate } from '../../js/webhook.js';
+import { splitTemplate } from '../../js/tags.js';
 
 const WIDE_LAYOUT = window.matchMedia('(min-width: 1024px)');
 const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
