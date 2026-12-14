@@ -68,6 +68,15 @@ template-system {
     margin-top: 0;
   }
 
+  /* Sits between the title and the save status, taking the free space of the title row. */
+  .hint {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 11px;
+    color: var(--discord-faint);
+  }
+
   .embed-section {
     margin-top: 1rem;
     padding-top: 0.75rem;

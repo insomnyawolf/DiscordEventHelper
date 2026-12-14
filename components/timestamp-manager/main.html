@@ -3,30 +3,27 @@
     <span class="text-discord-muted text-xs transition-transform group-open:rotate-90">▶</span>
     <span class="text-sm font-bold uppercase tracking-wider text-white">Timestamps</span>
 
-    <label data-ref="DefaultStylePicker"
-           class="whitespace-nowrap ml-auto hidden group-open:flex items-center gap-2 text-xs text-discord-muted">
-      Default Style:
-      <select data-ref="styleSelect"
-        class="bg-discord-input border border-discord-border rounded-md px-2 py-1 text-xs text-white">
-        <option value="F">F — Full Date &amp; Time</option>
-        <option value="f" selected>f — Short Date &amp; Time</option>
-        <option value="t">t — Short Time Only</option>
-        <option value="d">d — Short Date Only</option>
-        <option value="R">R — Relative Countdown</option>
-      </select>
-    </label>
+    <div data-ref="DefaultStylePicker"
+         class="whitespace-nowrap ml-auto hidden group-open:flex items-center gap-2 text-xs text-discord-muted">
+      <label class="flex items-center gap-2">
+        Style:
+        <select data-ref="styleSelect" title="Default style for timestamps without their own"
+          class="bg-discord-input border border-discord-border rounded-md px-2 py-1 text-xs text-white">
+          <option value="F">F — Full Date &amp; Time</option>
+          <option value="f" selected>f — Short Date &amp; Time</option>
+          <option value="t">t — Short Time Only</option>
+          <option value="d">d — Short Date Only</option>
+          <option value="R">R — Relative Countdown</option>
+        </select>
+      </label>
+      <button data-ref="addTimestampBtn" type="button" class="btn-add" title="Add a timestamp slot">
+        <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        Add Timestamp Slot
+      </button>
+    </div>
   </summary>
 
   <div data-ref="TimestampList" class="mt-4 flex flex-col gap-3"></div>
-
-    <div class="footer">
-        <button data-ref="addTimestampBtn" type="button" class="btn-add">
-            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Add Timestamp Slot
-        </button>
-        <span class="hint">Override any tag's style inline, e.g. <code class="discord-inline-code">{Start:R}</code> or
-            <code class="discord-inline-code">{Check-in:t}</code></span>
-    </div>
 </details>
