@@ -13,6 +13,20 @@ And somehow i kinda remade angular from scratch ;-;
 
 I do really need to clean it up and fix some bs....
 
+## What it does
+
+Write your Discord event message once, add timestamp slots, and post it to your webhooks.
+
+* Slots become Discord timestamps, so everyone sees their own time
+* Pick the time zone you type dates in (everything is saved as UTC)
+* Live preview, embeds and post-as name/avatar per webhook
+* Share with edit links or back up your presets
+* No backend, no tracking, everything stays in your browser
+
+Webhook URLs are secrets, don't share them (or their setup links) with people you don't trust.
+
+Just vanilla JS, no build step: serve the folder with any static server.
+
 ## Bugs
 
 * [x] Overriden date formats are not saved on export/load

@@ -52,7 +52,13 @@ export function setupWebhookActions({ webhookInput, getState }) {
       return;
     }
     if (kind === 'message') {
-      const { text, limit } = textLimit(buildWebhookPayload(getState()));
+      const payload = buildWebhookPayload(getState());
+      const { text, limit } = textLimit(payload);
+      // Discord refuses an empty plain message with a vague error. (An embed always has its title.)
+      if (!payload.embeds && !text.trim()) {
+        showToast('Nothing to send: the message is empty.', true);
+        return;
+      }
       if (text.length > limit) {
         showToast(`Message is ${text.length} characters, Discord's limit is ${limit}. Shorten it before sending.`, true);
         return;

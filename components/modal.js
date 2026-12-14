@@ -21,7 +21,19 @@ export default class Modal extends Component {
     });
     modal.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.dismiss();
+      if (e.key === 'Tab') this.#keepFocusInside(e, modal);
     });
+  }
+
+  /** Tab and Shift+Tab wrap around the dialog's own controls instead of reaching the page behind it. */
+  #keepFocusInside(e, modal) {
+    const controls = [...modal.querySelectorAll('input, button, select, textarea, [tabindex]')].filter(el => !el.disabled && el.tabIndex >= 0);
+    if (!controls.length) return;
+    const [first, last] = [controls[0], controls.at(-1)];
+    if (e.shiftKey && document.activeElement === first) last.focus();
+    else if (!e.shiftKey && document.activeElement === last) first.focus();
+    else return;
+    e.preventDefault();
   }
 
   /** @param {() => void} fill */
