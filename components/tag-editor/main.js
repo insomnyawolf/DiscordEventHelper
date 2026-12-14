@@ -14,6 +14,8 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
  */
 export default class TagEditor extends Component {
   #labels = [];
+  #boxWidth = 0;
+  #boxHeight = 0;
 
   ComponentReady() {
     const { textarea } = this.DataRef;
@@ -68,17 +70,23 @@ export default class TagEditor extends Component {
   // Same box as the textarea's text area: its width without the scrollbar, its height, its scroll.
   #syncBox() {
     const { textarea, overlay } = this.DataRef;
-    overlay.style.width = `${textarea.clientWidth + 2}px`; // + the textarea's 1px borders
-    overlay.style.height = `${textarea.offsetHeight}px`;
+    const width = textarea.clientWidth + 2; // + the textarea's 1px borders
+    const height = textarea.offsetHeight;
+    if (width !== this.#boxWidth) overlay.style.width = `${(this.#boxWidth = width)}px`;
+    if (height !== this.#boxHeight) overlay.style.height = `${(this.#boxHeight = height)}px`;
     overlay.scrollTop = textarea.scrollTop;
   }
 
   // Narrow layout only: size the editor to its content (browsers without `field-sizing` need this).
   // On the wide layout the editor fills the column, so any inline height is cleared.
   #fit() {
-    if (AUTO_SIZES_ITSELF && !WIDE_LAYOUT.matches) return;
     const ta = this.DataRef.textarea;
+    if (WIDE_LAYOUT.matches) {
+      ta.style.height = '';
+      return;
+    }
+    if (AUTO_SIZES_ITSELF) return;
     ta.style.height = 'auto';
-    if (!WIDE_LAYOUT.matches) ta.style.height = `${ta.scrollHeight}px`;
+    ta.style.height = `${ta.scrollHeight}px`;
   }
 }

@@ -22,6 +22,34 @@
   --ring: 0 0 0 3px color-mix(in srgb, var(--discord-blurple) 28%, transparent);
 }
 
+/* Toasts (built in js/ui.js) */
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #fff;
+  background: var(--discord-green);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
+  pointer-events: auto;
+}
+
+.toast.error { background: var(--discord-red); }
+
+.toast button {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.375rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.toast button:hover { background: rgb(255 255 255 / 0.32); }
+
 /* Thin, quiet scrollbars everywhere (the columns and the slot list scroll a lot). */
 * {
   scrollbar-width: thin;

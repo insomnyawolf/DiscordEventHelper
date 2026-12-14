@@ -13,13 +13,16 @@ export function renameSlotTag(text, oldId, newId) {
   return text.replace(pattern, (_, style) => `{${newId}${style || ''}}`);
 }
 
+// The timestamp styles Discord knows; a tag with any other style letter is left as written.
+const STYLE_LETTERS = 'tTdDfFR';
+
 export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
     const styledTag = formatDiscordTag(slot, state.globalFormat, slot.style || null);
     if (!slot.label) continue;
     text = text.replaceAll('{' + slot.label + '}', styledTag);
-    const overridePattern = new RegExp('\\{' + escapeRegExp(slot.label) + ':([a-zA-Z])\\}', 'g');
+    const overridePattern = new RegExp('\\{' + escapeRegExp(slot.label) + ':([' + STYLE_LETTERS + '])\\}', 'g');
     text = text.replace(overridePattern, (_, styleCode) => formatDiscordTag(slot, state.globalFormat, styleCode));
   }
   if (state.embedLinks?.length) {
@@ -52,8 +55,6 @@ export function buildWebhookPayload(state, embedTitleOverride) {
   };
 }
 
-const STYLE_LETTERS = 'tTdDfFR'; // the styles Discord knows
-
 /**
  * Cuts a template into plain text and `{tag}` pieces for highlighting: [{ text, kind }] where kind
  * is 'text', 'ok' (a known label, optionally with a valid :style) or 'bad' (anything else).
@@ -75,7 +76,7 @@ export function splitTemplate(text, labels) {
   return parts;
 }
 
-export async function postWebhookPayload(webhookUrl, payload) {
+async function postWebhookPayload(webhookUrl, payload) {
   const res = await fetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

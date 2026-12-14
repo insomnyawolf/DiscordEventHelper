@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { toShareable, parseLinks, cloneSlots, blankPreset, newPresetId, contentKey } from '../../js/presets.js';
+import { toShareable, parseLinks, blankPreset, newPresetId, contentKey, normalizePreset, uniqueName } from '../../js/presets.js';
 import { renameSlotTag } from '../../js/webhook.js';
 
 const DEFAULT_COLOR = '#5865f2';
@@ -121,9 +121,7 @@ export default class TemplateSystem extends Component {
   /** Adds a preset built from `data` (an example, the current editor, nothing = blank) and selects it. */
   createPreset(name, data = blankPreset()) {
     const preset = {
-      ...toShareable(data),
-      embedLinks: data.embedLinks || [],
-      slots: cloneSlots(data.slots),
+      ...normalizePreset(data),
       id: newPresetId(),
       name: this.#uniqueName(name),
       updatedAt: Date.now(),
@@ -312,10 +310,7 @@ export default class TemplateSystem extends Component {
   // Names stay unique (case-insensitive) because imports and edit links match presets by name.
   #uniqueName(name, exceptId) {
     const taken = new Set(this.#presets.filter(p => p.id !== exceptId).map(p => p.name.trim().toLowerCase()));
-    const base = name.trim() || 'Untitled';
-    let candidate = base;
-    for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${base} (${n})`;
-    return candidate;
+    return uniqueName(name.trim() || 'Untitled', candidate => taken.has(candidate.toLowerCase()));
   }
 
   // Title and color are always visible (so the layout never jumps); they only apply to embeds.

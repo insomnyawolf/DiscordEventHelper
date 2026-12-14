@@ -52,7 +52,7 @@ export default class TimestampEntry extends Component {
     }
 
     /** Shows the resolved date/time under a relative slot (hidden for fixed slots or when unresolved). */
-    set ComputedDatetimeLocal(val) {
+    set ComputedTime(val) {
         const date = val ? new Date(val) : null;
         const out = this.DataRef.Computed;
         const show = this.Mode === SlotMode.Relative && date && !isNaN(date);

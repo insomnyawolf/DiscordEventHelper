@@ -2,10 +2,13 @@ import Component from '../component.js';
 import { STORAGE_WEBHOOK_KEY } from '../../js/webhook.js';
 import { debounce } from '../../js/util.js';
 import { confirmAction } from '../../js/confirm.js';
+import { onRemoteChange } from '../../js/cross-tab.js';
+import { showToast, copyText } from '../../js/ui.js';
 
 export default class WebhookInput extends Component {
   #saveAndEmit = () => {};
   #pendingSave = false; // an edit made here that has not reached localStorage yet
+  #busy = false; // a send is in flight
 
   ComponentReady() {
     const dr = this.DataRef;
@@ -33,22 +36,16 @@ export default class WebhookInput extends Component {
     this.#loadInitial();
 
     // Another tab changed the list: follow it, unless an edit made here is still on its way out.
-    window.addEventListener('storage', (e) => {
-      if (e.key !== STORAGE_WEBHOOK_KEY || this.#pendingSave) return;
-      let items;
-      try {
-        items = JSON.parse(e.newValue) || [];
-      } catch {
-        return; // corrupt entry: ignore
-      }
-      if (!Array.isArray(items)) return;
+    onRemoteChange(STORAGE_WEBHOOK_KEY, (value) => {
+      const items = value ?? [];
+      if (this.#pendingSave || !Array.isArray(items)) return;
       const normalized = items.map(i => ({ name: i.name ?? '', url: i.url ?? '', included: i.included !== false }));
       if (JSON.stringify(normalized) === JSON.stringify(this.#readRows())) return;
 
       this.list.replaceChildren();
       for (const item of items.length ? items : [{}]) this.#addRow(item);
       this.#emitChange();
-      this.Emit('toast', { message: 'Webhooks updated from another tab' });
+      showToast('Webhooks updated from another tab');
     });
 
     dr.addWebhookBtn.addEventListener('click', () => {
@@ -56,14 +53,13 @@ export default class WebhookInput extends Component {
       this.#queueSave();
     });
 
-    // Same action as the Templates panel button (handled in js/main.js).
+    // Needs the editor state, so js/webhook-actions.js answers it.
     dr.copyEditBtn.addEventListener('click', () => this.Emit('copy-edit-link'));
 
     dr.copyBtn.addEventListener('click', async () => {
       // Only ticked webhooks travel in the link (same rule as Send to All).
       const picked = this.webhooks.filter(w => w.included).map(({ name, url }) => ({ name, url }));
-      const toast = (message) => this.Emit('toast', { message });
-      if (!picked.length) return toast('Tick at least one webhook with a URL to build a setup link.');
+      if (!picked.length) return showToast('Tick at least one webhook with a URL to build a setup link.');
       const names = picked.map(w => w.name || 'unnamed').join(', ');
       const ok = await confirmAction(
         'Copy Setup Link',
@@ -71,12 +67,11 @@ export default class WebhookInput extends Component {
       );
       if (!ok) return;
       const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify(picked))}`;
-      await navigator.clipboard.writeText(link);
-      toast(`Setup link copied (${picked.length} webhook${picked.length === 1 ? '' : 's'})!`);
+      await copyText(link, `Setup link copied (${picked.length} webhook${picked.length === 1 ? '' : 's'})!`);
     });
 
-    // No target = every webhook with a URL (handled in js/main.js).
-    dr.sendAllBtn.addEventListener('click', () => this.Emit('webhook-action', { action: 'send' }));
+    // The sending itself lives in js/webhook-actions.js.
+    dr.sendAllBtn.addEventListener('click', () => this.Emit('webhook-send-all'));
 
     dr.clearBtn.addEventListener('click', async () => {
       if (this.webhooks.length && !await confirmAction('Reset Webhooks', `Remove all ${this.webhooks.length} webhook(s) from this browser?`)) return;
@@ -86,8 +81,6 @@ export default class WebhookInput extends Component {
       this.#emitChange();
     });
   }
-
-  #busy = false;
 
   #queueSave() {
     this.#pendingSave = true;
@@ -110,7 +103,8 @@ export default class WebhookInput extends Component {
     return failed.length ? failed : withUrl;
   }
 
-  /** Locks every send button (rows and Send to All) while a request is in flight. */
+  /** True while a send is in flight; setting it locks every send button (rows and Send to All). */
+  get Busy() { return this.#busy; }
   set Busy(value) {
     this.#busy = value;
     this.rows.forEach(row => { row.Busy = value; });
@@ -179,9 +173,6 @@ export default class WebhookInput extends Component {
 
   #emitChange() {
     this.#updateSendAll();
-    this.dispatchEvent(new CustomEvent('webhook-change', {
-      detail: { url: this.value, webhooks: this.webhooks },
-      bubbles: true
-    }));
+    this.Emit('webhook-change', { url: this.value, webhooks: this.webhooks });
   }
 }

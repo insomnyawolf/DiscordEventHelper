@@ -1,6 +1,7 @@
 import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
 import { recomputeRelativeTimestamps, toLocalDatetimeInputValue } from "../../js/timestamps.js";
+import { uniqueName } from "../../js/presets.js";
 
 export default class TimestampManager extends Component {
     /** @type {HTMLElement} */
@@ -8,6 +9,8 @@ export default class TimestampManager extends Component {
 
     /** @type {Slot[]} */
     Slots = [];
+
+    #quiet = false; // set while a whole slot list is being loaded: no change events until it is done
 
     ComponentReady() {
         this.Children = this.DataRef.TimestampList;
@@ -74,10 +77,7 @@ export default class TimestampManager extends Component {
     DuplicateSlot(source) {
         const taken = new Set(this.Slots.map(s => s.Label.trim()));
         const base = source.Label.trim().replace(/\s*\(\d+\)$/, '') || 'Slot';
-        let n = 2;
-        while (taken.has(`${base} (${n})`)) n += 1;
-
-        const copy = this.AddSlot({ ...source.toSlotData(), id: undefined, label: `${base} (${n})` });
+        const copy = this.AddSlot({ ...source.toSlotData(), id: undefined, label: uniqueName(base, name => taken.has(name)) });
         this.Slots.splice(this.Slots.indexOf(copy), 1);
         this.Slots.splice(this.Slots.indexOf(source) + 1, 0, copy);
         this.Children.replaceChildren(...this.Slots);
@@ -116,17 +116,23 @@ export default class TimestampManager extends Component {
         this.RecomputeAll();
     }
 
+    /** Replaces all slots. Loading is silent: no `slots-change` fires, so the caller syncs afterwards. */
     setSlots(slotsData) {
-        this.Children.innerHTML = '';
-        this.Slots = [];
-        for (const data of (slotsData || [])) {
-            this.AddSlot(data);
+        this.#quiet = true;
+        try {
+            this.Children.innerHTML = '';
+            this.Slots = [];
+            for (const data of (slotsData || [])) {
+                this.AddSlot(data);
+            }
+            // Second pass to resolve forward references
+            for (const item of this.Slots) {
+                item.FillReferenceOptions();
+            }
+            this.RecomputeAll();
+        } finally {
+            this.#quiet = false;
         }
-        // Second pass to resolve forward references
-        for (const item of this.Slots) {
-            item.FillReferenceOptions();
-        }
-        this.RecomputeAll();
     }
 
     getSlots() {
@@ -144,16 +150,14 @@ export default class TimestampManager extends Component {
             if (key) labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
         }
         for (let i = 0; i < this.Slots.length; i++) {
-            this.Slots[i].ComputedDatetimeLocal = raw[i].datetimeLocal || '';
+            this.Slots[i].ComputedTime = raw[i].datetimeLocal || '';
             this.Slots[i].Duplicate = labelCounts.get(raw[i].label.trim()) > 1;
         }
-        this.#emitChange();
+        this.#emitChange(raw);
     }
 
-    #emitChange() {
-        this.dispatchEvent(new CustomEvent('slots-change', {
-            detail: { slots: this.getSlots(), globalFormat: this.globalFormat },
-            bubbles: true
-        }));
+    #emitChange(slots = this.getSlots()) {
+        if (this.#quiet) return;
+        this.Emit('slots-change', { slots, globalFormat: this.globalFormat });
     }
 }

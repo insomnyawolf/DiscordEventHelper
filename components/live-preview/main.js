@@ -1,5 +1,6 @@
 import Component from '../component.js';
 import { renderMessageText } from '../../js/webhook.js';
+import { copyText } from '../../js/ui.js';
 
 function escapeHtml(str) {
   return str
@@ -84,8 +85,7 @@ export default class LivePreview extends Component {
     this.copyBtn.addEventListener('click', async () => {
       const text = this.rawOutput.textContent;
       if (!text) return;
-      await navigator.clipboard.writeText(text);
-      this.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Markdown copied to clipboard!' }, bubbles: true }));
+      await copyText(text, 'Markdown copied to clipboard!');
     });
   }
 

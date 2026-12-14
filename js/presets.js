@@ -99,11 +99,23 @@ export function toShareable(state) {
 // What a preset holds, as a comparable string (name and timestamps excluded): lets "did this
 // really change?" be answered without caring about field order or missing optional fields.
 export function contentKey(preset) {
-  return JSON.stringify({
+  return JSON.stringify(normalizePreset(preset));
+}
+
+// The stored shape of a preset's content (optional fields filled in, slots cleaned).
+export function normalizePreset(preset) {
+  return {
     ...toShareable(preset),
     embedLinks: preset.embedLinks || [],
     slots: cloneSlots(preset.slots),
-  });
+  };
+}
+
+// `base`, or `base (2)`, `base (3)`... until isTaken(candidate) is false.
+export function uniqueName(base, isTaken) {
+  let name = base;
+  for (let n = 2; isTaken(name); n++) name = `${base} (${n})`;
+  return name;
 }
 
 export function parseLinks(text) {

@@ -50,10 +50,10 @@ export default class WebhookRow extends Component {
     });
     dr.removeBtn.addEventListener('click', () => this.Emit('webhook-row-remove'));
 
-    const act = (action) => () => {
-      if (this.Url) this.Emit('webhook-action', { action });
+    const send = (kind) => () => {
+      if (this.Url) this.Emit('webhook-send', { kind });
     };
-    dr.sendBtn.addEventListener('click', act('send'));
-    dr.sendLinkBtn.addEventListener('click', act('send-link'));
+    dr.sendBtn.addEventListener('click', send('message'));
+    dr.sendLinkBtn.addEventListener('click', send('link'));
   }
 }
