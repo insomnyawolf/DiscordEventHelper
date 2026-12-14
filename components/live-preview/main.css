@@ -71,8 +71,6 @@ live-preview {
     background: #313338;
     padding: 1.25rem;
     min-height: 300px;
-    max-height: 540px;
-    overflow-y: auto;
   }
 
   #renderedPreviewPane {
@@ -245,8 +243,6 @@ live-preview {
 
     .preview-area {
       flex: 1;
-      max-height: none;
-      overflow: visible;
     }
   }
 }
