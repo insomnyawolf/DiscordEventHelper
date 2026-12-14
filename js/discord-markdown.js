@@ -93,6 +93,24 @@ function inline(raw, images) {
   return restore(s);
 }
 
+/** Nested <ul>/<ol> from list lines: each item has a depth (two spaces of indent = one level), a list type and its own number. */
+function listHtml(items) {
+  const open = []; // the lists currently open, innermost last
+  let html = '';
+  for (const item of items) {
+    const depth = Math.min(item.depth, open.length); // a list can only go one level deeper than the one before
+    while (open.length > depth + 1) html += `</li></${open.pop()}>`;
+    if (open.length === depth + 1) html += open.at(-1) === item.tag ? '</li>' : `</li></${open.pop()}>`;
+    if (open.length === depth) {
+      html += `<${item.tag} class="md-list"${item.tag === 'ol' ? ` start="${item.start}"` : ''}>`;
+      open.push(item.tag);
+    }
+    html += `<li>${item.html}`;
+  }
+  while (open.length) html += `</li></${open.pop()}>`;
+  return html;
+}
+
 /**
  * @param {string} text a Discord message
  * @returns {{ html: string, images: string[] }} the message as HTML, and the image links in it (Discord previews them under the message)
@@ -111,14 +129,12 @@ export function renderDiscordMarkdown(text) {
   if (/^https?:\/\/\S+$/.test(src) && isImageUrl(src)) return { html: '', images: [src] };
 
   const out = [];
-  let kind = null; // what the lines being collected become: 'p' | 'quote' | 'ul' | 'ol'
+  let kind = null; // what the lines being collected become: 'p' | 'quote' | 'list'
   let items = [];
-  let firstNumber = 1;
   const GROUPS = {
     p: (a) => `<div class="md-p">${a.join('<br>')}</div>`,
     quote: (a) => `<blockquote class="md-quote">${a.join('<br>')}</blockquote>`,
-    ul: (a) => `<ul class="md-list">${a.map(i => `<li>${i}</li>`).join('')}</ul>`,
-    ol: (a) => `<ol class="md-list" start="${firstNumber}">${a.map(i => `<li>${i}</li>`).join('')}</ol>`,
+    list: listHtml,
   };
   const flush = () => {
     if (kind) out.push(GROUPS[kind](items));
@@ -141,11 +157,8 @@ export function renderDiscordMarkdown(text) {
     else if ((m = /^> (.*)/.exec(line))) add('quote', text1(m[1]));
     else if ((m = /^(#{1,3}) +(\S.*)/.exec(line))) { flush(); out.push(`<h${m[1].length} class="md-h">${text1(m[2])}</h${m[1].length}>`); }
     else if ((m = /^-# +(\S.*)/.exec(line))) { flush(); out.push(`<div class="md-sub">${text1(m[1])}</div>`); }
-    else if ((m = /^ *[-*] +(\S.*)/.exec(line))) add('ul', text1(m[1]));
-    else if ((m = /^ *(\d+)[.)] +(\S.*)/.exec(line))) {
-      if (kind !== 'ol') firstNumber = m[1];
-      add('ol', text1(m[2]));
-    }
+    else if ((m = /^( *)[-*] +(\S.*)/.exec(line))) add('list', { tag: 'ul', depth: m[1].length >> 1, html: text1(m[2]) });
+    else if ((m = /^( *)(\d+)[.)] +(\S.*)/.exec(line))) add('list', { tag: 'ol', depth: m[1].length >> 1, start: m[2], html: text1(m[3]) });
     else add('p', text1(line));
   }
   flush();

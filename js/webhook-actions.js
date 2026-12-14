@@ -1,4 +1,4 @@
-import { buildWebhookPayload, postToTargets, findPings, textLimit } from './webhook.js';
+import { buildWebhookPayload, postToTargets, findPings, limitProblem } from './webhook.js';
 import { buildTemplateEditUrl } from './share.js';
 import { confirmAction } from './confirm.js';
 import { showToast, copyText } from './ui.js';
@@ -53,14 +53,14 @@ export function setupWebhookActions({ webhookInput, getState }) {
     }
     if (kind === 'message') {
       const payload = buildWebhookPayload(getState());
-      const { text, limit } = textLimit(payload);
-      // Discord refuses an empty plain message with a vague error. (An embed always has its title.)
-      if (!payload.embeds && !text.trim()) {
+      // Discord refuses a message with neither text nor embed, with a vague error.
+      if (!payload.embeds && !payload.content.trim()) {
         showToast('Nothing to send: the message is empty.', true);
         return;
       }
-      if (text.length > limit) {
-        showToast(`Message is ${text.length} characters, Discord's limit is ${limit}. Shorten it before sending.`, true);
+      const tooLong = limitProblem(payload);
+      if (tooLong) {
+        showToast(`${tooLong} Shorten it before sending.`, true);
         return;
       }
     }

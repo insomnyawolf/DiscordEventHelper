@@ -47,7 +47,8 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Timezones ;-;
 * [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week)
 * [ ] Hide the image link in a plain message, leaving only the picture (Discord keeps it, so this needs a trick)
-* [ ] Allow a message body and an embed at the same time (Discord supports both), so mentions can ping from the body while the embed holds the details
+* [ ] More embed parts: footer, author, thumbnail and fields
+* [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
 
 ## Ai disclaimer
 
@@ -58,6 +59,7 @@ Getting this project to a point where i am really happy with it will take time b
 ## Won't do for now
 
 * 4:3 screens (plz no bully) i am not good with web design and i don't want to just let the AI do things on it's own completely, i had enopugh with adding mobile support
+* Ctrl+Enter to send: it would still need the confirm dialog, so it saves very little
 * Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
 
 ## Other

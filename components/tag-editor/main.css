@@ -63,6 +63,21 @@ tag-editor {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-orange) 60%, transparent);
   }
 
+  /* compact: three lines, no growing. */
+  &[compact] {
+    flex: none;
+    min-height: 0;
+
+    .editor-wrap {
+      flex: none;
+    }
+
+    .editor-wrap textarea {
+      flex: none;
+      min-height: 0;
+    }
+  }
+
   /* Single-column layout: the editor grows with its content instead of scrolling inside. */
   @media (max-width: 1023.98px) {
     .editor-wrap textarea {

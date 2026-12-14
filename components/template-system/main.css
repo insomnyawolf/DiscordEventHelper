@@ -83,11 +83,54 @@ template-system {
     border-top: 1px solid color-mix(in srgb, var(--discord-border) 60%, transparent);
   }
 
-  .embed-row {
+  .embed-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0.75rem;
+    gap: 0.25rem 0.75rem;
+  }
+
+  /* The embed's fields: one line for title and colour, a small text box, one line for the image. */
+  .embed-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.625rem;
+  }
+
+  .embed-panel input[type="text"],
+  .embed-panel input[type="url"] {
+    margin-top: 0;
+  }
+
+  /* Only the wide layout has the hint (and the hover panel below). */
+  .embed-hint {
+    display: none;
+    font-size: 11px;
+    color: var(--discord-muted);
+  }
+
+  /* How full the embed is, in Discord's own counting; turns red past a limit. */
+  .embed-counts {
+    margin: 0;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--discord-faint);
+  }
+
+  .embed-counts.over {
+    color: var(--discord-red);
+  }
+
+  .embed-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .embed-title-row input[data-ref="embedTitleInput"] {
+    flex: 1;
+    min-width: 0;
   }
 
   .embed-note {
@@ -113,29 +156,6 @@ template-system {
     margin: 0;
     accent-color: var(--discord-blurple);
     cursor: pointer;
-  }
-
-  /* Title + color sit on the toggle's row; they stay put and just dim while the embed is off. */
-  #embedOptionsPanel {
-    flex: 1;
-    min-width: 12rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  #embedOptionsPanel.is-off {
-    opacity: 0.5;
-  }
-
-  #embedOptionsPanel.is-off input[type="color"] {
-    cursor: not-allowed;
-  }
-
-  #embedOptionsPanel input[data-ref="embedTitleInput"] {
-    flex: 1;
-    min-width: 0;
-    margin-top: 0;
   }
 
   .color-picker {
@@ -164,13 +184,45 @@ template-system {
     color: var(--discord-muted);
   }
 
-  .links-field {
-    margin-top: 0.625rem;
-  }
+  /* Wide layout, embed on: the embed's fields live in a panel that opens upward from the embed line
+     on hover or keyboard focus (like the webhooks under the preview), so they take no room while closed. */
+  @media (min-width: 1024px) {
+    .embed-section {
+      position: relative;
+    }
 
-  .links-field textarea {
-    /* "pre" keeps the lines apart (also in the placeholder, which "nowrap" ran together) and still never wraps. */
-    white-space: pre;
-    overflow-x: auto;
+    &:has([data-ref="embedToggle"]:checked) .embed-hint {
+      display: inline;
+    }
+
+    .embed-panel {
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      margin-top: 0;
+      padding: 0.75rem;
+      background: var(--discord-surface);
+      border: 1px solid var(--discord-border);
+      border-radius: 0.625rem 0.625rem 0 0;
+      box-shadow: 0 -8px 24px rgb(0 0 0 / 0.5);
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 150ms ease 300ms, visibility 0s linear 450ms;
+    }
+
+    /* More room to write while it is open: it grows with the window (never below 12rem, never past 22rem),
+       so a short window does not push the panel off the top of the card. */
+    .embed-panel tag-editor[compact] textarea {
+      height: clamp(12rem, 32vh, 22rem);
+    }
+
+    .embed-section:hover .embed-panel,
+    .embed-section:has(:focus-visible) .embed-panel {
+      visibility: visible;
+      opacity: 1;
+      transition-delay: 0s;
+    }
   }
 }

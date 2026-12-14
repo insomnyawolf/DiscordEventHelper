@@ -9,6 +9,8 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
  * don't. Mentions that notify people (<@&role>, @everyone, @here) are tinted orange. It is a normal textarea underneath (typing, selection and undo are native) with a
  * transparent overlay on top, so a failing overlay can never get in the way of typing.
  *
+ * With the `compact` attribute it is a small three-line box instead of filling the space it is given.
+ *
  * API: `value`, `Labels` (the known tag names), `insertAtCursor(text)`. The `placeholder`
  * attribute is passed through. Native `input` events bubble out of the element as usual.
  */
@@ -18,6 +20,7 @@ export default class TagEditor extends Component {
   ComponentReady() {
     const { textarea } = this.DataRef;
     if (this.hasAttribute('placeholder')) textarea.placeholder = this.getAttribute('placeholder');
+    if (this.hasAttribute('compact')) textarea.rows = 3; // a small box that does not take the column's free space
 
     textarea.addEventListener('input', () => {
       this.#fit();

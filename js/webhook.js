@@ -3,63 +3,75 @@ import { tagPattern } from './tags.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 
 /**
- * The message text: slot tags resolved to Discord timestamps, embed links appended.
+ * A text with its slot tags resolved to Discord timestamps.
  * @param {import('./presets.js').PresetContent} state
- * @param {string[]} [links] the links to append (default: all of the state's)
+ * @param {string} [template]
  * @returns {string}
  */
-export function renderMessageText(state, links = state.embedLinks) {
-  let text = state.template || '';
+export function fillTags(state, template) {
+  let text = template || '';
   for (const slot of state.slots) {
     if (!slot.label) continue;
     text = text.replace(tagPattern(slot.label), (_, styleCode) =>
       formatDiscordTag(slot, state.globalFormat, styleCode || slot.style || null));
   }
-  if (links?.length) {
-    text = (text ? text + '\n' : '') + links.join('\n');
-  }
   return text;
 }
 
-/** Discord's text limits: a plain message vs. an embed description. */
-export const CONTENT_LIMIT = 2000;
-export const EMBED_LIMIT = 4096;
+/** Discord's text limits: the message, the embed's title and text, and everything in the embed together. */
+export const LIMITS = { content: 2000, title: 256, description: 4096, embed: 6000 };
 
 /**
- * The text Discord counts against its limit for this payload, and that limit.
+ * How much of the embed's text is used, as Discord counts it (after the timestamp tags are filled in).
  * @param {ReturnType<typeof buildWebhookPayload>} payload
- * @returns {{ text: string, limit: number }}
+ * @returns {{ title: number, description: number, total: number }}
  */
-export function textLimit({ content, embeds: [embed] = [] }) {
-  return embed ? { text: embed.description, limit: EMBED_LIMIT } : { text: content, limit: CONTENT_LIMIT };
+export function embedCounts({ embeds: [embed] = [] }) {
+  const title = embed?.title?.length ?? 0;
+  const description = embed?.description?.length ?? 0;
+  return { title, description, total: title + description };
 }
 
 /**
- * The JSON body posted to a webhook (and what the preview shows).
+ * What is too long in this payload, in words; '' when it all fits.
+ * @param {ReturnType<typeof buildWebhookPayload>} payload
+ * @returns {string}
+ */
+export function limitProblem({ content, embeds: [embed] = [] }) {
+  if (content.length > LIMITS.content) return `The message is ${content.length} characters (Discord's limit is ${LIMITS.content}).`;
+  if (!embed) return '';
+  const { title, description, total } = embedCounts({ embeds: [embed] });
+  if (title > LIMITS.title) return `The embed title is ${title} characters (Discord's limit is ${LIMITS.title}).`;
+  if (description > LIMITS.description) return `The embed text is ${description} characters (Discord's limit is ${LIMITS.description}).`;
+  if (total > LIMITS.embed) return `The embed is ${total} characters in total (Discord's limit is ${LIMITS.embed}).`;
+  return '';
+}
+
+/**
+ * The JSON body posted to a webhook (and what the preview shows): the main text, plus an embed
+ * when one is switched on and has something in it. Empty embed fields are left out.
  * @param {import('./presets.js').PresetContent} state
- * @returns {{ content: string, embeds?: { title: string, description: string, color: number, image?: { url: string } }[] }}
+ * @returns {{ content: string, embeds?: { title?: string, url?: string, description?: string, color: number, image?: { url: string } }[] }}
  */
 export function buildWebhookPayload(state) {
-  // In an embed the first link is its picture, so it is not repeated as text.
-  const content = renderMessageText(state, state.embedMode ? state.embedLinks?.slice(1) : state.embedLinks);
-  if (!state.embedMode) {
-    return { content: content };
-  }
+  const payload = { content: fillTags(state, state.template) };
+  if (!state.embedMode) return payload;
+
+  const title = (state.embedTitle || '').trim();
+  const description = fillTags(state, state.embedDescription);
+  const image = (state.embedImage || '').trim();
+  const hasImage = /^https?:\/\/\S+$/i.test(image);
+  if (!title && !description.trim() && !hasImage) return payload;
 
   const color = parseInt(state.embedColor?.replace('#', ''), 16);
-  const embed = {
-    title: state.embedTitle || 'Event',
-    description: content,
-    color: Number.isNaN(color) ? DEFAULT_COLOR_INT : color
-  };
-  if (state.embedLinks?.length) {
-    embed.image = { url: state.embedLinks[0] };
-  }
-
-  return {
-    content: '',
-    embeds: [embed]
-  };
+  const embed = { color: Number.isNaN(color) ? DEFAULT_COLOR_INT : color };
+  if (title) embed.title = title;
+  // The link belongs to the title: without a title there is nothing to click.
+  const url = (state.embedUrl || '').trim();
+  if (title && /^https?:\/\/\S+$/i.test(url)) embed.url = url;
+  if (description.trim()) embed.description = description;
+  if (hasImage) embed.image = { url: image };
+  return { ...payload, embeds: [embed] };
 }
 
 /**

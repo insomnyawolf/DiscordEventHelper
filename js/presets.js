@@ -14,6 +14,8 @@ export const EXAMPLES = [
     embedMode: false,
     embedTitle: 'Weekly Group Event',
     embedColor: DEFAULT_COLOR,
+    embedDescription: '',
+    embedImage: '',
     slots: [
       { id: 't1', label: 'Check-in', mode: 'fixed' },
       { id: 't2', label: 'Start', mode: 'relative', refId: 't1', offsetMinutes: 30 }
@@ -29,6 +31,8 @@ export const EXAMPLES = [
     embedMode: false,
     embedTitle: 'Starting Soon',
     embedColor: '#57f287',
+    embedDescription: '',
+    embedImage: '',
     slots: [
       { id: 't1', label: 'Kickoff', mode: 'fixed' }
     ]
@@ -36,16 +40,17 @@ export const EXAMPLES = [
   {
     id: 'raid-night',
     name: 'Raid Night (Embed)',
-    template:
-      '**Raid night is on!**\n' +
-      'Gather: {Gather:t} ({Gather:R})\n' +
-      'Pull: {Pull:t}\n' +
-      'Wrap-up: {Wrap-up:t}\n\n' +
-      '✅ Accept · ❌ Decline · ❔ Tentative',
+    template: '**Raid night is on!** Gather {Gather:R}.',
     globalFormat: 'F',
     embedMode: true,
     embedTitle: 'Raid Night',
     embedColor: '#ed4245',
+    embedDescription:
+      'Gather: {Gather:t} ({Gather:R})\n' +
+      'Pull: {Pull:t}\n' +
+      'Wrap-up: {Wrap-up:t}\n\n' +
+      '✅ Accept · ❌ Decline · ❔ Tentative',
+    embedImage: '',
     slots: [
       { id: 't1', label: 'Gather', mode: 'fixed' },
       { id: 't2', label: 'Pull', mode: 'relative', refId: 't1', offsetMinutes: 15 },
@@ -55,14 +60,15 @@ export const EXAMPLES = [
   {
     id: 'registration-deadline',
     name: 'Registration Deadline',
-    template:
-      '📝 **Registrations close {Deadline:R}**\n' +
-      'Deadline: {Deadline:F}\n' +
-      'Event starts: {Event:F}',
+    template: '📝 **Registrations close {Deadline:R}**',
     globalFormat: DEFAULT_FORMAT,
     embedMode: true,
     embedTitle: 'Registration Open',
     embedColor: '#faa61a',
+    embedDescription:
+      'Deadline: {Deadline:F}\n' +
+      'Event starts: {Event:F}',
+    embedImage: '',
     slots: [
       { id: 't1', label: 'Deadline', mode: 'fixed' },
       { id: 't2', label: 'Event', mode: 'relative', refId: 't1', offsetMinutes: 1440 }
@@ -74,7 +80,7 @@ export const EXAMPLES = [
  * @typedef {{ id: string, label: string, mode: 'fixed' | 'relative', style: string,
  *   utc: string, refId: string, offsetMinutes: number }} SlotData
  * @typedef {{ template: string, globalFormat: string, embedMode: boolean, embedTitle: string,
- *   embedColor: string, embedLinks: string[], slots: SlotData[] }} PresetContent
+ *   embedUrl: string, embedColor: string, embedDescription: string, embedImage: string, slots: SlotData[] }} PresetContent
  * @typedef {PresetContent & { id: string, name: string, updatedAt: number }} Preset
  */
 
@@ -109,8 +115,10 @@ export function toShareable(state) {
     globalFormat: state.globalFormat,
     embedMode: state.embedMode,
     embedTitle: state.embedTitle,
+    embedUrl: state.embedUrl,
     embedColor: state.embedColor,
-    embedLinks: state.embedLinks,
+    embedDescription: state.embedDescription,
+    embedImage: state.embedImage,
     slots: state.slots,
   };
 }
@@ -133,18 +141,11 @@ export function contentKey(preset) {
 export function normalizePreset(preset) {
   return {
     ...toShareable(preset),
-    embedLinks: preset.embedLinks || [],
+    embedUrl: preset.embedUrl || '',
+    embedDescription: preset.embedDescription || '',
+    embedImage: preset.embedImage || '',
     slots: cloneSlots(preset.slots),
   };
-}
-
-/**
- * One link per line, trimmed, blank lines dropped.
- * @param {string} [text]
- * @returns {string[]}
- */
-export function parseLinks(text) {
-  return (text || '').split('\n').map(s => s.trim()).filter(Boolean);
 }
 
 /** @returns {string} */
@@ -166,7 +167,9 @@ export function blankPreset(name = 'Untitled') {
     embedMode: false,
     embedTitle: '',
     embedColor: DEFAULT_COLOR,
-    embedLinks: [],
+    embedUrl: '',
+    embedDescription: '',
+    embedImage: '',
     slots: [],
     updatedAt: Date.now(),
   };

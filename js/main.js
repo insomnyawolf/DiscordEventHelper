@@ -6,6 +6,7 @@ import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 import { syncLibraryAcrossTabs } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
+import { buildWebhookPayload, embedCounts } from './webhook.js';
 import { componentsReady } from '../components/main.js';
 
 async function init() {
@@ -45,6 +46,7 @@ async function init() {
   const sync = () => {
     const state = getCurrentState();
     livePreview.updatePreview(state);
+    templateSystem.showEmbedCounts(embedCounts(buildWebhookPayload(state)));
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');
@@ -71,12 +73,16 @@ async function init() {
     }
   }
   navBar.setWebhookStatus(Boolean(webhookInput.value));
+  livePreview.setIdentity(webhookInput.previewIdentity);
   applyPreset(initial);
 
   // Editor + slot events
   document.addEventListener('timezone-change', () => timestampManager.RefreshZone());
   document.addEventListener('show-webhooks-request', () => webhookInput.Reveal());
-  document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
+  document.addEventListener('webhook-change', (e) => {
+    navBar.setWebhookStatus(Boolean(e.detail.url));
+    livePreview.setIdentity(webhookInput.previewIdentity);
+  });
   document.addEventListener('slots-change', sync);
   // No sync here: the slot announces `slots-change` right after this.
   document.addEventListener('slot-label-change', (e) => templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel));

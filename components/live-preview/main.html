@@ -24,10 +24,13 @@
 
     <div class="preview-area">
         <div id="renderedPreviewPane" data-ref="renderedPane">
-            <div class="bot-avatar">BOT</div>
+            <div data-ref="avatar" class="bot-avatar">
+                <span data-ref="avatarLetter">BOT</span>
+                <img data-ref="avatarImg" alt="" referrerpolicy="no-referrer" hidden />
+            </div>
             <div class="msg-body">
                 <div class="msg-meta">
-                    <span class="bot-name">Event Organizer</span>
+                    <span class="bot-name" data-ref="botName">Event Organizer</span>
                     <span class="app-badge">APP</span>
                     <span id="previewMsgTime" data-ref="msgTime"></span>
                 </div>
@@ -35,8 +38,8 @@
                 <div id="renderedPlainContainer" data-ref="plainContainer"></div>
 
                 <div id="renderedEmbedContainer" data-ref="embedContainer" hidden>
-                    <div id="renderedEmbedTitle" data-ref="embedTitle"></div>
-                    <div id="renderedEmbedDesc" data-ref="embedDesc"></div>
+                    <div id="renderedEmbedTitle" data-ref="embedTitle" hidden></div>
+                    <div id="renderedEmbedDesc" data-ref="embedDesc" hidden></div>
                     <img data-ref="embedImage" class="md-image embed-image" alt="" referrerpolicy="no-referrer" hidden />
                 </div>
             </div>

@@ -1,8 +1,9 @@
 import Component from '../component.js';
-import { toShareable, parseLinks, blankPreset, newPresetId, contentKey, normalizePreset } from '../../js/presets.js';
+import { toShareable, blankPreset, newPresetId, contentKey, normalizePreset } from '../../js/presets.js';
 import { uniqueName } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
+import { LIMITS } from '../../js/webhook.js';
 
 
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
@@ -14,13 +15,18 @@ export default class TemplateSystem extends Component {
   ComponentReady() {
     const dr = this.DataRef;
 
-    // Slots announce `insert-tag`; the editor decides where it goes.
-    document.addEventListener('insert-tag', (e) => dr.editor.insertAtCursor(`{${e.detail.tag}}`));
+    // Slots announce `insert-tag`: it goes into the text box that was last used (the message, unless the embed's is open and was).
+    let lastEditor = dr.editor;
+    for (const editor of [dr.editor, dr.embedEditor]) editor.addEventListener('focusin', () => { lastEditor = editor; });
+    document.addEventListener('insert-tag', (e) => {
+      const target = lastEditor === dr.embedEditor && dr.embedToggle.checked ? dr.embedEditor : dr.editor;
+      target.insertAtCursor(`{${e.detail.tag}}`);
+    });
 
     dr.select.addEventListener('change', () => this.Emit('preset-select', { preset: this.selectedPreset }));
 
     const emitChange = () => this.Emit('template-change');
-    for (const input of [dr.editor, dr.embedTitleInput, dr.embedLinksInput]) {
+    for (const input of [dr.editor, dr.embedTitleInput, dr.embedUrlInput, dr.embedEditor, dr.embedImageInput]) {
       input.addEventListener('input', emitChange);
     }
     dr.embedToggle.addEventListener('change', () => {
@@ -61,32 +67,44 @@ export default class TemplateSystem extends Component {
       template: dr.editor.value,
       embedMode: dr.embedToggle.checked,
       embedTitle: dr.embedTitleInput.value,
+      embedUrl: dr.embedUrlInput.value.trim(),
       embedColor: dr.embedColorInput.value,
-      embedLinks: parseLinks(dr.embedLinksInput.value),
+      embedDescription: dr.embedEditor.value,
+      embedImage: dr.embedImageInput.value.trim(),
     };
   }
 
-  applyData({ template, embedMode, embedTitle, embedColor, embedLinks }) {
+  applyData({ template, embedMode, embedTitle, embedUrl, embedColor, embedDescription, embedImage }) {
     const dr = this.DataRef;
     dr.editor.value = template || '';
     dr.embedToggle.checked = Boolean(embedMode);
     this.#syncEmbedFields();
     dr.embedTitleInput.value = embedTitle || '';
+    dr.embedUrlInput.value = embedUrl || '';
     const color = embedColor || DEFAULT_COLOR;
     dr.embedColorInput.value = color;
     dr.embedColorHex.textContent = color.toUpperCase();
-    dr.embedLinksInput.value = (embedLinks || []).join('\n');
+    dr.embedEditor.value = embedDescription || '';
+    dr.embedImageInput.value = embedImage || '';
   }
 
   renameTag(oldId, newId) {
     const dr = this.DataRef;
     if (oldId === newId) return;
-    dr.editor.value = renameSlotTag(dr.editor.value, oldId, newId);
+    for (const editor of [dr.editor, dr.embedEditor]) editor.value = renameSlotTag(editor.value, oldId, newId);
+  }
+
+  /** Shows how full the embed is: `counts` from embedCounts() of the payload that would be sent. */
+  showEmbedCounts({ title, description, total }) {
+    const el = this.DataRef.embedCounts;
+    el.textContent = `Title ${title} / ${LIMITS.title} · Text ${description} / ${LIMITS.description} · Total ${total} / ${LIMITS.embed}`;
+    el.classList.toggle('over', title > LIMITS.title || description > LIMITS.description || total > LIMITS.embed);
   }
 
   /** The slot labels that count as known tags in the editor; call whenever the slots change. */
   setTagLabels(labels) {
     this.DataRef.editor.Labels = labels;
+    this.DataRef.embedEditor.Labels = labels;
   }
 
   // ---- preset library -----------------------------------------------------
@@ -314,13 +332,10 @@ export default class TemplateSystem extends Component {
     return uniqueName(name.trim() || 'Untitled', candidate => taken.has(candidate.toLowerCase()));
   }
 
-  // Title and color are always visible (so the layout never jumps); they only apply to embeds.
+  // The embed's fields only show while the embed is on.
   #syncEmbedFields() {
     const dr = this.DataRef;
-    const on = dr.embedToggle.checked;
-    dr.embedTitleInput.disabled = !on;
-    dr.embedColorInput.disabled = !on;
-    dr.embedPanel.classList.toggle('is-off', !on);
+    dr.embedPanel.hidden = !dr.embedToggle.checked;
   }
 
 }

@@ -185,6 +185,12 @@ export default class WebhookInput extends Component {
     return this.webhooks[0]?.url || '';
   }
 
+  /** Who the preview should show as posting: the first ticked webhook that has a name or picture of its own, else null. */
+  get previewIdentity() {
+    const row = this.rows.find(r => r.Included && (r.Username || r.AvatarUrl));
+    return row ? { name: row.Username, avatarUrl: row.AvatarUrl } : null;
+  }
+
   #addRow(item) {
     const { id, name, url, included, username, avatarUrl } = normalizeWebhook(item);
     const row = document.createElement('webhook-row');

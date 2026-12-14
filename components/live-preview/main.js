@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { buildWebhookPayload, textLimit } from '../../js/webhook.js';
+import { buildWebhookPayload, limitProblem, LIMITS } from '../../js/webhook.js';
 import { renderDiscordMarkdown, imagesHtml } from '../../js/discord-markdown.js';
 import { copyText } from '../../js/ui.js';
 
@@ -35,37 +35,64 @@ export default class LivePreview extends Component {
     });
   }
 
+  /**
+   * Shows who the posts come from: a webhook's own name and picture (`identity`), or the stand-in.
+   * @param {{ name?: string, avatarUrl?: string } | null} identity
+   */
+  setIdentity(identity) {
+    const dr = this.DataRef;
+    const name = identity?.name || 'Event Organizer';
+    const picture = /^https?:\/\/\S+$/i.test(identity?.avatarUrl ?? '') ? identity.avatarUrl : '';
+    dr.botName.textContent = name;
+    dr.avatarLetter.textContent = identity ? name.charAt(0).toUpperCase() : 'BOT';
+    dr.avatarLetter.hidden = Boolean(picture);
+    dr.avatarImg.hidden = !picture;
+    if (picture && dr.avatarImg.getAttribute('src') !== picture) dr.avatarImg.src = picture;
+  }
+
   updatePreview(state) {
     const dr = this.DataRef;
-    // Exactly what would be posted, fallbacks (title, color) included.
+    // Exactly what would be posted, fallbacks (color) included.
     const payload = buildWebhookPayload(state);
     const embed = payload.embeds?.[0];
-    const { text, limit } = textLimit(payload);
-    const { html, images } = renderDiscordMarkdown(text);
+
+    // The main text, then the embed under it, as Discord stacks them.
+    const main = renderDiscordMarkdown(payload.content);
+    dr.plainContainer.hidden = !payload.content.trim();
+    dr.plainContainer.innerHTML = main.html + imagesHtml(main.images);
 
     dr.embedContainer.hidden = !embed;
-    dr.plainContainer.hidden = !!embed;
     if (embed) {
       dr.embedContainer.style.borderLeftColor = `#${embed.color.toString(16).padStart(6, '0')}`;
-      dr.embedTitle.textContent = embed.title;
-      dr.embedDesc.innerHTML = html;
-      // The embed's own picture goes under the text, as Discord shows it; links in the text stay links.
+      dr.embedTitle.hidden = !embed.title;
+      dr.embedTitle.replaceChildren();
+      if (embed.url) {
+        // A clickable title, as Discord draws it.
+        const a = document.createElement('a');
+        a.href = embed.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer nofollow';
+        a.textContent = embed.title;
+        dr.embedTitle.append(a);
+      } else {
+        dr.embedTitle.textContent = embed.title ?? '';
+      }
+      dr.embedDesc.hidden = !embed.description;
+      dr.embedDesc.innerHTML = embed.description ? renderDiscordMarkdown(embed.description).html : '';
       const image = embed.image?.url ?? '';
       dr.embedImage.hidden = !image;
       if (image && dr.embedImage.getAttribute('src') !== image) dr.embedImage.src = image;
-    } else {
-      // Discord previews image links under a plain message.
-      dr.plainContainer.innerHTML = html + imagesHtml(images);
     }
 
-    dr.rawOutput.textContent = text;
-    dr.charBadge.textContent = `${text.length} / ${limit} chars`;
+    // The exact text that is posted (the embed's part labelled), and how full each part is.
+    const embedText = embed ? [embed.title, embed.url, embed.description, embed.image?.url].filter(Boolean).join('\n') : '';
+    dr.rawOutput.textContent = embed ? `${payload.content}${payload.content ? '\n\n' : ''}[Embed]\n${embedText}` : payload.content;
+    dr.charBadge.textContent = `${payload.content.length} / ${LIMITS.content} chars` +
+      (embed ? ` · embed ${(embed.description?.length ?? 0)} / ${LIMITS.description}` : '');
 
-    const overLimit = text.length > limit;
-    dr.warningBox.hidden = !overLimit;
-    if (overLimit) {
-      dr.warningText.textContent = `Message is ${text.length} characters (Discord limit is ${limit}).`;
-    }
+    const problem = limitProblem(payload);
+    dr.warningBox.hidden = !problem;
+    dr.warningText.textContent = problem;
   }
 
   #setTab(raw) {
