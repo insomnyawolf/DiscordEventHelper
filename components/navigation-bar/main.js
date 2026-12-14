@@ -7,8 +7,6 @@ export default class NavigationBar extends Component {
     if (dr.localTzBadge) {
       dr.localTzBadge.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
     }
-    this.dot = dr.dot;
-    this.text = dr.text;
     this.#buildExamplesMenu();
     // Backup/restore are handled in js/main.js, which owns the files.
     dr.exportBtn.addEventListener('click', () => this.Emit('export-presets-request'));
@@ -44,8 +42,9 @@ export default class NavigationBar extends Component {
 
   /** @param {boolean} hasWebhook */
   setWebhookStatus(hasWebhook) {
-    if (!this.dot || !this.text) return;
-    this.dot.style.background = hasWebhook ? 'var(--discord-green)' : 'var(--discord-yellow)';
-    this.text.textContent = hasWebhook ? 'Webhook Ready' : 'No Webhook Set';
+    const dr = this.DataRef;
+    if (!dr.dot || !dr.text) return;
+    dr.dot.style.background = hasWebhook ? 'var(--discord-green)' : 'var(--discord-yellow)';
+    dr.text.textContent = hasWebhook ? 'Webhook Ready' : 'No Webhook Set';
   }
 }

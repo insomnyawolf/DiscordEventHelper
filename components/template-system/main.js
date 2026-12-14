@@ -12,35 +12,26 @@ export default class TemplateSystem extends Component {
 
   ComponentReady() {
     const dr = this.DataRef;
-    this.select = dr.select;
-    this.editor = dr.editor;
-    this.embedToggle = dr.embedToggle;
-    this.embedPanel = dr.embedPanel;
-    this.embedTitleInput = dr.embedTitleInput;
-    this.embedColorInput = dr.embedColorInput;
-    this.embedColorHex = dr.embedColorHex;
-    this.embedLinksInput = dr.embedLinksInput;
-    this.saveStatus = dr.saveStatus;
 
     // Slots announce `insert-tag`; the editor decides where it goes.
-    document.addEventListener('insert-tag', (e) => this.editor.insertAtCursor(`{${e.detail.tag}}`));
+    document.addEventListener('insert-tag', (e) => dr.editor.insertAtCursor(`{${e.detail.tag}}`));
 
-    this.select.addEventListener('change', () => {
-      const preset = this.getPreset(this.select.value);
+    dr.select.addEventListener('change', () => {
+      const preset = this.getPreset(this.selectedId);
       if (preset) this.Emit('preset-select', { preset });
     });
 
-    const emitChange = () => this.#emitChange();
-    for (const input of [this.editor, this.embedTitleInput, this.embedLinksInput]) {
+    const emitChange = () => this.Emit('template-change');
+    for (const input of [dr.editor, dr.embedTitleInput, dr.embedLinksInput]) {
       input.addEventListener('input', emitChange);
     }
-    this.embedToggle.addEventListener('change', () => {
+    dr.embedToggle.addEventListener('change', () => {
       this.#syncEmbedFields();
       emitChange();
     });
     this.#syncEmbedFields();
-    this.embedColorInput.addEventListener('input', () => {
-      this.embedColorHex.textContent = this.embedColorInput.value.toUpperCase();
+    dr.embedColorInput.addEventListener('input', () => {
+      dr.embedColorHex.textContent = dr.embedColorInput.value.toUpperCase();
       emitChange();
     });
 
@@ -52,41 +43,52 @@ export default class TemplateSystem extends Component {
       deleteBtn: 'delete-preset-request',
     };
     for (const [ref, type] of Object.entries(requests)) {
-      dr[ref].addEventListener('click', () => this.Emit(type, { id: this.select.value }));
+      dr[ref].addEventListener('click', () => this.Emit(type, { id: this.selectedId }));
     }
+  }
+
+  get selectedId() {
+    return this.DataRef.select.value;
+  }
+
+  set selectedId(id) {
+    this.DataRef.select.value = id;
   }
 
   // ---- editor state -------------------------------------------------------
 
   get state() {
+    const dr = this.DataRef;
     return {
-      template: this.editor?.value || '',
-      embedMode: Boolean(this.embedToggle?.checked),
-      embedTitle: this.embedTitleInput?.value || '',
-      embedColor: this.embedColorInput?.value || DEFAULT_COLOR,
-      embedLinks: parseLinks(this.embedLinksInput?.value),
+      template: dr.editor.value || '',
+      embedMode: Boolean(dr.embedToggle.checked),
+      embedTitle: dr.embedTitleInput.value || '',
+      embedColor: dr.embedColorInput.value || DEFAULT_COLOR,
+      embedLinks: parseLinks(dr.embedLinksInput.value),
     };
   }
 
   applyData({ template, embedMode, embedTitle, embedColor, embedLinks }) {
-    this.editor.value = template || '';
-    this.embedToggle.checked = Boolean(embedMode);
+    const dr = this.DataRef;
+    dr.editor.value = template || '';
+    dr.embedToggle.checked = Boolean(embedMode);
     this.#syncEmbedFields();
-    this.embedTitleInput.value = embedTitle || '';
+    dr.embedTitleInput.value = embedTitle || '';
     const color = embedColor || DEFAULT_COLOR;
-    this.embedColorInput.value = color;
-    this.embedColorHex.textContent = color.toUpperCase();
-    this.embedLinksInput.value = (embedLinks || []).join('\n');
+    dr.embedColorInput.value = color;
+    dr.embedColorHex.textContent = color.toUpperCase();
+    dr.embedLinksInput.value = (embedLinks || []).join('\n');
   }
 
   renameTag(oldId, newId) {
+    const dr = this.DataRef;
     if (oldId === newId) return;
-    this.editor.value = renameSlotTag(this.editor.value, oldId, newId);
+    dr.editor.value = renameSlotTag(dr.editor.value, oldId, newId);
   }
 
   /** The slot labels that count as known tags in the editor; call whenever the slots change. */
   setTagLabels(labels) {
-    this.editor.Labels = labels;
+    this.DataRef.editor.Labels = labels;
   }
 
   // ---- preset library -----------------------------------------------------
@@ -94,7 +96,7 @@ export default class TemplateSystem extends Component {
   /** What main.js persists. */
   get persistable() {
     return {
-      selectedPresetId: this.select.value,
+      selectedPresetId: this.selectedId,
       customPresets: this.#presets,
     };
   }
@@ -111,7 +113,7 @@ export default class TemplateSystem extends Component {
 
   /** Auto-save: writes the editor's content into the selected preset (stamped only if it really changed). */
   commit(data) {
-    const id = this.select.value;
+    const id = this.selectedId;
     const key = contentKey(data);
     this.#presets = this.#presets.map(p => (
       p.id !== id || contentKey(p) === key ? p : { ...p, ...toShareable(data), updatedAt: Date.now() }
@@ -163,13 +165,14 @@ export default class TemplateSystem extends Component {
 
   /** Shows 'saving' while a write is pending and 'saved' (briefly) once it landed. */
   setSaveStatus(state) {
+    const dr = this.DataRef;
     clearTimeout(this.#statusTimer);
-    this.saveStatus.dataset.state = state;
-    this.saveStatus.textContent = state === 'saving' ? 'Saving…' : '✓ Saved';
+    dr.saveStatus.dataset.state = state;
+    dr.saveStatus.textContent = state === 'saving' ? 'Saving…' : '✓ Saved';
     if (state === 'saved') {
       this.#statusTimer = setTimeout(() => {
-        this.saveStatus.dataset.state = '';
-        this.saveStatus.textContent = '';
+        dr.saveStatus.dataset.state = '';
+        dr.saveStatus.textContent = '';
       }, 2500);
     }
   }
@@ -209,7 +212,7 @@ export default class TemplateSystem extends Component {
   importPresets(list) {
     if (!Array.isArray(list)) throw new Error('Invalid format');
     const { added, updated } = this.#merge(list);
-    this.#render(this.select.value);
+    this.#render(this.selectedId);
     return { added, updated };
   }
 
@@ -234,8 +237,8 @@ export default class TemplateSystem extends Component {
 
   #render(wantedId) {
     const preset = this.#presets.find(p => p.id === wantedId) ?? this.#presets[0];
-    this.select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
-    this.select.value = preset.id;
+    this.DataRef.select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
+    this.selectedId = preset.id;
     return preset;
   }
 
@@ -249,7 +252,7 @@ export default class TemplateSystem extends Component {
    */
   mergeRemote({ customPresets, savedAt = 0 }) {
     if (!Array.isArray(customPresets)) return { needsWrite: false, selectionChanged: false, conflict: null };
-    const selectedId = this.select.value;
+    const selectedId = this.selectedId;
     const remote = new Map(customPresets.map(p => [p.id, p]));
     const merged = [];
     let conflict = null;
@@ -291,7 +294,7 @@ export default class TemplateSystem extends Component {
       if (!merged.length) needsWrite = true;
       this.#render(selectedId);
     }
-    const selectionChanged = this.select.value !== selectedId;
+    const selectionChanged = this.selectedId !== selectedId;
     return { needsWrite, selectionChanged, conflict: selectionChanged ? null : conflict };
   }
 
@@ -303,7 +306,7 @@ export default class TemplateSystem extends Component {
 
   /** The conflict answer "keep mine": stamps the open preset as the newest version. */
   keepMine() {
-    const id = this.select.value;
+    const id = this.selectedId;
     this.#presets = this.#presets.map(p => (p.id === id ? { ...p, updatedAt: Date.now() } : p));
   }
 
@@ -315,13 +318,11 @@ export default class TemplateSystem extends Component {
 
   // Title and color are always visible (so the layout never jumps); they only apply to embeds.
   #syncEmbedFields() {
-    const on = this.embedToggle.checked;
-    this.embedTitleInput.disabled = !on;
-    this.embedColorInput.disabled = !on;
-    this.embedPanel.classList.toggle('is-off', !on);
+    const dr = this.DataRef;
+    const on = dr.embedToggle.checked;
+    dr.embedTitleInput.disabled = !on;
+    dr.embedColorInput.disabled = !on;
+    dr.embedPanel.classList.toggle('is-off', !on);
   }
 
-  #emitChange() {
-    this.Emit('template-change', this.state);
-  }
 }

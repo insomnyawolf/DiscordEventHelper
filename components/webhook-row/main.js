@@ -19,8 +19,9 @@ export default class WebhookRow extends Component {
 
   /** Locks the send buttons while a request is in flight, so a double click can't post twice. */
   set Busy(value) {
-    this.DataRef.sendBtn.disabled = value;
-    this.DataRef.sendLinkBtn.disabled = value;
+    const dr = this.DataRef;
+    dr.sendBtn.disabled = value;
+    dr.sendLinkBtn.disabled = value;
   }
 
   /** Shows the outcome of a send: 'sending' | 'ok' (fades) | 'error' (stays, message in the tooltip) | ''. */

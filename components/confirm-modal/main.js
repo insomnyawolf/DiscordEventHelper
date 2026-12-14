@@ -6,15 +6,11 @@ export default class ConfirmModal extends Modal {
   #dismissable = true;
 
   ComponentReady() {
-    super.ComponentReady();
     const dr = this.DataRef;
-    this.titleEl = dr.title;
-    this.msgEl = dr.message;
-    this.cancelBtn = dr.cancelBtn;
-    this.acceptBtn = dr.acceptBtn;
+    super.ComponentReady();
 
-    this.cancelBtn.addEventListener('click', () => this.#close(false));
-    this.acceptBtn.addEventListener('click', () => this.#close(true));
+    dr.cancelBtn.addEventListener('click', () => this.#close(false));
+    dr.acceptBtn.addEventListener('click', () => this.#close(true));
   }
 
   onBackdrop() {
@@ -36,10 +32,11 @@ export default class ConfirmModal extends Modal {
   }
 
   #show(title, message, { confirm = 'Confirm', cancel = 'Cancel', dismissable = true }) {
-    this.titleEl.textContent = title || 'Confirm Action';
-    this.msgEl.textContent = message || '';
-    this.acceptBtn.textContent = confirm;
-    this.cancelBtn.textContent = cancel;
+    const dr = this.DataRef;
+    dr.title.textContent = title || 'Confirm Action';
+    dr.message.textContent = message || '';
+    dr.acceptBtn.textContent = confirm;
+    dr.cancelBtn.textContent = cancel;
     this.#dismissable = dismissable;
     this.show();
     return new Promise((resolve) => {

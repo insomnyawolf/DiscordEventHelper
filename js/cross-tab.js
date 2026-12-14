@@ -36,7 +36,7 @@ export function syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persi
       queuedRemote = null;
       const { needsWrite, selectionChanged, conflict } = templateSystem.mergeRemote(next);
       if (selectionChanged) {
-        applyPreset(templateSystem.getPreset(templateSystem.select.value));
+        applyPreset(templateSystem.getPreset(templateSystem.selectedId));
         showToast('The preset you had open was deleted in another tab');
       } else if (conflict) {
         resolvingConflict = true;

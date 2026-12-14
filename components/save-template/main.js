@@ -4,20 +4,17 @@ export default class SaveTemplateModal extends Modal {
   #resolver = null;
 
   ComponentReady() {
-    super.ComponentReady();
     const dr = this.DataRef;
-    this.input = dr.input;
-    this.cancelBtn = dr.cancelBtn;
-    this.confirmBtn = dr.confirmBtn;
+    super.ComponentReady();
 
-    this.cancelBtn.addEventListener('click', () => this.#close(null));
-    this.confirmBtn.addEventListener('click', () => {
-      const name = this.input.value.trim();
+    dr.cancelBtn.addEventListener('click', () => this.#close(null));
+    dr.confirmBtn.addEventListener('click', () => {
+      const name = dr.input.value.trim();
       if (name) this.#close(name);
     });
-    this.input.addEventListener('keydown', (e) => {
+    dr.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        const name = this.input.value.trim();
+        const name = dr.input.value.trim();
         if (name) this.#close(name);
       } else if (e.key === 'Escape') {
         this.#close(null);
@@ -35,13 +32,14 @@ export default class SaveTemplateModal extends Modal {
    * @returns {Promise<string | null>}
    */
   open(initialName = '', { title = 'Preset Name', hint = '', confirm = 'Save' } = {}) {
-    this.DataRef.title.textContent = title;
-    this.DataRef.hint.textContent = hint;
-    this.DataRef.hint.hidden = !hint;
-    this.confirmBtn.textContent = confirm;
-    this.input.value = initialName;
+    const dr = this.DataRef;
+    dr.title.textContent = title;
+    dr.hint.textContent = hint;
+    dr.hint.hidden = !hint;
+    dr.confirmBtn.textContent = confirm;
+    dr.input.value = initialName;
     this.show();
-    setTimeout(() => this.input.focus(), 0);
+    setTimeout(() => dr.input.focus(), 0);
     return new Promise((resolve) => {
       this.#resolver = resolve;
     });

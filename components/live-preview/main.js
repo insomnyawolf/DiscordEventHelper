@@ -10,31 +10,32 @@ function escapeHtml(str) {
     .replaceAll('>', '&gt;');
 }
 
+// Formatters are costly to build, so they are made once (the locale does not change while the page is open).
+const RTF = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const FORMATS = {
+  t: new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }),
+  T: new Intl.DateTimeFormat([], { timeStyle: 'medium' }),
+  d: new Intl.DateTimeFormat([], { dateStyle: 'short' }),
+  D: new Intl.DateTimeFormat([], { dateStyle: 'long' }),
+  F: new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'short' }),
+  f: new Intl.DateTimeFormat([], { dateStyle: 'medium', timeStyle: 'short' }),
+};
+
 function formatRelative(unixSec) {
   const diffSec = Math.round(unixSec - Date.now() / 1000);
   const abs = Math.abs(diffSec);
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-  if (abs < 60) return rtf.format(diffSec, 'second');
+  if (abs < 60) return RTF.format(diffSec, 'second');
   const diffMin = Math.round(diffSec / 60);
-  if (Math.abs(diffMin) < 60) return rtf.format(diffMin, 'minute');
+  if (Math.abs(diffMin) < 60) return RTF.format(diffMin, 'minute');
   const diffHr = Math.round(diffMin / 60);
-  if (Math.abs(diffHr) < 24) return rtf.format(diffHr, 'hour');
-  return rtf.format(Math.round(diffHr / 24), 'day');
+  if (Math.abs(diffHr) < 24) return RTF.format(diffHr, 'hour');
+  return RTF.format(Math.round(diffHr / 24), 'day');
 }
 
 function formatTimestampPreview(unixSec, style) {
   const date = new Date(unixSec * 1000);
-  switch (style) {
-    case 't': return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    case 'T': return date.toLocaleTimeString();
-    case 'd': return date.toLocaleDateString();
-    case 'D': return date.toLocaleDateString([], { dateStyle: 'long' });
-    case 'F': return date.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
-    case 'R': return formatRelative(unixSec);
-    case 'f':
-    default:
-      return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-  }
+  if (style === 'R') return formatRelative(unixSec);
+  return (FORMATS[style] ?? FORMATS.f).format(date);
 }
 
 function renderDiscordMarkdown(text) {
@@ -62,63 +63,49 @@ function renderDiscordMarkdown(text) {
 export default class LivePreview extends Component {
   ComponentReady() {
     const dr = this.DataRef;
-    this.tabRenderedBtn = dr.tabRenderedBtn;
-    this.tabRawBtn = dr.tabRawBtn;
-    this.renderedPane = dr.renderedPane;
-    this.rawPane = dr.rawPane;
 
-    this.plainContainer = dr.plainContainer;
-    this.embedContainer = dr.embedContainer;
-    this.embedTitle = dr.embedTitle;
-    this.embedDesc = dr.embedDesc;
+    dr.tabRenderedBtn.addEventListener('click', () => this.#setTab(false));
+    dr.tabRawBtn.addEventListener('click', () => this.#setTab(true));
 
-    this.rawOutput = dr.rawOutput;
-    this.charBadge = dr.charBadge;
-    this.warningBox = dr.warningBox;
-    this.warningText = dr.warningText;
-
-    this.copyBtn = dr.copyBtn;
-
-    this.tabRenderedBtn.addEventListener('click', () => this.#setTab(false));
-    this.tabRawBtn.addEventListener('click', () => this.#setTab(true));
-
-    this.copyBtn.addEventListener('click', async () => {
-      const text = this.rawOutput.textContent;
+    dr.copyBtn.addEventListener('click', async () => {
+      const text = dr.rawOutput.textContent;
       if (!text) return;
       await copyText(text, 'Markdown copied to clipboard!');
     });
   }
 
   updatePreview(state) {
+    const dr = this.DataRef;
     const text = renderMessageText(state);
     const html = renderDiscordMarkdown(text);
 
-    this.embedContainer.hidden = !state.embedMode;
-    this.plainContainer.hidden = state.embedMode;
+    dr.embedContainer.hidden = !state.embedMode;
+    dr.plainContainer.hidden = state.embedMode;
     if (state.embedMode) {
-      this.embedContainer.style.borderLeftColor = state.embedColor || DEFAULT_COLOR;
-      this.embedTitle.textContent = state.embedTitle || 'Event';
-      this.embedDesc.innerHTML = html;
+      dr.embedContainer.style.borderLeftColor = state.embedColor || DEFAULT_COLOR;
+      dr.embedTitle.textContent = state.embedTitle || 'Event';
+      dr.embedDesc.innerHTML = html;
     } else {
-      this.plainContainer.innerHTML = html;
+      dr.plainContainer.innerHTML = html;
     }
 
-    this.rawOutput.textContent = text;
-    this.charBadge.textContent = `${text.length} / 2000 chars`;
+    dr.rawOutput.textContent = text;
+    dr.charBadge.textContent = `${text.length} / 2000 chars`;
 
     const overLimit = text.length > 2000;
-    this.warningBox.hidden = !overLimit;
+    dr.warningBox.hidden = !overLimit;
     if (overLimit) {
-      this.warningText.textContent = `Message is ${text.length} characters (Discord limit is 2000).`;
+      dr.warningText.textContent = `Message is ${text.length} characters (Discord limit is 2000).`;
     }
   }
 
   #setTab(raw) {
-    this.renderedPane.hidden = raw;
-    this.rawPane.hidden = !raw;
-    this.tabRenderedBtn.style.background = raw ? 'transparent' : 'var(--discord-blurple)';
-    this.tabRenderedBtn.style.color = raw ? 'var(--discord-muted)' : 'var(--discord-text)';
-    this.tabRawBtn.style.background = raw ? 'var(--discord-blurple)' : 'transparent';
-    this.tabRawBtn.style.color = raw ? 'var(--discord-text)' : 'var(--discord-muted)';
+    const dr = this.DataRef;
+    dr.renderedPane.hidden = raw;
+    dr.rawPane.hidden = !raw;
+    dr.tabRenderedBtn.style.background = raw ? 'transparent' : 'var(--discord-blurple)';
+    dr.tabRenderedBtn.style.color = raw ? 'var(--discord-muted)' : 'var(--discord-text)';
+    dr.tabRawBtn.style.background = raw ? 'var(--discord-blurple)' : 'transparent';
+    dr.tabRawBtn.style.color = raw ? 'var(--discord-text)' : 'var(--discord-muted)';
   }
 }

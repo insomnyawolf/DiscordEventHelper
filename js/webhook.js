@@ -6,9 +6,9 @@ export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
     if (!slot.label) continue;
-    text = text.replaceAll('{' + slot.label + '}', formatDiscordTag(slot, state.globalFormat, slot.style || null));
-    const overridePattern = new RegExp('\\{' + escapeRegExp(slot.label) + ':([' + STYLE_LETTERS + '])\\}', 'g');
-    text = text.replace(overridePattern, (_, styleCode) => formatDiscordTag(slot, state.globalFormat, styleCode));
+    const tag = new RegExp(`\\{${escapeRegExp(slot.label)}(?::([${STYLE_LETTERS}]))?\\}`, 'g');
+    text = text.replace(tag, (_, styleCode) =>
+      formatDiscordTag(slot, state.globalFormat, styleCode || slot.style || null));
   }
   if (state.embedLinks?.length) {
     text = (text ? text + '\n' : '') + state.embedLinks.join('\n');

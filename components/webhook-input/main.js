@@ -12,7 +12,6 @@ export default class WebhookInput extends Component {
 
   ComponentReady() {
     const dr = this.DataRef;
-    this.list = dr.webhookList;
 
     // Typing fires per keystroke; persist/announce once things settle (and on the way out).
     this.#saveAndEmit = debounce(() => {
@@ -22,14 +21,14 @@ export default class WebhookInput extends Component {
     }, 250);
     window.addEventListener('pagehide', () => this.#saveAndEmit.flush());
 
-    this.list.addEventListener('webhook-row-change', () => this.#queueSave());
-    this.list.addEventListener('webhook-row-status', () => this.#updateSendAll());
-    this.list.addEventListener('webhook-row-remove', async (e) => {
+    dr.webhookList.addEventListener('webhook-row-change', () => this.#queueSave());
+    dr.webhookList.addEventListener('webhook-row-status', () => this.#updateSendAll());
+    dr.webhookList.addEventListener('webhook-row-remove', async (e) => {
       const row = e.target;
       // An empty row has nothing to lose, so it goes without asking.
       if ((row.Name || row.Url) && !await confirmAction('Remove Webhook', `Remove webhook "${row.Name || 'unnamed'}"?`)) return;
       row.remove();
-      if (this.list.children.length === 0) this.#addRow();
+      if (dr.webhookList.children.length === 0) this.#addRow();
       this.#queueSave();
     });
 
@@ -42,7 +41,7 @@ export default class WebhookInput extends Component {
       const normalized = items.map(i => ({ name: i.name ?? '', url: i.url ?? '', included: i.included !== false }));
       if (JSON.stringify(normalized) === JSON.stringify(this.#readRows())) return;
 
-      this.list.replaceChildren();
+      dr.webhookList.replaceChildren();
       for (const item of items.length ? items : [{}]) this.#addRow(item);
       this.#emitChange();
       showToast('Webhooks updated from another tab');
@@ -75,7 +74,7 @@ export default class WebhookInput extends Component {
 
     dr.clearBtn.addEventListener('click', async () => {
       if (this.webhooks.length && !await confirmAction('Reset Webhooks', `Remove all ${this.webhooks.length} webhook(s) from this browser?`)) return;
-      this.list.innerHTML = '';
+      dr.webhookList.innerHTML = '';
       this.#addRow();
       localStorage.removeItem(STORAGE_WEBHOOK_KEY);
       this.#emitChange();
@@ -93,7 +92,8 @@ export default class WebhookInput extends Component {
 
   /** @returns {HTMLElement[]} every webhook-row, filled in or not */
   get rows() {
-    return this.list ? [...this.list.children] : [];
+    const dr = this.DataRef;
+    return dr.webhookList ? [...dr.webhookList.children] : [];
   }
 
   /** Who "Send to All" posts to: only the rows that failed last time, if any, else every ticked row with a URL. */
@@ -132,7 +132,7 @@ export default class WebhookInput extends Component {
 
   #addRow({ name = '', url = '', included = true } = {}) {
     const row = document.createElement('webhook-row');
-    this.list.appendChild(row);
+    this.DataRef.webhookList.appendChild(row);
     row.Name = name;
     row.Url = url;
     row.Included = included;
@@ -168,6 +168,6 @@ export default class WebhookInput extends Component {
 
   #emitChange() {
     this.#updateSendAll();
-    this.Emit('webhook-change', { url: this.value, webhooks: this.webhooks });
+    this.Emit('webhook-change', { url: this.value });
   }
 }

@@ -1,5 +1,5 @@
 import { cloneSlots, toShareable } from './presets.js';
-import { STORAGE_STATE_KEY, writeJSON } from './storage.js';
+import { STORAGE_STATE_KEY, readJSON, writeJSON } from './storage.js';
 import { loadSavedState } from './share.js';
 import { debounce } from './util.js';
 import { confirmAction } from './confirm.js';
@@ -25,7 +25,7 @@ async function init() {
 
   const getCurrentState = () => ({
     ...templateSystem.state,
-    presetName: templateSystem.getPreset(templateSystem.select.value)?.name || '',
+    presetName: templateSystem.getPreset(templateSystem.selectedId)?.name || '',
     globalFormat: timestampManager.globalFormat,
     slots: timestampManager.getSlots(),
   });
@@ -33,15 +33,9 @@ async function init() {
   // Every edit goes straight into the selected preset (in memory at once, to localStorage once
   // things settle, and on the way out). Nothing is written, and no other tab woken up, when the
   // library is what was already stored.
-  const withoutStamp = (raw) => {
-    try {
-      const { savedAt, ...rest } = JSON.parse(raw);
-      return JSON.stringify(rest);
-    } catch {
-      return null;
-    }
-  };
-  let lastWritten = withoutStamp(localStorage.getItem(STORAGE_STATE_KEY));
+  const stored = readJSON(STORAGE_STATE_KEY);
+  if (stored) delete stored.savedAt;
+  let lastWritten = stored && JSON.stringify(stored);
   const persist = debounce(() => {
     const body = JSON.stringify(templateSystem.persistable);
     if (body !== lastWritten) {
@@ -94,7 +88,7 @@ async function init() {
     templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel);
     sync();
   });
-  document.addEventListener('template-change', () => sync());
+  document.addEventListener('template-change', sync);
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
   syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persist });
@@ -164,7 +158,7 @@ async function init() {
     try {
       const { added, updated } = templateSystem.importPresets(JSON.parse(await file.text()));
       // The selected preset may have just been updated: reload it so the editor can't overwrite it.
-      applyPreset(templateSystem.getPreset(templateSystem.select.value));
+      applyPreset(templateSystem.getPreset(templateSystem.selectedId));
       showToast(`Restored presets: ${added} new, ${updated} updated`);
     } catch {
       showToast('Failed to restore presets from file', true);

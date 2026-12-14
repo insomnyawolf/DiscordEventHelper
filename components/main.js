@@ -2,7 +2,7 @@ import { load } from './define.js';
 
 // Every component folder under components/. Parents use their children while they initialise
 // (webhook-input creates rows, template-system reads its editor), so those are listed first.
-const COMPONENTS = [
+export const COMPONENTS = [
   'webhook-row',
   'tag-editor',
   'webhook-input',

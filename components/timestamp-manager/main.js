@@ -15,23 +15,22 @@ export default class TimestampManager extends Component {
     #quiet = false; // set while a whole slot list is being loaded: no change events until it is done
 
     ComponentReady() {
-        this.Children = this.DataRef.TimestampList;
-        this.styleSelect = this.DataRef.styleSelect;
+        const dr = this.DataRef;
 
-        this.DataRef.addTimestampBtn.addEventListener('click', () => this.AddSlot());
-        this.styleSelect?.addEventListener('change', () => this.#emitChange());
+        dr.addTimestampBtn.addEventListener('click', () => this.AddSlot());
+        dr.styleSelect.addEventListener('change', () => this.#emitChange());
 
         // Using the select shouldn't open/close the section
-        this.DataRef.DefaultStylePicker.addEventListener('click', e => e.preventDefault());
+        dr.DefaultStylePicker.addEventListener('click', e => e.preventDefault());
     }
 
     get globalFormat() {
-        return this.styleSelect ? this.styleSelect.value : DEFAULT_FORMAT;
+        return this.DataRef.styleSelect.value;
     }
 
     set globalFormat(val) {
-        if (this.styleSelect && val) {
-            this.styleSelect.value = val;
+        if (val) {
+            this.DataRef.styleSelect.value = val;
         }
     }
 
@@ -53,7 +52,7 @@ export default class TimestampManager extends Component {
         item.SlotID = newId;
         item.Manager = this;
 
-        this.Children.appendChild(item);
+        this.DataRef.TimestampList.appendChild(item);
         this.Slots.push(item);
 
         item.Label = initialData?.label || ('Slot ' + newId.toUpperCase());
@@ -82,7 +81,7 @@ export default class TimestampManager extends Component {
         const copy = this.AddSlot({ ...source.toSlotData(), id: undefined, label: uniqueName(base, name => taken.has(name)) });
         this.Slots.splice(this.Slots.indexOf(copy), 1);
         this.Slots.splice(this.Slots.indexOf(source) + 1, 0, copy);
-        this.Children.replaceChildren(...this.Slots);
+        this.DataRef.TimestampList.replaceChildren(...this.Slots);
         this.RecomputeAll();
 
         copy.scrollIntoView({ block: 'nearest' });
@@ -114,7 +113,7 @@ export default class TimestampManager extends Component {
         if (idx === -1 || targetIdx < 0 || targetIdx >= this.Slots.length) return;
 
         [this.Slots[idx], this.Slots[targetIdx]] = [this.Slots[targetIdx], this.Slots[idx]];
-        this.Children.replaceChildren(...this.Slots);
+        this.DataRef.TimestampList.replaceChildren(...this.Slots);
         this.RecomputeAll();
     }
 
@@ -122,7 +121,7 @@ export default class TimestampManager extends Component {
     setSlots(slotsData) {
         this.#quiet = true;
         try {
-            this.Children.innerHTML = '';
+            this.DataRef.TimestampList.innerHTML = '';
             this.Slots = [];
             this.#slots = null;
             for (const data of (slotsData || [])) {
@@ -167,6 +166,6 @@ export default class TimestampManager extends Component {
 
     #emitChange() {
         if (this.#quiet) return;
-        this.Emit('slots-change', { slots: this.getSlots(), globalFormat: this.globalFormat });
+        this.Emit('slots-change');
     }
 }

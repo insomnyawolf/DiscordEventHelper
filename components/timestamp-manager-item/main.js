@@ -6,6 +6,9 @@ const SlotMode = Object.freeze({
     Relative: 'relative',
 });
 
+const SHORT_WHEN = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const FULL_WHEN = new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'short' });
+
 export default class TimestampEntry extends Component {
     /** Stable internal key (used by "relative to" links); the label is the template tag. */
     SlotID = '';
@@ -15,11 +18,12 @@ export default class TimestampEntry extends Component {
 
     get Mode() { return this.DataRef.Mode.value; }
     set Mode(value) {
+        const dr = this.DataRef;
         const next = value === SlotMode.Relative ? SlotMode.Relative : SlotMode.Fixed;
-        this.DataRef.Mode.value = next;
+        dr.Mode.value = next;
         this.dataset.mode = next;
-        this.FixedGroup.hidden = next !== SlotMode.Fixed;
-        this.RelativeGroup.hidden = next !== SlotMode.Relative;
+        dr.FixedGroup.hidden = next !== SlotMode.Fixed;
+        dr.RelativeGroup.hidden = next !== SlotMode.Relative;
     }
 
     get Label() { return this.DataRef.label.value; }
@@ -34,17 +38,19 @@ export default class TimestampEntry extends Component {
     }
 
     get OffsetMinutes() {
-        const sign = Number(this.DataRef.OffsetSignSelect.value) < 0 ? -1 : 1;
-        const hrs = parseInt(this.DataRef.OffsetHours.value || '0', 10) || 0;
-        const mins = parseInt(this.DataRef.OffsetMinutes.value || '0', 10) || 0;
+        const dr = this.DataRef;
+        const sign = Number(dr.OffsetSignSelect.value) < 0 ? -1 : 1;
+        const hrs = parseInt(dr.OffsetHours.value || '0', 10) || 0;
+        const mins = parseInt(dr.OffsetMinutes.value || '0', 10) || 0;
         return sign * (hrs * 60 + mins);
     }
     set OffsetMinutes(total) {
+        const dr = this.DataRef;
         const num = Number(total) || 0;
         const abs = Math.abs(num);
-        this.DataRef.OffsetSignSelect.value = num < 0 ? '-1' : '+1';
-        this.DataRef.OffsetHours.value = String(Math.floor(abs / 60));
-        this.DataRef.OffsetMinutes.value = String(abs % 60);
+        dr.OffsetSignSelect.value = num < 0 ? '-1' : '+1';
+        dr.OffsetHours.value = String(Math.floor(abs / 60));
+        dr.OffsetMinutes.value = String(abs % 60);
     }
 
     get Style() { return this.DataRef.style.value; }
@@ -58,8 +64,8 @@ export default class TimestampEntry extends Component {
         const out = this.DataRef.Computed;
         const show = this.Mode === SlotMode.Relative && date && !isNaN(date);
         out.hidden = !show;
-        out.textContent = show ? `→ ${date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '';
-        out.title = show ? `Resolves to ${date.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}` : '';
+        out.textContent = show ? `→ ${SHORT_WHEN.format(date)}` : '';
+        out.title = show ? `Resolves to ${FULL_WHEN.format(date)}` : '';
     }
 
     /** Flags a label shared with another slot: only the first one would resolve in the template. */
@@ -73,9 +79,6 @@ export default class TimestampEntry extends Component {
 
     ComponentReady() {
         const dr = this.DataRef;
-        this.RelativeGroup = dr.RelativeGroup;
-        this.FixedGroup = dr.FixedGroup;
-        this.ReferenceSelect = dr.Reference;
 
         dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.#tag }));
         dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
@@ -107,9 +110,9 @@ export default class TimestampEntry extends Component {
         dr.OffsetHours.addEventListener('input', () => this.#notifyManager());
         dr.OffsetMinutes.addEventListener('input', () => this.#notifyManager());
 
-        this.ReferenceSelect.addEventListener('focus', () => this.FillReferenceOptions());
-        this.ReferenceSelect.addEventListener('change', () => {
-            const selectedOpt = this.ReferenceSelect.selectedOptions[0];
+        dr.Reference.addEventListener('focus', () => this.FillReferenceOptions());
+        dr.Reference.addEventListener('change', () => {
+            const selectedOpt = dr.Reference.selectedOptions[0];
             this.ReferenceSlot = selectedOpt ? selectedOpt.refValue : undefined;
             this.#notifyManager();
         });
@@ -121,7 +124,7 @@ export default class TimestampEntry extends Component {
     }
 
     FillReferenceOptions() {
-        const refSelect = this.ReferenceSelect;
+        const refSelect = this.DataRef.Reference;
         if (!refSelect) return;
         const currentId = this.ReferenceSlot?.SlotID || refSelect.value;
         const refs = (this.Manager?.Slots || []).filter(i => i !== this);
