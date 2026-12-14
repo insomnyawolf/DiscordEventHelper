@@ -2,7 +2,7 @@ webhook-input {
   display: block;
 
   .card {
-    padding: 1.25rem;
+    padding: var(--card-pad-y) var(--card-pad-x);
   }
 
   .header {
