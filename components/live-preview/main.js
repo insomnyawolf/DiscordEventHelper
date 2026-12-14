@@ -47,6 +47,7 @@ export default class LivePreview extends Component {
     dr.avatarLetter.textContent = identity ? name.charAt(0).toUpperCase() : 'BOT';
     dr.avatarLetter.hidden = Boolean(picture);
     dr.avatarImg.hidden = !picture;
+    if (picture) dr.avatar.style.background = 'transparent';
     if (picture && dr.avatarImg.getAttribute('src') !== picture) dr.avatarImg.src = picture;
   }
 
@@ -61,9 +62,16 @@ export default class LivePreview extends Component {
     dr.plainContainer.hidden = !payload.content.trim();
     dr.plainContainer.innerHTML = main.html + imagesHtml(main.images);
 
+    // The avatar is see-through behind a picture; otherwise it takes the embed colour (if any).
+    dr.avatar.style.background = !dr.avatarImg.hidden ? 'transparent'
+      : embed ? `#${embed.color.toString(16).padStart(6, '0')}` : '';
+
     dr.embedContainer.hidden = !embed;
     if (embed) {
-      dr.embedContainer.style.borderLeftColor = `#${embed.color.toString(16).padStart(6, '0')}`;
+      const hex = embed.color.toString(16).padStart(6, '0');
+      dr.embedContainer.style.borderLeftColor = `#${hex}`;
+      // With a picture the card is see-through; without one it is tinted with the embed colour.
+      dr.embedContainer.style.background = embed.image ? 'transparent' : `#${hex}26`;
       dr.embedTitle.hidden = !embed.title;
       dr.embedTitle.replaceChildren();
       if (embed.url) {
