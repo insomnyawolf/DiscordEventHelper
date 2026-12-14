@@ -9,14 +9,17 @@ live-preview {
     padding: 0.875rem 1.25rem;
     border-bottom: 1px solid var(--discord-border);
     flex-wrap: wrap; /* the buttons drop to more lines rather than leaving the card */
+    justify-content: flex-end;
     gap: 0.5rem;
     background: var(--discord-surface);
   }
 
+  /* Title on the left, the buttons and tabs packed on the right; whatever wraps stays right-aligned. */
   .title-wrap {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    margin-right: auto;
   }
 
   .status-dot {

@@ -1,19 +1,20 @@
 timestamp-manager-item {
   .slot-card {
     background: color-mix(in srgb, var(--discord-bg) 60%, transparent);
-    border: 1px solid var(--discord-border);
-    border-left: 3px solid var(--discord-blurple);
+    /* Outline and mode stripe drawn inside the card (no border), so they take no room. */
+    --slot-accent: var(--discord-blurple);
+    box-shadow: inset 0 0 0 1px var(--discord-border), inset 3px 0 0 var(--slot-accent);
     border-radius: 0.625rem;
-    padding: 0.625rem;
-    transition: border-color 150ms;
+    padding: 0.625rem 0.625rem 0.625rem 0.75rem;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    container-type: inline-size; /* lets the top row react to the card's own width */
   }
 
   /* The left edge tells fixed (blurple) from relative (green) slots at a glance. */
   &[data-mode="relative"] .slot-card {
-    border-left-color: var(--discord-green);
+    --slot-accent: var(--discord-green);
   }
 
   .slot-top,
@@ -114,20 +115,27 @@ timestamp-manager-item {
     border-color: var(--discord-red);
   }
 
-  /* Phones: the label and the "relative to" picker get their own full-width line instead of being squeezed. */
+  /* A narrow card: the buttons move under the label (and the resolved time), on the right. The rule
+     depends only on the card's width, so fixed and relative slots break the same way and stay aligned. */
+  @container (max-width: 32rem) {
+    .slot-top {
+      flex-wrap: wrap;
+    }
+
+    .slot-actions {
+      flex: 1 1 100%;
+      justify-content: flex-end;
+    }
+  }
+
+  /* Phones: the "relative to" picker gets its own full-width line instead of being squeezed. */
   @media (max-width: 640px) {
-    .slot-top,
     [data-ref="RelativeGroup"] {
       flex-wrap: wrap;
     }
 
-    .slot-top input,
     [data-ref="RelativeGroup"] [data-ref="Reference"] {
       flex: 1 1 100%;
-    }
-
-    .slot-computed {
-      flex: 1 1 0;
     }
   }
 }

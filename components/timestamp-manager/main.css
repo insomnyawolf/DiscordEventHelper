@@ -57,22 +57,34 @@ timestamp-manager {
     color: var(--discord-green);
   }
 
-  /* Phones: the style picker and the Add button drop under the title and share the full width. */
-  @media (max-width: 640px) {
-    summary {
-      flex-wrap: wrap;
-    }
+  /* The style picker and the Add button are separate items of the title row (their wrapper steps
+     aside while the section is open), so each one drops to a new line on its own when it doesn't
+     fit, staying on the right. */
+  summary {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 
-    [data-ref="DefaultStylePicker"] {
-      flex: 1 1 100%;
-      margin-left: 0;
-      white-space: normal;
-    }
+  .section-title {
+    margin-right: auto;
+  }
 
-    [data-ref="DefaultStylePicker"] label,
-    [data-ref="DefaultStylePicker"] select {
-      flex: 1;
-      min-width: 0;
-    }
+  [data-ref="DefaultStylePicker"] {
+    display: contents;
+  }
+
+  details:not([open]) [data-ref="DefaultStylePicker"] > * {
+    display: none;
+  }
+
+  /* Wrap rather than shrink: a squeezed select would show nothing but its arrow. */
+  [data-ref="DefaultStylePicker"] label,
+  [data-ref="addTimestampBtn"] {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  [data-ref="styleSelect"] {
+    width: auto;
   }
 }

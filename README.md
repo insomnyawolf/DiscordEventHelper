@@ -65,3 +65,5 @@ Getting this project to a point where i am really happy with it will take time b
 ## Other
 
 Any suggestions and complains will be considered so feel free to open PR or issues with them
+
+Responsive design is the basne of my existance, sorry for the spaguetti
