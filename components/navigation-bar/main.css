@@ -15,7 +15,8 @@ navigation-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    flex-wrap: wrap; /* the buttons drop to their own line when they don't fit beside the title */
+    gap: 0.375rem 0.75rem;
   }
 
   .brand {
@@ -71,19 +72,15 @@ navigation-bar {
     .tagline {
       display: none;
     }
-
-    /* Narrow screens: the buttons drop to their own line instead of squeezing the title. */
-    .nav-inner,
-    .nav-actions {
-      flex-wrap: wrap;
-    }
   }
 
+  /* The buttons wrap onto more lines rather than running off the screen. */
   .nav-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.625rem;
-    flex: none;
+    gap: 0.375rem 0.625rem;
+    min-width: 0;
   }
 
   .examples {
