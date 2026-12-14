@@ -21,14 +21,21 @@ async function decompressState(b64) {
   return JSON.parse(new TextDecoder().decode(buf));
 }
 
-// The preset name travels with the link so the receiver can merge into / create that preset.
+/**
+ * The preset name travels with the link so the receiver can merge into / create that preset.
+ * @param {import('./presets.js').PresetContent & { presetName?: string }} state
+ * @returns {Promise<string>} a link ending in `#t=<compressed template>`
+ */
 export async function buildTemplateEditUrl(state) {
   const compressed = await compressState({ ...toShareable(state), name: state.presetName || '' });
   return `${window.location.origin}${window.location.pathname}#t=${compressed}`;
 }
 
-// State from a share link (#t=) or, failing that, from localStorage.
-// A link carries one template, so the receiver's own preset library is kept alongside it.
+/**
+ * State from a share link (#t=) or, failing that, from localStorage.
+ * A link carries one template, so the receiver's own preset library is kept alongside it.
+ * @returns {Promise<any | null>} the stored library (plus the link's template and `sharedName`), or null
+ */
 export async function loadSavedState() {
   const hash = window.location.hash || '';
   if (hash.startsWith('#t=')) {

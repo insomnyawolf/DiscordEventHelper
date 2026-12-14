@@ -70,6 +70,19 @@ export const EXAMPLES = [
   }
 ];
 
+/**
+ * @typedef {{ id: string, label: string, mode: 'fixed' | 'relative', style: string,
+ *   datetimeLocal: string, refId: string, offsetMinutes: number }} SlotData
+ * @typedef {{ template: string, globalFormat: string, embedMode: boolean, embedTitle: string,
+ *   embedColor: string, embedLinks: string[], slots: SlotData[] }} PresetContent
+ * @typedef {PresetContent & { id: string, name: string, updatedAt: number }} Preset
+ */
+
+/**
+ * Slots with every field present and valid (missing ones get defaults).
+ * @param {Partial<SlotData>[] | undefined} slots
+ * @returns {SlotData[]}
+ */
 export function cloneSlots(slots) {
   return (slots || []).map(function (slot, index) {
     return {
@@ -86,6 +99,10 @@ export function cloneSlots(slots) {
 
 // Single serialization used by saved presets, preset updates and edit links.
 // `state.slots` is expected to be a fresh copy (timestampManager.getSlots()).
+/**
+ * @param {PresetContent} state
+ * @returns {PresetContent}
+ */
 export function toShareable(state) {
   return {
     template: state.template,
@@ -100,11 +117,19 @@ export function toShareable(state) {
 
 // What a preset holds, as a comparable string (name and timestamps excluded): lets "did this
 // really change?" be answered without caring about field order or missing optional fields.
+/**
+ * @param {PresetContent} preset
+ * @returns {string}
+ */
 export function contentKey(preset) {
   return JSON.stringify(normalizePreset(preset));
 }
 
 // The stored shape of a preset's content (optional fields filled in, slots cleaned).
+/**
+ * @param {Partial<PresetContent>} preset
+ * @returns {PresetContent}
+ */
 export function normalizePreset(preset) {
   return {
     ...toShareable(preset),
@@ -113,15 +138,25 @@ export function normalizePreset(preset) {
   };
 }
 
+/**
+ * One link per line, trimmed, blank lines dropped.
+ * @param {string} [text]
+ * @returns {string[]}
+ */
 export function parseLinks(text) {
   return (text || '').split('\n').map(s => s.trim()).filter(Boolean);
 }
 
+/** @returns {string} */
 export function newPresetId() {
   return `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** An empty preset: no text, no timestamps. It is what a fresh install starts with. */
+/**
+ * An empty preset: no text, no timestamps. It is what a fresh install starts with.
+ * @param {string} [name]
+ * @returns {Preset}
+ */
 export function blankPreset(name = 'Untitled') {
   return {
     id: newPresetId(),

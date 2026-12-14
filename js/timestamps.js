@@ -1,8 +1,17 @@
 import { DEFAULT_FORMAT } from './defaults.js';
+/**
+ * @param {number} num
+ * @returns {string} at least two digits
+ */
 export function pad2(num) {
   return String(num).padStart(2, '0');
 }
 
+/**
+ * A date as a `datetime-local` input value (local time, "YYYY-MM-DDTHH:mm").
+ * @param {Date} dateObj
+ * @returns {string} empty when the date is invalid
+ */
 export function toLocalDatetimeInputValue(dateObj) {
   if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) {
     return '';
@@ -20,6 +29,10 @@ export function toLocalDatetimeInputValue(dateObj) {
   );
 }
 
+/**
+ * @param {string} datetimeLocal a `datetime-local` input value
+ * @returns {number | null} Unix seconds, or null when empty or invalid
+ */
 export function datetimeLocalToUnix(datetimeLocal) {
   if (!datetimeLocal) return null;
   const ms = new Date(datetimeLocal).getTime();
@@ -27,6 +40,11 @@ export function datetimeLocalToUnix(datetimeLocal) {
   return Math.floor(ms / 1000);
 }
 
+/**
+ * Fills in the `datetimeLocal` of every relative slot from the slot it refers to (in place).
+ * @param {import('./presets.js').SlotData[]} slots
+ * @returns {void}
+ */
 export function recomputeRelativeTimestamps(slots) {
   const byId = new Map((slots || []).map(s => [s.id, s]));
 
@@ -65,6 +83,10 @@ const STYLE_FORMATS = {
 };
 const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 
+/**
+ * @param {Date} date
+ * @returns {string}
+ */
 function formatRelative(date) {
   const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
   if (Math.abs(diffSec) < 60) return RELATIVE.format(diffSec, 'second');
@@ -75,11 +97,23 @@ function formatRelative(date) {
   return RELATIVE.format(Math.round(diffHr / 24), 'day');
 }
 
-/** A date the way Discord shows it in `style` (a style letter; 'R' is relative, "in 2 hours"). */
+/**
+ * A date the way Discord shows it in `style` (a style letter; 'R' is relative, "in 2 hours").
+ * @param {Date} date
+ * @param {string} style one of tTdDfFR
+ * @returns {string}
+ */
 export function formatAsDiscord(date, style) {
   return style === 'R' ? formatRelative(date) : STYLE_FORMATS[style].format(date);
 }
 
+/**
+ * The `<t:unix:style>` tag Discord turns into a timestamp.
+ * @param {import('./presets.js').SlotData | undefined} slot
+ * @param {string} globalFormat style used when there is no override and the slot has none
+ * @param {string | null} [styleOverride]
+ * @returns {string} `[unset: label]` when the slot has no usable time
+ */
 export function formatDiscordTag(slot, globalFormat, styleOverride) {
   const unix = datetimeLocalToUnix(slot?.datetimeLocal);
   if (unix === null) {

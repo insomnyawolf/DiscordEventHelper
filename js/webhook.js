@@ -2,6 +2,11 @@ import { formatDiscordTag } from './timestamps.js';
 import { tagPattern } from './tags.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 
+/**
+ * The message text: slot tags resolved to Discord timestamps, embed links appended.
+ * @param {import('./presets.js').PresetContent} state
+ * @returns {string}
+ */
 export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
@@ -15,6 +20,11 @@ export function renderMessageText(state) {
   return text;
 }
 
+/**
+ * The JSON body posted to a webhook (and what the preview shows).
+ * @param {import('./presets.js').PresetContent} state
+ * @returns {{ content: string, embeds?: { title: string, description: string, color: number, image?: { url: string } }[] }}
+ */
 export function buildWebhookPayload(state) {
   const content = renderMessageText(state);
   if (!state.embedMode) {
@@ -49,8 +59,13 @@ async function postWebhookPayload(webhookUrl, payload) {
   }
 }
 
-// Posts one payload to every URL in parallel. Resolves to one entry per URL, in order:
-// null when it was delivered, the Error when it was not.
+/**
+ * Posts one payload to every URL in parallel. Resolves to one entry per URL, in order:
+ * null when it was delivered, the Error when it was not.
+ * @param {string[]} urls
+ * @param {object} payload
+ * @returns {Promise<(Error | null)[]>}
+ */
 export async function postToTargets(urls, payload) {
   const results = await Promise.allSettled(urls.map(url => postWebhookPayload(url, payload)));
   return results.map(r => (r.status === 'fulfilled' ? null : r.reason));

@@ -6,6 +6,12 @@ import { showToast } from './ui.js';
  * Keeps this tab's preset library in step with the other tabs' saves (merging is
  * TemplateSystem.mergeRemote). If another tab changed the preset open here, a modal blocks the
  * page until one version is chosen; saves that arrive meanwhile are merged once it is answered.
+ * @param {object} deps
+ * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
+ * @param {(preset: import('./presets.js').Preset) => void} deps.applyPreset loads a preset into the editor
+ * @param {() => void} deps.sync pushes the editor state to the preview and the library
+ * @param {() => void} deps.persist schedules a write to localStorage
+ * @returns {void}
  */
 export function syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persist }) {
   let resolvingConflict = false;

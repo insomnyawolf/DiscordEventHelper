@@ -1,4 +1,10 @@
 // Trailing-edge debounce; call .flush() to run a pending call immediately.
+/**
+ * @template {(...args: any[]) => void} F
+ * @param {F} fn
+ * @param {number} ms
+ * @returns {F & { flush: () => void }}
+ */
 export function debounce(fn, ms) {
   let timer = null;
   let args = null;
@@ -17,7 +23,12 @@ export function debounce(fn, ms) {
   return debounced;
 }
 
-// `base`, or `base (2)`, `base (3)`... until isTaken(candidate) is false.
+/**
+ * `base`, or `base (2)`, `base (3)`... until isTaken(candidate) is false.
+ * @param {string} base
+ * @param {(candidate: string) => boolean} isTaken
+ * @returns {string}
+ */
 export function uniqueName(base, isTaken) {
   let name = base;
   for (let n = 2; isTaken(name); n++) name = `${base} (${n})`;

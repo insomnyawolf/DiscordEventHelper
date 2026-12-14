@@ -13,6 +13,10 @@ const PAYLOADS = {
  * Wires everything that sends to, or shares for, the webhooks: one row's buttons (`webhook-send`),
  * Send to All / Retry Failed (`webhook-send-all`) and Copy Edit Link (`copy-edit-link`).
  * `getState` supplies the current editor state.
+ * @param {object} deps
+ * @param {HTMLElement & Record<string, any>} deps.webhookInput the <webhook-input> element
+ * @param {() => import('./presets.js').PresetContent & { presetName?: string }} deps.getState
+ * @returns {void}
  */
 export function setupWebhookActions({ webhookInput, getState }) {
   async function send(rows, kind) {
