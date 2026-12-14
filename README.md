@@ -22,13 +22,23 @@ I do really need to clean it up and fix some bs....
 
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
 * [x] Merge Export / Easy Edit logic as much as possible
-* [ ] Rework Interface to better use the space
+* [x] Rework Interface to better use the space
 * [x] Move al logic that is part of a component into that component
 * [x] Add a button to only send the edit link
 * [x] Add a button to just copy the edit link
 * [x] Better example templates
 * [x] Allow deleting the built in templates
 
+## Ai disclaimer
+
+Ai was used during the development of this project, 
+I am trying to heavily guide it and do cleanup after it (that's how i ended making my own micro-web-framework without build step... angular and vue corrupted me....)
+Getting this project to a point where i am really happy with it will take time but i'll try for it to at least be functional
+
 ## Won't do for now
 
-* 4:3 screens (plz no bully)
+* 4:3 screens (plz no bully) i am not good with web design and i don't want to just let the AI do things on it's own completely, i had enopugh with adding mobile support
+
+## Other
+
+Any suggestions and complains will be considered so feel free to open PR or issues with them
