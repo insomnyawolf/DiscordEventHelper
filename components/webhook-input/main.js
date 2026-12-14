@@ -25,6 +25,7 @@ export default class WebhookInput extends Component {
       this.#queueSave();
     });
     dr.webhookList.addEventListener('webhook-row-status', () => this.#updateToolbar());
+    dr.webhookList.addEventListener('webhook-row-copy-setup', (e) => this.#copySetup(e.target));
     dr.selectAll.addEventListener('change', () => {
       this.rows.forEach(row => { row.Included = dr.selectAll.checked; });
       this.#updateToolbar();
@@ -66,23 +67,21 @@ export default class WebhookInput extends Component {
       this.#queueSave();
     });
 
-    dr.copyBtn.addEventListener('click', async () => {
-      // Only selected webhooks travel in the link.
-      const picked = this.webhooks.filter(w => w.included).map(({ name, url }) => ({ name, url }));
-      if (!picked.length) return showToast('Select at least one webhook with a URL to build a setup link.');
-      const names = picked.map(w => w.name || 'unnamed').join(', ');
-      const ok = await confirmAction(
-        'Copy Setup Link',
-        `This link contains the secret URL of ${picked.length} webhook(s) (${names}). Anyone who has it can post to those channels, so only share it with people you trust. Copy it?`,
-      );
-      if (!ok) return;
-      const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify(picked))}`;
-      await copyText(link, `Setup link copied (${picked.length} webhook${picked.length === 1 ? '' : 's'})!`);
-    });
-
     // The sending itself lives in js/webhook-actions.js.
     dr.sendBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'message' }));
     dr.sendLinkBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'link' }));
+  }
+
+  /** Copies a link that adds this one webhook to someone else's browser (it carries the secret URL, hence the warning). */
+  async #copySetup(row) {
+    if (!row.Url) return showToast('Enter this webhook\'s URL first.', true);
+    const ok = await confirmAction(
+      'Copy Setup Link',
+      `This link contains the secret URL of the webhook "${row.Name || 'unnamed'}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
+    );
+    if (!ok) return;
+    const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify([{ name: row.Name, url: row.Url }]))}`;
+    await copyText(link, 'Setup link copied!');
   }
 
   #queueSave() {
@@ -127,8 +126,6 @@ export default class WebhookInput extends Component {
       : 'Post the message to the selected webhooks that have a URL';
     dr.sendBtn.disabled = this.#busy || !withUrl.length;
     dr.sendLinkBtn.disabled = this.#busy || !withUrl.length;
-    dr.copyLabel.textContent = `Setup (${withUrl.length})`;
-    dr.copyBtn.disabled = !withUrl.length;
     dr.removeBtn.textContent = `Remove (${selected.length})`;
     dr.removeBtn.disabled = this.#busy || !selected.length;
     dr.selectAll.checked = selected.length === rows.length;

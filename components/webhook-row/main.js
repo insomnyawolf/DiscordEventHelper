@@ -42,5 +42,6 @@ export default class WebhookRow extends Component {
     dr.toggleBtn.addEventListener('click', () => {
       dr.urlInput.type = dr.urlInput.type === 'password' ? 'text' : 'password';
     });
+    dr.copySetupBtn.addEventListener('click', () => this.Emit('webhook-row-copy-setup'));
   }
 }
