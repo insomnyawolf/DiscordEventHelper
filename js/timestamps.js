@@ -5,17 +5,17 @@ import { utcToUnix } from './timezone.js';
  * @param {import('./presets.js').SlotData[]} slots
  * @returns {void}
  */
-export function recomputeRelativeTimestamps(slots) {
-  const byId = new Map((slots || []).map(s => [s.id, s]));
+export function recomputeRelativeTimestamps(slots = []) {
+  const byId = new Map(slots.map(s => [s.id, s]));
 
-  for (const slot of (slots || [])) {
+  for (const slot of slots) {
     if (slot.mode === 'relative') {
       slot.utc = '';
     }
   }
 
   // Resolve chains (up to slots.length passes)
-  for (let pass = 0; pass < (slots || []).length; pass++) {
+  for (let pass = 0; pass < slots.length; pass++) {
     let changed = false;
     for (const slot of slots) {
       if (slot.mode !== 'relative' || slot.utc) continue;

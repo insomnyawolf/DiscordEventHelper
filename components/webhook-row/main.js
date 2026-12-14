@@ -79,11 +79,7 @@ export default class WebhookRow extends Component {
     const dr = this.DataRef;
     const changed = () => this.Emit('webhook-row-change');
     dr.includeInput.addEventListener('change', changed);
-    dr.nameInput.addEventListener('input', () => {
-      this.#refreshIdentity();
-      changed();
-    });
-    for (const input of [dr.usernameInput, dr.avatarInput]) {
+    for (const input of [dr.nameInput, dr.usernameInput, dr.avatarInput]) {
       input.addEventListener('input', () => {
         this.#refreshIdentity();
         changed();

@@ -39,7 +39,7 @@ export default class TemplateSystem extends Component {
       emitChange();
     });
 
-    // Buttons that only ask main.js to do something (it owns modals, toasts and files).
+    // Buttons that only ask js/preset-actions.js to do something (it owns modals, toasts and files).
     const requests = {
       newBtn: 'new-preset-request',
       duplicateBtn: 'duplicate-preset-request',
@@ -181,6 +181,7 @@ export default class TemplateSystem extends Component {
   /** Shows 'saving' while a write is pending and 'saved' (briefly) once it landed. */
   setSaveStatus(state) {
     const dr = this.DataRef;
+    if (state === 'saving' && dr.saveStatus.dataset.state === 'saving') return; // already says so
     clearTimeout(this.#statusTimer);
     dr.saveStatus.dataset.state = state;
     dr.saveStatus.textContent = state === 'saving' ? 'Saving…' : '✓ Saved';

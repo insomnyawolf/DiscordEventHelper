@@ -53,13 +53,12 @@ export function setupWebhookActions({ webhookInput, getState }) {
     }
     const message = kind === 'message' ? buildWebhookPayload(getState()) : null;
     if (message) {
-      const payload = message;
       // Discord refuses a message with neither text nor embed, with a vague error.
-      if (!payload.embeds && !payload.content.trim()) {
+      if (!message.embeds && !message.content.trim()) {
         showToast('Nothing to send: the message is empty.', true);
         return;
       }
-      const tooLong = limitProblem(payload);
+      const tooLong = limitProblem(message);
       if (tooLong) {
         showToast(`${tooLong} Shorten it before sending.`, true);
         return;
