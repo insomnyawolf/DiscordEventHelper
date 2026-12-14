@@ -52,6 +52,29 @@ export function buildWebhookPayload(state, embedTitleOverride) {
   };
 }
 
+const STYLE_LETTERS = 'tTdDfFR'; // the styles Discord knows
+
+/**
+ * Cuts a template into plain text and `{tag}` pieces for highlighting: [{ text, kind }] where kind
+ * is 'text', 'ok' (a known label, optionally with a valid :style) or 'bad' (anything else).
+ */
+export function splitTemplate(text, labels) {
+  const known = new Set(labels.filter(Boolean));
+  const parts = [];
+  let last = 0;
+  for (const match of text.matchAll(/\{[^{}\n]+\}/g)) {
+    const inner = match[0].slice(1, -1);
+    const colon = inner.lastIndexOf(':');
+    const styled = colon > 0 && inner.length - colon === 2
+      && known.has(inner.slice(0, colon)) && STYLE_LETTERS.includes(inner[colon + 1]);
+    if (match.index > last) parts.push({ text: text.slice(last, match.index), kind: 'text' });
+    parts.push({ text: match[0], kind: known.has(inner) || styled ? 'ok' : 'bad' });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), kind: 'text' });
+  return parts;
+}
+
 export async function postWebhookPayload(webhookUrl, payload) {
   const res = await fetch(webhookUrl, {
     method: 'POST',

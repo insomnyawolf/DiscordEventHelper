@@ -2,8 +2,9 @@ import { load } from './define.js';
 
 
 
-// webhook-input creates rows while it initialises, so the row element must exist first
-await load('webhook-row');
+// Parents use these while they initialise (webhook-input creates rows, template-system reads its
+// editor), so the child elements must exist first
+await load('webhook-row', 'tag-editor');
 
 await load([
   'webhook-input',

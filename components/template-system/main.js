@@ -3,8 +3,6 @@ import { toShareable, parseLinks, cloneSlots, blankPreset, newPresetId, contentK
 import { renameSlotTag } from '../../js/webhook.js';
 
 const DEFAULT_COLOR = '#5865f2';
-const WIDE_LAYOUT = window.matchMedia('(min-width: 1024px)');
-const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
 // are saved straight into the selected one (see `commit`). Examples live in the nav bar.
@@ -15,7 +13,7 @@ export default class TemplateSystem extends Component {
   ComponentReady() {
     const dr = this.DataRef;
     this.select = dr.select;
-    this.textarea = dr.textarea;
+    this.editor = dr.editor;
     this.embedToggle = dr.embedToggle;
     this.embedPanel = dr.embedPanel;
     this.embedTitleInput = dr.embedTitleInput;
@@ -25,7 +23,7 @@ export default class TemplateSystem extends Component {
     this.saveStatus = dr.saveStatus;
 
     // Slots announce `insert-tag`; the editor decides where it goes.
-    document.addEventListener('insert-tag', (e) => this.#insertAtCursor(`{${e.detail.tag}}`));
+    document.addEventListener('insert-tag', (e) => this.editor.insertAtCursor(`{${e.detail.tag}}`));
 
     this.select.addEventListener('change', () => {
       const preset = this.getPreset(this.select.value);
@@ -33,11 +31,9 @@ export default class TemplateSystem extends Component {
     });
 
     const emitChange = () => this.#emitChange();
-    for (const input of [this.textarea, this.embedTitleInput, this.embedLinksInput]) {
+    for (const input of [this.editor, this.embedTitleInput, this.embedLinksInput]) {
       input.addEventListener('input', emitChange);
     }
-    this.textarea.addEventListener('input', () => this.#fitEditor());
-    WIDE_LAYOUT.addEventListener('change', () => this.#fitEditor());
     this.embedToggle.addEventListener('change', () => {
       this.#syncEmbedFields();
       emitChange();
@@ -64,7 +60,7 @@ export default class TemplateSystem extends Component {
 
   get state() {
     return {
-      template: this.textarea?.value || '',
+      template: this.editor?.value || '',
       embedMode: Boolean(this.embedToggle?.checked),
       embedTitle: this.embedTitleInput?.value || '',
       embedColor: this.embedColorInput?.value || DEFAULT_COLOR,
@@ -73,8 +69,7 @@ export default class TemplateSystem extends Component {
   }
 
   applyData({ template, embedMode, embedTitle, embedColor, embedLinks }) {
-    this.textarea.value = template || '';
-    this.#fitEditor();
+    this.editor.value = template || '';
     this.embedToggle.checked = Boolean(embedMode);
     this.#syncEmbedFields();
     this.embedTitleInput.value = embedTitle || '';
@@ -86,7 +81,12 @@ export default class TemplateSystem extends Component {
 
   renameTag(oldId, newId) {
     if (oldId === newId) return;
-    this.textarea.value = renameSlotTag(this.textarea.value, oldId, newId);
+    this.editor.value = renameSlotTag(this.editor.value, oldId, newId);
+  }
+
+  /** The slot labels that count as known tags in the editor; call whenever the slots change. */
+  setTagLabels(labels) {
+    this.editor.Labels = labels;
   }
 
   // ---- preset library -----------------------------------------------------
@@ -324,22 +324,6 @@ export default class TemplateSystem extends Component {
     this.embedTitleInput.disabled = !on;
     this.embedColorInput.disabled = !on;
     this.embedPanel.classList.toggle('is-off', !on);
-  }
-
-  // Narrow layout only: size the editor to its content (browsers without `field-sizing` need this).
-  // On the wide layout the editor fills the column, so any inline height is cleared.
-  #fitEditor() {
-    if (AUTO_SIZES_ITSELF && !WIDE_LAYOUT.matches) return;
-    this.textarea.style.height = 'auto';
-    if (!WIDE_LAYOUT.matches) this.textarea.style.height = `${this.textarea.scrollHeight}px`;
-  }
-
-  #insertAtCursor(text) {
-    const start = this.textarea.selectionStart ?? this.textarea.value.length;
-    const end = this.textarea.selectionEnd ?? this.textarea.value.length;
-    this.textarea.setRangeText(text, start, end, 'end');
-    this.textarea.focus();
-    this.#emitChange();
   }
 
   #emitChange() {

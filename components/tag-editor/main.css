@@ -1,0 +1,65 @@
+tag-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 220px;
+
+  /* The textarea and its highlight overlay share one box. */
+  .editor-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .editor-wrap textarea {
+    flex: 1;
+    min-height: 220px;
+    margin-top: 0;
+    padding: 0.875rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    line-height: 1.625;
+  }
+
+  /* Must mirror the textarea's text metrics exactly, or the tints drift off their tags. */
+  .tag-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    padding: 0.875rem;
+    overflow: hidden;
+    pointer-events: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.625;
+    letter-spacing: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    color: transparent;
+  }
+
+  .tag-overlay mark {
+    color: transparent;
+    border-radius: 3px;
+  }
+
+  .tag-overlay mark.ok {
+    background: color-mix(in srgb, var(--discord-blurple) 30%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-blurple) 55%, transparent);
+  }
+
+  .tag-overlay mark.bad {
+    background: color-mix(in srgb, var(--discord-red) 22%, transparent);
+    text-decoration: underline wavy var(--discord-red);
+  }
+
+  /* Single-column layout: the editor grows with its content instead of scrolling inside. */
+  @media (max-width: 1023.98px) {
+    .editor-wrap textarea {
+      field-sizing: content;
+    }
+  }
+}

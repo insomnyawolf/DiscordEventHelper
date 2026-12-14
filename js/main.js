@@ -59,7 +59,7 @@ async function report(action, failPrefix) {
 async function init() {
   const [, saved] = await Promise.all([
     Promise.all([
-      'navigation-bar', 'webhook-row', 'webhook-input', 'template-system', 'timestamp-manager',
+      'navigation-bar', 'webhook-row', 'tag-editor', 'webhook-input', 'template-system', 'timestamp-manager',
       'timestamp-manager-item', 'live-preview', 'confirm-modal', 'save-template',
     ].map(name => customElements.whenDefined(name))),
     loadSavedState(),
@@ -94,6 +94,7 @@ async function init() {
     if (loading) return;
     const state = getCurrentState();
     livePreview.updatePreview(state);
+    templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');
     persist();
