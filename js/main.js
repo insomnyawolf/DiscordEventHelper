@@ -1,11 +1,11 @@
-import { cloneSlots, normalizePreset } from './presets.js';
+import { normalizePreset } from './presets.js';
 import { STORAGE_STATE_KEY, writeJSON, onRemoteChange } from './storage.js';
 import { loadSavedState } from './share.js';
 import { debounce } from './util.js';
-import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 import { syncLibraryAcrossTabs } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
+import { setupPresetActions } from './preset-actions.js';
 import { buildWebhookPayload, embedCounts } from './webhook.js';
 import { componentsReady } from '../components/main.js';
 
@@ -23,8 +23,7 @@ async function init() {
   const getCurrentState = () => ({
     ...templateSystem.state,
     presetName: templateSystem.selectedPreset.name,
-    globalFormat: timestampManager.globalFormat,
-    slots: timestampManager.getSlots(),
+    ...timestampManager.state,
   });
 
   // Every edit goes straight into the selected preset (in memory at once, to localStorage once
@@ -58,8 +57,7 @@ async function init() {
   // one explicit sync.
   const applyPreset = (preset) => {
     templateSystem.applyData(preset);
-    timestampManager.globalFormat = preset.globalFormat;
-    timestampManager.setSlots(cloneSlots(preset.slots));
+    timestampManager.applyData(preset);
     sync();
   };
 
@@ -92,80 +90,7 @@ async function init() {
 
   syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persist });
 
-  // Preset library: TemplateSystem owns the data, we only ask for names, confirm, toast and load.
-  document.addEventListener('example-select', (e) => {
-    const preset = templateSystem.createPreset(e.detail.example.name, e.detail.example);
-    applyPreset(preset);
-    showToast(`Added "${preset.name}" from the examples`);
-  });
-
-  document.addEventListener('new-preset-request', async () => {
-    const name = await saveModal.open('', { title: 'New Preset', hint: 'Starts with an empty template.', confirm: 'Create' });
-    if (!name) return;
-    const preset = templateSystem.createPreset(name);
-    applyPreset(preset);
-    showToast(`Created preset "${preset.name}"`);
-  });
-
-  document.addEventListener('duplicate-preset-request', async (e) => {
-    const current = templateSystem.getPreset(e.detail.id);
-    if (!current) return;
-    const name = await saveModal.open(`${current.name} (copy)`, {
-      title: 'Duplicate Preset',
-      hint: 'Copies the template, timestamps and embed settings.',
-      confirm: 'Duplicate',
-    });
-    if (!name) return;
-    const preset = templateSystem.createPreset(name, getCurrentState());
-    applyPreset(preset);
-    showToast(`Duplicated as "${preset.name}"`);
-  });
-
-  document.addEventListener('rename-preset-request', async (e) => {
-    const current = templateSystem.getPreset(e.detail.id);
-    if (!current) return;
-    const name = await saveModal.open(current.name, { title: 'Rename Preset', confirm: 'Rename' });
-    if (!name) return;
-    const preset = templateSystem.renamePreset(current.id, name);
-    sync();
-    showToast(`Renamed preset to "${preset.name}"`);
-  });
-
-  document.addEventListener('delete-preset-request', async (e) => {
-    const target = templateSystem.getPreset(e.detail.id);
-    if (!target) return;
-    const ok = await confirmAction('Delete Preset', `Delete preset "${target.name}"?`);
-    if (!ok) return;
-    const { next, restore } = templateSystem.deletePreset(target.id);
-    applyPreset(next);
-    showToast(`Deleted "${target.name}"`, false, {
-      label: 'Undo',
-      onClick: () => {
-        const back = restore();
-        applyPreset(back);
-        showToast(`Restored "${back.name}"`);
-      },
-    });
-  });
-
-  document.addEventListener('export-presets-request', () => templateSystem.exportPresets());
-  document.addEventListener('import-presets-request', () => importInput.click());
-
-  importInput.addEventListener('change', async () => {
-    const file = importInput.files?.[0];
-    if (!file) return;
-    try {
-      const { added, updated } = templateSystem.importPresets(JSON.parse(await file.text()));
-      // The selected preset may have just been updated: reload it so the editor can't overwrite it.
-      applyPreset(templateSystem.selectedPreset);
-      showToast(`Restored presets: ${added} new, ${updated} updated`);
-    } catch {
-      showToast('Failed to restore presets from file', true);
-    } finally {
-      importInput.value = '';
-    }
-  });
-
+  setupPresetActions({ templateSystem, saveModal, importInput, applyPreset, sync, getState: getCurrentState });
   setupWebhookActions({ webhookInput, getState: getCurrentState });
 }
 

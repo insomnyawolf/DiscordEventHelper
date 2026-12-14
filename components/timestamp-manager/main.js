@@ -4,6 +4,7 @@ import { recomputeRelativeTimestamps } from "../../js/timestamps.js";
 import { nowUtc } from "../../js/timezone.js";
 import { uniqueName } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
+import { cloneSlots } from "../../js/presets.js";
 
 export default class TimestampManager extends Component {
     /** @type {Slot[]} */
@@ -25,6 +26,17 @@ export default class TimestampManager extends Component {
 
     set globalFormat(val) {
         this.DataRef.styleSelect.value = val || DEFAULT_FORMAT;
+    }
+
+    /** This panel's part of the editor state. */
+    get state() {
+        return { globalFormat: this.globalFormat, slots: this.getSlots() };
+    }
+
+    /** Loads a preset's default style and (a copy of) its slots. */
+    applyData({ globalFormat, slots }) {
+        this.globalFormat = globalFormat;
+        this.setSlots(cloneSlots(slots));
     }
 
     GetNextSlotId(slots) {

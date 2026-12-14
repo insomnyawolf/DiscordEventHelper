@@ -32,6 +32,17 @@ export default class TimezonePicker extends Component {
     document.addEventListener('click', (e) => { if (!this.contains(e.target)) this.#setOpen(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.#setOpen(false); });
     this.#showZone();
+    // Building the zone list takes a moment; do it while the page is idle, not on the first click.
+    requestIdleCallback(() => this.#loadZones());
+  }
+
+  #loadZones() {
+    this.#zones ??= listZones().map(zone => {
+      const { abbreviations, alias, offsets } = zoneTags(zone);
+      const haystack = `${zone.replace(/[_/]/g, ' ')} ${zone} ${alias}`.toLowerCase();
+      return { zone, offset: offsetLabel(zone), haystack, abbreviations, offsets };
+    });
+    return this.#zones;
   }
 
   /** The button, the label and the reset button, from the zone in use. */
@@ -61,10 +72,6 @@ export default class TimezonePicker extends Component {
     }
     menu.showPopover();
     button.setAttribute('aria-expanded', 'true');
-    // Under the button, but never off the right edge of the window.
-    const at = button.getBoundingClientRect();
-    menu.style.top = `${at.bottom + 6}px`;
-    menu.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - menu.offsetWidth - 8))}px`;
     search.value = '';
     this.#render();
     search.focus();
@@ -73,14 +80,8 @@ export default class TimezonePicker extends Component {
   /** Lists the zones that match the search (all of them when it is empty). */
   #render() {
     const { search, list } = this.DataRef;
-    this.#zones ??= listZones().map(zone => {
-      const { abbreviations, alias, offsets } = zoneTags(zone);
-      const haystack = `${zone.replace(/[_/]/g, ' ')} ${zone} ${alias}`.toLowerCase();
-      return { zone, offset: offsetLabel(zone), haystack, abbreviations, offsets };
-    });
-
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    this.#shown = this.#zones.filter(z => words.every(w => wordMatchesZone(w, z))).map(({ zone, offset }) => {
+    this.#shown = this.#loadZones().filter(z => words.every(w => wordMatchesZone(w, z))).map(({ zone, offset }) => {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'tz-item';
