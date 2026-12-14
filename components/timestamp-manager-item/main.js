@@ -17,6 +17,7 @@ export default class TimestampEntry extends Component {
     set Mode(value) {
         const next = value === SlotMode.Relative ? SlotMode.Relative : SlotMode.Fixed;
         this.DataRef.Mode.value = next;
+        this.dataset.mode = next;
         this.SetUiMode(next === SlotMode.Fixed, next === SlotMode.Relative);
     }
 

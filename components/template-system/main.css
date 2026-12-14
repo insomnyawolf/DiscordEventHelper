@@ -18,8 +18,9 @@ template-system {
     flex-direction: column;
     background: var(--discord-surface);
     border: 1px solid var(--discord-border);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-card);
     padding: 1.25rem;
+    box-shadow: var(--shadow-card);
   }
 
   .header {

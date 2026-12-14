@@ -1,7 +1,9 @@
 navigation-bar {
   header {
-    background: var(--discord-surface);
+    background: color-mix(in srgb, var(--discord-surface) 88%, transparent);
+    backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--discord-border);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--discord-blurple) 25%, transparent);
     position: sticky;
     top: 0;
     z-index: 30;
@@ -35,7 +37,7 @@ navigation-bar {
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 0.5rem;
-    background: var(--discord-blurple);
+    background: linear-gradient(135deg, var(--discord-blurple), #7983f5);
     display: flex;
     align-items: center;
     justify-content: center;

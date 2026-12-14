@@ -2,11 +2,18 @@ timestamp-manager-item {
   .slot-card {
     background: color-mix(in srgb, var(--discord-bg) 60%, transparent);
     border: 1px solid var(--discord-border);
-    border-radius: 0.5rem;
+    border-left: 3px solid var(--discord-blurple);
+    border-radius: 0.625rem;
     padding: 0.625rem;
+    transition: border-color 150ms;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+  }
+
+  /* The left edge tells fixed (blurple) from relative (green) slots at a glance. */
+  &[data-mode="relative"] .slot-card {
+    border-left-color: var(--discord-green);
   }
 
   .slot-top,

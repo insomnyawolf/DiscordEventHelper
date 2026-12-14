@@ -16,6 +16,36 @@
   --discord-green: #23a55a;
   --discord-yellow: #f0b232;
   --discord-red: #f23f42;
+
+  --radius-card: 1rem;
+  --shadow-card: 0 8px 20px -10px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--discord-blurple) 28%, transparent);
+}
+
+/* Thin, quiet scrollbars everywhere (the columns and the slot list scroll a lot). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4d55 transparent;
+}
+
+/* A soft glow behind the workspace instead of a flat fill. */
+body {
+  background-image:
+    radial-gradient(1100px 480px at 12% -8%, color-mix(in srgb, var(--discord-blurple) 11%, transparent), transparent 65%),
+    radial-gradient(800px 380px at 100% 0%, color-mix(in srgb, var(--discord-green) 5%, transparent), transparent 65%);
+  background-attachment: fixed;
+}
+
+/* Section titles get a small accent bar (the preview has its live dot, timestamps their arrow). */
+:is(webhook-input, template-system) h2::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 0.95em;
+  margin-right: 0.5rem;
+  vertical-align: -0.12em;
+  border-radius: 2px;
+  background: var(--discord-blurple);
 }
 
 button {
@@ -56,6 +86,7 @@ button:hover { background: #1d4ed8; }
   textarea:focus {
     outline: none;
     border-color: var(--discord-blurple);
+    box-shadow: var(--ring);
   }
 
   input:disabled {
@@ -77,7 +108,10 @@ button:hover { background: #1d4ed8; }
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--discord-text);
+    transition: background-color 150ms, border-color 150ms, transform 80ms;
   }
+
+  :is(.btn-primary, .btn-secondary, .btn-danger):active:not(:disabled) { transform: translateY(1px); }
 
   .btn-primary { background: var(--discord-blurple); }
   .btn-primary:hover { background: var(--discord-blurple-hover); }
