@@ -15,15 +15,19 @@ I do really need to clean it up and fix some bs....
 
 ## Bugs
 
-* Overriden date formats are not saved on export/load
-* Embed images seems to not be exported either (only on files)
+* [x] Overriden date formats are not saved on export/load
+* [x] Embed images seems to not be exported either (only on files)
 
 ## ToDo
 
-* Cleanups
-* Merge Export / Easy Edit logic as much as possible
-* Rework Interface to better use the space
-* Move al logic that is part of a component into that component
+* [ ] Cleanups
+* [x] Merge Export / Easy Edit logic as much as possible
+* [ ] Rework Interface to better use the space
+* [ ] Move al logic that is part of a component into that component
+* [x] Add a button to only send the edit link
+* [x] Add a button to just copy the edit link
+* [x] Better example templates
+* [x] Allow deleting the built in templates
 
 ## Won't do for now
 

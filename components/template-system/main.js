@@ -3,6 +3,7 @@ import { getAllPresets } from '../../js/presets.js';
 
 export default class TemplateSystem extends Component {
   #customPresets = [];
+  #hiddenIds = [];
 
   ComponentReady() {
     const dr = this.DataRef;
@@ -23,7 +24,7 @@ export default class TemplateSystem extends Component {
     this.deleteBtn = dr.deleteBtn;
 
     this.select.addEventListener('change', () => {
-      const preset = getAllPresets(this.#customPresets).find(p => p.id === this.select.value);
+      const preset = getAllPresets(this.#customPresets, this.#hiddenIds).find(p => p.id === this.select.value);
       if (preset) {
         this.#updateCustomButtons(preset.id);
         this.dispatchEvent(new CustomEvent('preset-select', { detail: { preset }, bubbles: true }));
@@ -72,9 +73,10 @@ export default class TemplateSystem extends Component {
     };
   }
 
-  setPresets(customPresets, selectedId) {
+  setPresets(customPresets, selectedId, hiddenIds) {
     this.#customPresets = customPresets || [];
-    const all = getAllPresets(this.#customPresets);
+    this.#hiddenIds = hiddenIds || [];
+    const all = getAllPresets(this.#customPresets, this.#hiddenIds);
     this.select.replaceChildren(...all.map(p => new Option(p.name, p.id)));
     if (selectedId && all.some(p => p.id === selectedId)) {
       this.select.value = selectedId;
@@ -108,6 +110,12 @@ export default class TemplateSystem extends Component {
     }
   }
 
+  renameTag(oldId, newId) {
+    const escaped = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`\\{${escaped}(:[a-zA-Z])?\\}`, 'g');
+    this.textarea.value = this.textarea.value.replace(pattern, (_, style) => `{${newId}${style || ''}}`);
+  }
+
   #insertAtCursor(text) {
     const start = this.textarea.selectionStart ?? this.textarea.value.length;
     const end = this.textarea.selectionEnd ?? this.textarea.value.length;
@@ -120,7 +128,7 @@ export default class TemplateSystem extends Component {
     const isCustom = this.#customPresets.some(p => p.id === selectedId);
     this.updateBtn.classList.toggle('hidden', !isCustom);
     this.renameBtn.classList.toggle('hidden', !isCustom);
-    this.deleteBtn.classList.toggle('hidden', !isCustom);
+    this.deleteBtn.classList.toggle('hidden', !selectedId);
   }
 
   #emitChange() {

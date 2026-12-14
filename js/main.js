@@ -1,4 +1,4 @@
-import { DEFAULT_PRESETS, cloneSlots } from './presets.js';
+import { DEFAULT_PRESETS, cloneSlots, toShareable, getAllPresets } from './presets.js';
 import {
   buildWebhookPayload,
   postWebhookPayload,
@@ -78,16 +78,7 @@ async function loadSavedState() {
 }
 
 async function buildTemplateEditUrl(state) {
-  const shareable = {
-    template: state.template,
-    globalFormat: state.globalFormat,
-    embedMode: state.embedMode,
-    embedTitle: state.embedTitle,
-    embedColor: state.embedColor,
-    embedLinks: state.embedLinks,
-    slots: state.slots,
-  };
-  const compressed = await compressState(shareable);
+  const compressed = await compressState(toShareable(state));
   return `${window.location.origin}${window.location.pathname}#t=${compressed}`;
 }
 
@@ -116,6 +107,7 @@ async function init() {
   const saved = await loadSavedState();
   const fallback = DEFAULT_PRESETS[0];
   let customPresets = saved?.customPresets || [];
+  let hiddenPresetIds = saved?.hiddenPresetIds || [];
 
   const getCurrentState = () => ({
     ...templateSystem.state,
@@ -123,6 +115,7 @@ async function init() {
     globalFormat: timestampManager.globalFormat,
     slots: timestampManager.getSlots(),
     customPresets,
+    hiddenPresetIds,
   });
 
   const syncAll = () => {
@@ -134,6 +127,7 @@ async function init() {
 
   const applyPreset = (preset) => {
     templateSystem.applyData(preset);
+    if (embedLinksInput) embedLinksInput.value = (preset.embedLinks || []).join('\n');
     timestampManager.globalFormat = preset.globalFormat || fallback.globalFormat;
     timestampManager.setSlots(cloneSlots(preset.slots));
     syncAll();
@@ -141,8 +135,7 @@ async function init() {
 
   // Initial hydration
   const initialPresetId = saved?.selectedPresetId || fallback.id;
-  templateSystem.setPresets(customPresets, initialPresetId);
-  if (embedLinksInput) embedLinksInput.value = (saved?.embedLinks || []).join('\n');
+  templateSystem.setPresets(customPresets, initialPresetId, hiddenPresetIds);
   navBar.setWebhookStatus(Boolean(webhookInput.value));
   applyPreset(saved || fallback);
 
@@ -151,13 +144,7 @@ async function init() {
   document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
   document.addEventListener('slots-change', syncAll);
   document.addEventListener('slot-id-change', (e) => {
-    const { oldId, newId } = e.detail;
-    const escaped = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`\\{${escaped}(:[a-zA-Z])?\\}`, 'g');
-    templateSystem.textarea.value = templateSystem.textarea.value.replace(
-      pattern,
-      (_, style) => `{${newId}${style || ''}}`
-    );
+    templateSystem.renameTag(e.detail.oldId, e.detail.newId);
     syncAll();
   });
   document.addEventListener('template-change', syncAll);
@@ -170,17 +157,8 @@ async function init() {
     if (!name) return;
     const current = getCurrentState();
     const id = 'custom-' + Date.now();
-    customPresets = [...customPresets, {
-      id,
-      name,
-      template: current.template,
-      globalFormat: current.globalFormat,
-      embedMode: current.embedMode,
-      embedTitle: current.embedTitle,
-      embedColor: current.embedColor,
-      slots: cloneSlots(current.slots),
-    }];
-    templateSystem.setPresets(customPresets, id);
+    customPresets = [...customPresets, { id, name, ...toShareable(current) }];
+    templateSystem.setPresets(customPresets, id, hiddenPresetIds);
     syncAll();
     showToast(`Saved preset "${name}"`);
   });
@@ -189,12 +167,7 @@ async function init() {
     const target = customPresets.find(p => p.id === e.detail.id);
     if (!target) return;
     const current = getCurrentState();
-    target.template = current.template;
-    target.globalFormat = current.globalFormat;
-    target.embedMode = current.embedMode;
-    target.embedTitle = current.embedTitle;
-    target.embedColor = current.embedColor;
-    target.slots = cloneSlots(current.slots);
+    Object.assign(target, toShareable(current));
     syncAll();
     showToast(`Updated preset "${target.name}"`);
   });
@@ -205,19 +178,23 @@ async function init() {
     const name = await saveModal.open(target.name);
     if (!name) return;
     target.name = name;
-    templateSystem.setPresets(customPresets, target.id);
+    templateSystem.setPresets(customPresets, target.id, hiddenPresetIds);
     syncAll();
     showToast(`Renamed preset to "${name}"`);
   });
 
   document.addEventListener('delete-preset-request', async (e) => {
-    const target = customPresets.find(p => p.id === e.detail.id);
+    const id = e.detail.id;
+    const custom = customPresets.find(p => p.id === id);
+    const builtIn = DEFAULT_PRESETS.find(p => p.id === id);
+    const target = custom || builtIn;
     if (!target) return;
-    const ok = await confirmModal.open('Delete Preset', `Delete custom preset "${target.name}"?`);
+    const ok = await confirmModal.open('Delete Preset', `Delete ${custom ? 'custom' : 'built-in'} preset "${target.name}"?`);
     if (!ok) return;
-    customPresets = customPresets.filter(p => p.id !== target.id);
-    const next = DEFAULT_PRESETS[0];
-    templateSystem.setPresets(customPresets, next.id);
+    if (custom) customPresets = customPresets.filter(p => p.id !== id);
+    else hiddenPresetIds = [...hiddenPresetIds, id];
+    const next = getAllPresets(customPresets, hiddenPresetIds)[0] || fallback;
+    templateSystem.setPresets(customPresets, next.id, hiddenPresetIds);
     applyPreset(next);
     showToast('Preset deleted');
   });
@@ -241,13 +218,33 @@ async function init() {
       const imported = JSON.parse(await file.text());
       if (!Array.isArray(imported)) throw new Error('Invalid format');
       customPresets = [...customPresets, ...imported];
-      templateSystem.setPresets(customPresets, templateSystem.state.selectedPresetId);
+      templateSystem.setPresets(customPresets, templateSystem.state.selectedPresetId, hiddenPresetIds);
       syncAll();
-      showToast(`Imported ${imported.length} preset(s)`);
+      showToast(`Restored ${imported.length} preset(s)`);
     } catch {
-      showToast('Failed to import presets JSON', true);
+      showToast('Failed to restore presets from file', true);
     } finally {
       importInput.value = '';
+    }
+  });
+
+  document.addEventListener('copy-edit-link', async () => {
+    try {
+      await navigator.clipboard.writeText(await buildTemplateEditUrl(getCurrentState()));
+      showToast('Edit link copied to clipboard!');
+    } catch (err) {
+      showToast(`Failed to copy link: ${err.message}`, true);
+    }
+  });
+
+  document.addEventListener('send-edit-link', async (e) => {
+    const target = e.detail.target;
+    try {
+      const editUrl = await buildTemplateEditUrl(getCurrentState());
+      await postWebhookPayload(target.url, { content: `[Edit Template](${editUrl})` });
+      showToast(`Edit link sent to ${target.name || 'webhook'}!`);
+    } catch (err) {
+      showToast(`Failed to send link: ${err.message}`, true);
     }
   });
 
@@ -260,15 +257,9 @@ async function init() {
     }
     try {
       const state = getCurrentState();
-      const editUrl = targets.some(t => t.includeTemplateLink)
-        ? await buildTemplateEditUrl(state)
-        : '';
       const payload = buildWebhookPayload(state);
       for (const target of targets) {
         await postWebhookPayload(target.url, payload);
-        if (target.includeTemplateLink) {
-          await postWebhookPayload(target.url, { content: `[Edit Template](${editUrl})` });
-        }
       }
       const label = singleTarget ? (singleTarget.name || 'webhook') : `${targets.length} webhook(s)`;
       showToast(`Message sent to ${label}!`);
