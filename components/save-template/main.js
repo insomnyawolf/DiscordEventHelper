@@ -30,9 +30,14 @@ export default class SaveTemplateModal extends Component {
 
   /**
    * @param {string} [initialName]
+   * @param {{ title?: string, hint?: string, confirm?: string }} [text] wording for what the name is for
    * @returns {Promise<string | null>}
    */
-  open(initialName = '') {
+  open(initialName = '', { title = 'Preset Name', hint = '', confirm = 'Save' } = {}) {
+    this.DataRef.title.textContent = title;
+    this.DataRef.hint.textContent = hint;
+    this.DataRef.hint.hidden = !hint;
+    this.confirmBtn.textContent = confirm;
     this.input.value = initialName;
     this.modal.classList.remove('hidden');
     this.modal.style.display = 'flex';

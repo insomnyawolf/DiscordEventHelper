@@ -1,4 +1,5 @@
-export const DEFAULT_PRESETS = [
+// Starting points offered from the nav bar's Examples menu; choosing one copies it into the user's own presets.
+export const EXAMPLES = [
   {
     id: 'weekly-event',
     name: 'Weekly Group Event',
@@ -95,25 +96,36 @@ export function toShareable(state) {
   };
 }
 
+// What a preset holds, as a comparable string (name and timestamps excluded): lets "did this
+// really change?" be answered without caring about field order or missing optional fields.
+export function contentKey(preset) {
+  return JSON.stringify({
+    ...toShareable(preset),
+    embedLinks: preset.embedLinks || [],
+    slots: cloneSlots(preset.slots),
+  });
+}
+
 export function parseLinks(text) {
   return (text || '').split('\n').map(s => s.trim()).filter(Boolean);
 }
 
-export function getAllPresets(customPresets, hiddenIds) {
-  const custom = customPresets || [];
-  if (!hiddenIds?.length) return DEFAULT_PRESETS.concat(custom);
-  const hidden = new Set(hiddenIds);
-  return DEFAULT_PRESETS.filter(p => !hidden.has(p.id)).concat(custom);
+export function newPresetId() {
+  return `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-// The one selection rule: wanted preset if visible, else the first visible one.
-// If nothing is visible, the first built-in is un-hidden so there is always something to show.
-export function resolveSelection(customPresets, hiddenIds, wantedId) {
-  let hidden = hiddenIds || [];
-  let all = getAllPresets(customPresets, hidden);
-  if (all.length === 0) {
-    hidden = hidden.filter(id => id !== DEFAULT_PRESETS[0].id);
-    all = getAllPresets(customPresets, hidden);
-  }
-  return { preset: all.find(p => p.id === wantedId) ?? all[0], all, hidden };
+/** An empty preset: no text, no timestamps. It is what a fresh install starts with. */
+export function blankPreset(name = 'Untitled') {
+  return {
+    id: newPresetId(),
+    name,
+    template: '',
+    globalFormat: 'f',
+    embedMode: false,
+    embedTitle: '',
+    embedColor: '#5865f2',
+    embedLinks: [],
+    slots: [],
+    updatedAt: Date.now(),
+  };
 }

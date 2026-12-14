@@ -16,7 +16,14 @@
             </div>
         </div>
 
-        <div>
+        <div class="nav-actions">
+            <div class="examples">
+                <button data-ref="examplesBtn" type="button" class="btn-secondary" aria-haspopup="true" aria-expanded="false"
+                    title="Add one of the example templates to your presets">Examples ▾</button>
+                <div data-ref="examplesMenu" class="menu" hidden></div>
+            </div>
+            <button data-ref="exportBtn" type="button" class="btn-secondary" title="Download all your presets as a JSON backup file">Backup Presets</button>
+            <button data-ref="importBtn" type="button" class="btn-secondary" title="Restore presets from a backup JSON file">Restore Presets</button>
             <span id="webhookStatusPill">
                 <span id="webhookStatusDot" data-ref="dot"></span>
                 <span data-ref="text">No Webhook Set</span>

@@ -49,7 +49,7 @@ export async function loadSavedState() {
         ...shared,
         sharedName: typeof shared.name === 'string' ? shared.name.trim() : '',
         customPresets: stored?.customPresets || [],
-        hiddenPresetIds: stored?.hiddenPresetIds || [],
+        selectedPresetId: stored?.selectedPresetId,
       };
     } catch {
       // ignore invalid share hash

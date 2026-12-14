@@ -70,6 +70,24 @@ export default class TimestampManager extends Component {
         return item;
     }
 
+    /** Copies a slot right below itself, with a label that doesn't clash, and lands on its label for renaming. */
+    DuplicateSlot(source) {
+        const taken = new Set(this.Slots.map(s => s.Label.trim()));
+        const base = source.Label.trim().replace(/\s*\(\d+\)$/, '') || 'Slot';
+        let n = 2;
+        while (taken.has(`${base} (${n})`)) n += 1;
+
+        const copy = this.AddSlot({ ...source.toSlotData(), id: undefined, label: `${base} (${n})` });
+        this.Slots.splice(this.Slots.indexOf(copy), 1);
+        this.Slots.splice(this.Slots.indexOf(source) + 1, 0, copy);
+        this.Children.replaceChildren(...this.Slots);
+        this.RecomputeAll();
+
+        copy.scrollIntoView({ block: 'nearest' });
+        copy.DataRef.label.focus();
+        copy.DataRef.label.select();
+    }
+
     /** @param {Slot} Slot */
     RemoveSlot(Slot) {
         this.Slots = this.Slots.filter(i => i !== Slot);

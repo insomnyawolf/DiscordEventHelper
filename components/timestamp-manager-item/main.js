@@ -79,6 +79,7 @@ export default class TimestampEntry extends Component {
         dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.#tag }));
         dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
         dr.MoveDown.addEventListener('click', () => this.Manager.MoveSlot(this, 1));
+        dr.DuplicateSlot.addEventListener('click', () => this.Manager.DuplicateSlot(this));
         dr.RemoveSlot.addEventListener('click', async () => {
             if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Remove();
         });
