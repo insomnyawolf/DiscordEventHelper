@@ -139,21 +139,51 @@ async function init() {
   document.addEventListener('template-change', () => sync());
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
-  // Another tab saved: merge its presets into ours (see TemplateSystem.mergeRemote).
-  window.addEventListener('storage', (e) => {
-    if (e.key !== STORAGE_STATE_KEY || !e.newValue) return;
-    let remote;
-    try {
-      remote = JSON.parse(e.newValue);
-    } catch {
-      return; // corrupt entry: ignore
+  // Another tab saved: merge its presets into ours (see TemplateSystem.mergeRemote). If it changed
+  // the preset open here, a modal blocks the page until one version is chosen; saves that arrive
+  // meanwhile are merged once it is answered.
+  let resolvingConflict = false;
+  let queuedRemote = null;
+  const mergeFromOtherTab = async (remote) => {
+    if (resolvingConflict) {
+      queuedRemote = remote;
+      return;
     }
-    const { needsWrite, selectionChanged } = templateSystem.mergeRemote(remote);
+    const { needsWrite, selectionChanged, conflict } = templateSystem.mergeRemote(remote);
     if (selectionChanged) {
       applyPreset(templateSystem.getPreset(templateSystem.select.value));
       showToast('The preset you had open was deleted in another tab');
+    } else if (conflict) {
+      resolvingConflict = true;
+      const name = templateSystem.getPreset(conflict.id).name;
+      const loadTheirs = await confirmAction(
+        'Changed in Another Tab',
+        `"${name}" was edited in another tab. Load that version, or keep the one in this tab? Keeping yours replaces theirs.`,
+        { confirm: 'Load theirs', cancel: 'Keep mine', dismissable: false },
+      );
+      resolvingConflict = false;
+      if (loadTheirs) {
+        applyPreset(templateSystem.adoptRemote(conflict));
+      } else {
+        templateSystem.keepMine();
+        sync();
+      }
+      if (queuedRemote) {
+        const next = queuedRemote;
+        queuedRemote = null;
+        mergeFromOtherTab(next);
+      }
     } else if (needsWrite) {
       persist();
+    }
+  };
+
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_STATE_KEY || !e.newValue) return;
+    try {
+      mergeFromOtherTab(JSON.parse(e.newValue));
+    } catch {
+      // corrupt entry: ignore
     }
   });
 

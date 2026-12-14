@@ -11,7 +11,6 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 export default class TemplateSystem extends Component {
   #presets = [];
   #statusTimer = 0;
-  #conflict = null; // the other tab's version of the open preset, while the banner is up
 
   ComponentReady() {
     const dr = this.DataRef;
@@ -24,9 +23,6 @@ export default class TemplateSystem extends Component {
     this.embedColorHex = dr.embedColorHex;
     this.embedLinksInput = dr.embedLinksInput;
     this.saveStatus = dr.saveStatus;
-    this.conflictBanner = dr.conflictBanner;
-    dr.loadTheirsBtn.addEventListener('click', () => this.#loadTheirs());
-    dr.keepMineBtn.addEventListener('click', () => this.#keepMine());
 
     // Slots announce `insert-tag`; the editor decides where it goes.
     document.addEventListener('insert-tag', (e) => this.#insertAtCursor(`{${e.detail.tag}}`));
@@ -242,7 +238,6 @@ export default class TemplateSystem extends Component {
     const preset = this.#presets.find(p => p.id === wantedId) ?? this.#presets[0];
     this.select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
     this.select.value = preset.id;
-    if (this.#conflict && this.#conflict.id !== preset.id) this.#clearConflict();
     return preset;
   }
 
@@ -250,11 +245,12 @@ export default class TemplateSystem extends Component {
 
   /**
    * Merges the library another tab just saved into this one, preset by preset (newer `updatedAt`
-   * wins). The preset open here is never replaced silently: if the other tab changed it, a banner
-   * asks. Returns { needsWrite, selectionChanged } for the caller to act on.
+   * wins). The preset open here is never replaced silently: if the other tab changed it, its
+   * version comes back as `conflict` for the caller to ask about (then `adoptRemote` or `keepMine`).
+   * Returns { needsWrite, selectionChanged, conflict }.
    */
   mergeRemote({ customPresets, savedAt = 0 }) {
-    if (!Array.isArray(customPresets)) return { needsWrite: false, selectionChanged: false };
+    if (!Array.isArray(customPresets)) return { needsWrite: false, selectionChanged: false, conflict: null };
     const selectedId = this.select.value;
     const remote = new Map(customPresets.map(p => [p.id, p]));
     const merged = [];
@@ -298,36 +294,19 @@ export default class TemplateSystem extends Component {
       this.#render(selectedId);
     }
     const selectionChanged = this.select.value !== selectedId;
-    if (conflict && !selectionChanged) this.#showConflict(conflict);
-    return { needsWrite, selectionChanged };
+    return { needsWrite, selectionChanged, conflict: selectionChanged ? null : conflict };
   }
 
-  #showConflict(theirs) {
-    this.#conflict = theirs;
-    this.DataRef.conflictText.textContent =
-      `"${this.getPreset(theirs.id).name}" was changed in another tab. Keeping yours replaces theirs.`;
-    this.conflictBanner.hidden = false;
-  }
-
-  #clearConflict() {
-    this.#conflict = null;
-    this.conflictBanner.hidden = true;
-  }
-
-  #loadTheirs() {
-    const theirs = this.#conflict;
-    if (!theirs) return;
-    this.#clearConflict();
+  /** Takes the other tab's version of a preset (the conflict answer "load theirs"); returns it. */
+  adoptRemote(theirs) {
     this.#presets = this.#presets.map(p => (p.id === theirs.id ? theirs : p));
-    this.#render(theirs.id);
-    this.Emit('preset-select', { preset: theirs });
+    return this.#render(theirs.id);
   }
 
-  #keepMine() {
-    this.#clearConflict();
+  /** The conflict answer "keep mine": stamps the open preset as the newest version. */
+  keepMine() {
     const id = this.select.value;
     this.#presets = this.#presets.map(p => (p.id === id ? { ...p, updatedAt: Date.now() } : p));
-    this.Emit('template-change', this.state); // main.js persists, which publishes ours as the newest
   }
 
   // Names stay unique (case-insensitive) because imports and edit links match presets by name.

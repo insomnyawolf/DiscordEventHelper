@@ -5,6 +5,7 @@ import { confirmAction } from '../../js/confirm.js';
 
 export default class WebhookInput extends Component {
   #saveAndEmit = () => {};
+  #pendingSave = false; // an edit made here that has not reached localStorage yet
 
   ComponentReady() {
     const dr = this.DataRef;
@@ -12,12 +13,13 @@ export default class WebhookInput extends Component {
 
     // Typing fires per keystroke; persist/announce once things settle (and on the way out).
     this.#saveAndEmit = debounce(() => {
+      this.#pendingSave = false;
       localStorage.setItem(STORAGE_WEBHOOK_KEY, JSON.stringify(this.#readRows()));
       this.#emitChange();
     }, 250);
     window.addEventListener('pagehide', () => this.#saveAndEmit.flush());
 
-    this.list.addEventListener('webhook-row-change', () => this.#saveAndEmit());
+    this.list.addEventListener('webhook-row-change', () => this.#queueSave());
     this.list.addEventListener('webhook-row-status', () => this.#updateSendAll());
     this.list.addEventListener('webhook-row-remove', async (e) => {
       const row = e.target;
@@ -25,14 +27,33 @@ export default class WebhookInput extends Component {
       if ((row.Name || row.Url) && !await confirmAction('Remove Webhook', `Remove webhook "${row.Name || 'unnamed'}"?`)) return;
       row.remove();
       if (this.list.children.length === 0) this.#addRow();
-      this.#saveAndEmit();
+      this.#queueSave();
     });
 
     this.#loadInitial();
 
+    // Another tab changed the list: follow it, unless an edit made here is still on its way out.
+    window.addEventListener('storage', (e) => {
+      if (e.key !== STORAGE_WEBHOOK_KEY || this.#pendingSave) return;
+      let items;
+      try {
+        items = JSON.parse(e.newValue) || [];
+      } catch {
+        return; // corrupt entry: ignore
+      }
+      if (!Array.isArray(items)) return;
+      const normalized = items.map(i => ({ name: i.name ?? '', url: i.url ?? '', included: i.included !== false }));
+      if (JSON.stringify(normalized) === JSON.stringify(this.#readRows())) return;
+
+      this.list.replaceChildren();
+      for (const item of items.length ? items : [{}]) this.#addRow(item);
+      this.#emitChange();
+      this.Emit('toast', { message: 'Webhooks updated from another tab' });
+    });
+
     dr.addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
-      this.#saveAndEmit();
+      this.#queueSave();
     });
 
     // Same action as the Templates panel button (handled in js/main.js).
@@ -67,6 +88,11 @@ export default class WebhookInput extends Component {
   }
 
   #busy = false;
+
+  #queueSave() {
+    this.#pendingSave = true;
+    this.#saveAndEmit();
+  }
 
   #readRows() {
     return this.rows.map(row => ({ name: row.Name, url: row.Url, included: row.Included }));

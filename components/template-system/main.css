@@ -49,27 +49,6 @@ template-system {
     margin-bottom: 0.75rem;
   }
 
-  /* Shown when another tab changed the preset that is open here. */
-  .conflict-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    margin-bottom: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--discord-yellow) 40%, transparent);
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--discord-yellow) 12%, transparent);
-    font-size: 0.75rem;
-    color: var(--discord-yellow);
-  }
-
-  .conflict-actions {
-    display: flex;
-    gap: 0.375rem;
-  }
-
   /* Auto-save feedback; it reserves its width so the title row never shifts. */
   .save-status {
     margin: 0;
