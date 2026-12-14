@@ -49,6 +49,14 @@ webhook-row {
   .status[data-state="ok"] { color: var(--discord-green); }
   .status[data-state="error"] { color: var(--discord-red); cursor: help; }
 
+  .error-line {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--discord-red);
+    overflow-wrap: anywhere;
+  }
+
   button {
     flex: none;
     white-space: nowrap;

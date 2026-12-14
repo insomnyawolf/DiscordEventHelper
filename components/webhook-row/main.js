@@ -38,6 +38,10 @@ export default class WebhookRow extends Component {
     el.hidden = !state;
     el.textContent = { sending: '…', ok: '✓', error: '✗' }[state] ?? '';
     el.title = message;
+    el.setAttribute('aria-label', { sending: 'Sending', ok: 'Sent', error: 'Failed' }[state] ?? '');
+    const { errorLine } = this.DataRef;
+    errorLine.hidden = state !== 'error';
+    errorLine.textContent = state === 'error' ? (message || 'Sending failed.') : '';
     if (state === 'ok') this.#statusTimer = setTimeout(() => this.SetStatus(''), 5000);
     this.Emit('webhook-row-status');
   }
@@ -99,7 +103,10 @@ export default class WebhookRow extends Component {
     });
 
     dr.toggleBtn.addEventListener('click', () => {
-      dr.urlInput.type = dr.urlInput.type === 'password' ? 'text' : 'password';
+      const show = dr.urlInput.type === 'password';
+      dr.urlInput.type = show ? 'text' : 'password';
+      dr.toggleBtn.setAttribute('aria-pressed', String(show));
+      dr.toggleBtn.setAttribute('aria-label', show ? 'Hide webhook URL' : 'Show webhook URL');
     });
     dr.copySetupBtn.addEventListener('click', () => this.Emit('webhook-row-copy-setup'));
   }

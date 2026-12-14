@@ -20,6 +20,19 @@ export function renderMessageText(state) {
   return text;
 }
 
+/** Discord's text limits: a plain message vs. an embed description. */
+export const CONTENT_LIMIT = 2000;
+export const EMBED_LIMIT = 4096;
+
+/**
+ * The text Discord counts against its limit for this payload, and that limit.
+ * @param {ReturnType<typeof buildWebhookPayload>} payload
+ * @returns {{ text: string, limit: number }}
+ */
+export function textLimit({ content, embeds: [embed] = [] }) {
+  return embed ? { text: embed.description, limit: EMBED_LIMIT } : { text: content, limit: CONTENT_LIMIT };
+}
+
 /**
  * The JSON body posted to a webhook (and what the preview shows).
  * @param {import('./presets.js').PresetContent} state

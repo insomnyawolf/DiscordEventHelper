@@ -1,4 +1,4 @@
-import { buildWebhookPayload, postToTargets, findPings } from './webhook.js';
+import { buildWebhookPayload, postToTargets, findPings, textLimit } from './webhook.js';
 import { buildTemplateEditUrl } from './share.js';
 import { confirmAction } from './confirm.js';
 import { showToast, copyText } from './ui.js';
@@ -50,6 +50,13 @@ export function setupWebhookActions({ webhookInput, getState }) {
     if (!rows.length) {
       showToast('Select at least one webhook with a URL.', true);
       return;
+    }
+    if (kind === 'message') {
+      const { text, limit } = textLimit(buildWebhookPayload(getState()));
+      if (text.length > limit) {
+        showToast(`Message is ${text.length} characters, Discord's limit is ${limit}. Shorten it before sending.`, true);
+        return;
+      }
     }
     const retry = rows.some(row => row.Failed);
     const names = rows.map(row => row.Name || 'unnamed').join(', ');

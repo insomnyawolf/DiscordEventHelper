@@ -90,6 +90,11 @@ template-system {
     gap: 0.5rem 0.75rem;
   }
 
+  .embed-note {
+    font-size: 11px;
+    color: var(--discord-faint);
+  }
+
   .checkbox-label {
     display: inline-flex;
     align-items: center;

@@ -1,9 +1,9 @@
 <div class="webhook-input-row">
-    <input data-ref="includeInput" type="checkbox" checked title="Select this webhook" />
-    <input data-ref="nameInput" type="text" placeholder="Name" />
-    <span data-ref="status" class="status" hidden></span>
+    <input data-ref="includeInput" type="checkbox" checked title="Select this webhook" aria-label="Select this webhook" />
+    <input data-ref="nameInput" type="text" placeholder="Name" aria-label="Webhook name" />
+    <span data-ref="status" class="status" role="status" hidden></span>
     <button data-ref="identityBtn" type="button" class="btn-secondary" aria-expanded="false"
-        title="Settings: webhook URL, name and avatar, setup link">⚙</button>
+        title="Settings: webhook URL, name and avatar, setup link" aria-label="Webhook settings">⚙</button>
     <span class="identity-preview" title="How posts from this webhook will look" aria-label="Preview of how posts from this webhook look">
         <span class="avatar">
             <img data-ref="avatarImg" alt="" referrerpolicy="no-referrer" hidden />
@@ -13,17 +13,20 @@
         <span class="app-badge">APP</span>
     </span>
 
+    <!-- Why the last send to this webhook failed: visible without hovering. -->
+    <p data-ref="errorLine" class="error-line" role="alert" hidden></p>
+
     <div data-ref="identity" class="identity" hidden>
         <div class="identity-fields">
             <div class="url-line">
                 <input data-ref="urlInput" type="password" autocomplete="off" spellcheck="false"
-                    placeholder="Webhook URL: https://discord.com/api/webhooks/…" title="The webhook URL. It is a secret: anyone with it can post to the channel." />
-                <button data-ref="toggleBtn" type="button" class="btn-secondary" title="Show/hide URL">👁</button>
+                    placeholder="Webhook URL: https://discord.com/api/webhooks/…" aria-label="Webhook URL" title="The webhook URL. It is a secret: anyone with it can post to the channel." />
+                <button data-ref="toggleBtn" type="button" class="btn-secondary" title="Show/hide URL" aria-label="Show webhook URL" aria-pressed="false">👁</button>
             </div>
-            <input data-ref="usernameInput" type="text" maxlength="80" autocomplete="off"
+            <input data-ref="usernameInput" type="text" maxlength="80" autocomplete="off" aria-label="Optional: post as name"
                 placeholder="Optional: post as… (empty = the webhook's own name)"
                 title="Name shown on posts sent through this webhook (max 80 characters). Discord rejects names containing “discord” or “clyde”." />
-            <input data-ref="avatarInput" type="url" autocomplete="off" spellcheck="false"
+            <input data-ref="avatarInput" type="url" autocomplete="off" spellcheck="false" aria-label="Optional: avatar image URL"
                 placeholder="Optional: avatar image URL (https://…)"
                 title="Picture shown on posts sent through this webhook (empty = the webhook's own picture)" />
         </div>

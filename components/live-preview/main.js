@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { buildWebhookPayload } from '../../js/webhook.js';
+import { buildWebhookPayload, textLimit } from '../../js/webhook.js';
 import { formatAsDiscord } from '../../js/timestamps.js';
 import { STYLE_LETTERS } from '../../js/tags.js';
 import { copyText } from '../../js/ui.js';
@@ -56,8 +56,9 @@ export default class LivePreview extends Component {
   updatePreview(state) {
     const dr = this.DataRef;
     // Exactly what would be posted, fallbacks (title, color) included.
-    const { content, embeds: [embed] = [] } = buildWebhookPayload(state);
-    const text = embed ? embed.description : content;
+    const payload = buildWebhookPayload(state);
+    const embed = payload.embeds?.[0];
+    const { text, limit } = textLimit(payload);
     const html = renderDiscordMarkdown(text);
 
     dr.embedContainer.hidden = !embed;
@@ -71,12 +72,12 @@ export default class LivePreview extends Component {
     }
 
     dr.rawOutput.textContent = text;
-    dr.charBadge.textContent = `${text.length} / 2000 chars`;
+    dr.charBadge.textContent = `${text.length} / ${limit} chars`;
 
-    const overLimit = text.length > 2000;
+    const overLimit = text.length > limit;
     dr.warningBox.hidden = !overLimit;
     if (overLimit) {
-      dr.warningText.textContent = `Message is ${text.length} characters (Discord limit is 2000).`;
+      dr.warningText.textContent = `Message is ${text.length} characters (Discord limit is ${limit}).`;
     }
   }
 

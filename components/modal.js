@@ -12,11 +12,15 @@ import Component from './component.js';
 export default class Modal extends Component {
   #resolve = null;
   #queue = Promise.resolve();
+  #opener = null;
 
   ComponentReady() {
     const { modal } = this.DataRef;
     modal.addEventListener('click', (e) => {
       if (e.target === modal) this.dismiss();
+    });
+    modal.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.dismiss();
     });
   }
 
@@ -25,7 +29,10 @@ export default class Modal extends Component {
     const answer = this.#queue.then(() => new Promise((resolve) => {
       this.#resolve = resolve;
       fill();
+      this.#opener = document.activeElement;
       this.DataRef.modal.hidden = false;
+      // Keyboard users land in the dialog: on its text field if it has one, else on its main button.
+      (this.DataRef.modal.querySelector('input') ?? this.DataRef.modal.querySelector('.btn-primary'))?.focus();
     }));
     this.#queue = answer;
     return answer;
@@ -33,6 +40,8 @@ export default class Modal extends Component {
 
   close(result) {
     this.DataRef.modal.hidden = true;
+    this.#opener?.focus?.();
+    this.#opener = null;
     this.#resolve?.(result);
     this.#resolve = null;
   }

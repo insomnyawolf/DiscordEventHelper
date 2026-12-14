@@ -51,6 +51,7 @@ export default class TimezonePicker extends Component {
     if (!open) {
       menu.hidePopover();
       button.setAttribute('aria-expanded', 'false');
+      if (menu.contains(document.activeElement)) button.focus(); // do not strand keyboard focus in the closed menu
       return;
     }
     menu.showPopover();
@@ -78,6 +79,7 @@ export default class TimezonePicker extends Component {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'tz-item';
+      item.id = `tz-${zone.replace(/\W/g, '-')}`;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(zone === getZone()));
       item.append(zone === LOCAL_ZONE ? `${zone} (yours)` : zone);
@@ -104,6 +106,9 @@ export default class TimezonePicker extends Component {
     this.#shown[this.#active]?.classList.remove('active');
     this.#active = index;
     this.#shown[index]?.classList.add('active');
+    // The search box keeps focus, so tell assistive tech which option the arrows are on.
+    if (this.#shown[index]) this.DataRef.search.setAttribute('aria-activedescendant', this.#shown[index].id);
+    else this.DataRef.search.removeAttribute('aria-activedescendant');
     this.#shown[index]?.scrollIntoView({ block: 'nearest' });
   }
 }

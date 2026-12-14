@@ -20,6 +20,7 @@ I do really need to clean it up and fix some bs....
 
 ## ToDo
 
+* [x] Accesibility improvements
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
 * [x] Merge Export / Easy Edit logic as much as possible
 * [x] Rework Interface to better use the space
@@ -29,6 +30,7 @@ I do really need to clean it up and fix some bs....
 * [x] Better example templates
 * [x] Allow deleting the built in templates
 * [x] Timezones ;-;
+* [ ] Allow a message body and an embed at the same time (Discord supports both), so mentions can ping from the body while the embed holds the details
 
 ## Ai disclaimer
 
@@ -39,6 +41,7 @@ Getting this project to a point where i am really happy with it will take time b
 ## Won't do for now
 
 * 4:3 screens (plz no bully) i am not good with web design and i don't want to just let the AI do things on it's own completely, i had enopugh with adding mobile support
+* Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
 
 ## Other
 

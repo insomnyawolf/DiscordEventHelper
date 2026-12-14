@@ -7,7 +7,7 @@
     </div>
 
     <div class="selector-bar">
-        <select id="templateSelect" data-ref="select"></select>
+        <select id="templateSelect" data-ref="select" aria-label="Preset"></select>
         <button data-ref="newBtn" type="button" class="btn-primary" title="Create an empty preset">New Preset</button>
         <button data-ref="duplicateBtn" type="button" class="btn-secondary" title="Copy this preset, then change the copy freely">Duplicate</button>
         <button data-ref="renameBtn" type="button" class="btn-secondary">Rename</button>
@@ -23,11 +23,12 @@
                 <input data-ref="embedToggle" type="checkbox" />
                 <span>Send as rich embed</span>
             </label>
+            <span class="embed-note">Allows 4096 characters instead of 2000, but mentions inside an embed don't notify anyone.</span>
 
             <div id="embedOptionsPanel" data-ref="embedPanel">
-                <input data-ref="embedTitleInput" type="text" placeholder="Embed title" title="Embed title" />
+                <input data-ref="embedTitleInput" type="text" placeholder="Embed title" title="Embed title" aria-label="Embed title" />
                 <div class="color-picker" title="Accent color">
-                    <input id="embedColorInput" data-ref="embedColorInput" type="color" value="#5865f2" />
+                    <input id="embedColorInput" data-ref="embedColorInput" type="color" value="#5865f2" aria-label="Embed accent color" />
                     <span id="embedColorHex" data-ref="embedColorHex">#5865F2</span>
                 </div>
             </div>
