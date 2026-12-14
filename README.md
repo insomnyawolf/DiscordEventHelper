@@ -28,6 +28,7 @@ I do really need to clean it up and fix some bs....
 * [x] Add a button to just copy the edit link
 * [x] Better example templates
 * [x] Allow deleting the built in templates
+* [x] Timezones ;-;
 
 ## Ai disclaimer
 

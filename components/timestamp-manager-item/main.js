@@ -1,13 +1,19 @@
 import Component from "../component.js";
 import { confirmAction } from "../../js/confirm.js";
-import { formatAsDiscord } from "../../js/timestamps.js";
+import { LOCAL_ZONE, getZone, isLocalZone, utcToInput, inputToUtc } from "../../js/timezone.js";
 
 const SlotMode = Object.freeze({
     Fixed: 'fixed',
     Relative: 'relative',
 });
 
-const SHORT_WHEN = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const WHEN = {
+    short: { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' },
+    full: { dateStyle: 'full', timeStyle: 'long' },
+};
+
+/** A date the way a person reads it, on the clock of `zone` (the one dates are typed in, by default). */
+const formatWhen = (date, style, zone = getZone()) => new Intl.DateTimeFormat([], { ...WHEN[style], timeZone: zone }).format(date);
 
 export default class TimestampEntry extends Component {
     /** Stable internal key (used by "relative to" links); the label is the template tag. */
@@ -32,9 +38,18 @@ export default class TimestampEntry extends Component {
         this.#tag = this.Label.trim();
     }
 
-    get DatetimeLocal() { return this.DataRef.DateTimeInput.value; }
-    set DatetimeLocal(val) {
-        this.DataRef.DateTimeInput.value = val ?? '';
+    #utc = '';
+
+    /** The instant of a fixed slot, as an ISO UTC string (empty when not set). */
+    get Utc() { return this.#utc; }
+    set Utc(val) {
+        this.#utc = val || '';
+        this.RefreshZone();
+    }
+
+    /** Redisplays the instant on the clock of the zone dates are typed in. */
+    RefreshZone() {
+        this.DataRef.DateTimeInput.value = utcToInput(this.#utc);
     }
 
     get OffsetMinutes() {
@@ -58,14 +73,23 @@ export default class TimestampEntry extends Component {
         this.DataRef.style.value = val ?? '';
     }
 
-    /** Shows the resolved date/time under a relative slot (hidden for fixed slots or when unresolved). */
+    /**
+     * Shows the slot's resolved time (an ISO UTC string): next to a relative slot's label, and under a
+     * fixed slot's date field when dates are typed in a zone other than the browser's own.
+     */
     set ComputedTime(val) {
         const date = val ? new Date(val) : null;
-        const out = this.DataRef.Computed;
-        const show = this.Mode === SlotMode.Relative && date && !isNaN(date);
-        out.hidden = !show;
-        out.textContent = show ? `→ ${SHORT_WHEN.format(date)}` : '';
-        out.title = show ? `Resolves to ${formatAsDiscord(date, 'F')}` : '';
+        const valid = Boolean(date) && !isNaN(date);
+        const { Computed, LocalHint } = this.DataRef;
+        const relative = this.Mode === SlotMode.Relative;
+
+        Computed.hidden = !(relative && valid);
+        Computed.textContent = relative && valid ? `→ ${formatWhen(date, 'short')}` : '';
+        Computed.title = relative && valid ? `Resolves to ${formatWhen(date, 'full')}` : '';
+
+        const echo = !relative && valid && !isLocalZone();
+        LocalHint.hidden = !echo;
+        LocalHint.textContent = echo ? `= ${formatWhen(date, 'short', LOCAL_ZONE)} your time` : '';
     }
 
     /** Flags a label shared with another slot: only the first one would resolve in the template. */
@@ -104,7 +128,10 @@ export default class TimestampEntry extends Component {
             this.#notifyManager();
         });
 
-        dr.DateTimeInput.addEventListener('input', () => this.#notifyManager());
+        dr.DateTimeInput.addEventListener('input', () => {
+            this.#utc = inputToUtc(dr.DateTimeInput.value);
+            this.#notifyManager();
+        });
         dr.style.addEventListener('change', () => this.#notifyManager());
         dr.OffsetSignSelect.addEventListener('change', () => this.#notifyManager());
         dr.OffsetHours.addEventListener('input', () => this.#notifyManager());
@@ -152,7 +179,7 @@ export default class TimestampEntry extends Component {
             label: this.Label,
             mode: this.Mode,
             style: this.Style,
-            datetimeLocal: this.DatetimeLocal,
+            utc: this.Utc,
             refId: this.ReferenceSlot ? this.ReferenceSlot.SlotID : '',
             offsetMinutes: this.OffsetMinutes,
         };

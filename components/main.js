@@ -9,6 +9,7 @@ const COMPONENTS = [
   'confirm-modal',
   'save-template',
   'navigation-bar',
+  'timezone-picker',
   'timestamp-manager',
   'timestamp-manager-item',
   'template-system',

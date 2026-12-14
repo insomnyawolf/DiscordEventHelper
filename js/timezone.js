@@ -1,0 +1,167 @@
+// The time zone dates are typed in. Everything stored and sent is UTC; this zone only decides how
+// the date fields read and show it. It starts as the browser's own zone and is not remembered.
+
+/** The browser's own time zone, e.g. "Europe/Madrid". */
+export const LOCAL_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+let current = LOCAL_ZONE;
+
+/** @returns {string} the zone dates are currently typed in */
+export function getZone() {
+  return current;
+}
+
+/** @returns {boolean} true when dates are typed in the browser's own zone */
+export function isLocalZone() {
+  return current === LOCAL_ZONE;
+}
+
+/**
+ * @param {string} zone an IANA zone name; anything unknown falls back to the browser's own
+ * @returns {void}
+ */
+export function setZone(zone) {
+  try {
+    new Intl.DateTimeFormat([], { timeZone: zone });
+    current = zone;
+  } catch {
+    current = LOCAL_ZONE;
+  }
+}
+
+/** @returns {string[]} every zone the browser knows, the browser's own first, UTC included */
+export function listZones() {
+  const all = Intl.supportedValuesOf?.('timeZone') ?? [];
+  return [LOCAL_ZONE, ...new Set(['UTC', ...all])].filter((zone, i, list) => list.indexOf(zone) === i);
+}
+
+const clocks = new Map();
+
+// The wall clock of `zone` at `ms`, read as if it were UTC (so the difference to `ms` is the zone's offset).
+function wallClockAsUtc(ms, zone) {
+  let fmt = clocks.get(zone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone, hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+    });
+    clocks.set(zone, fmt);
+  }
+  const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+}
+
+const offsetAt = (ms, zone) => wallClockAsUtc(ms, zone) - Math.floor(ms / 1000) * 1000;
+
+/**
+ * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of `zone`.
+ * @param {string} utc ISO UTC string
+ * @param {string} [zone]
+ * @returns {string} empty when `utc` is empty or invalid
+ */
+export function utcToInput(utc, zone = current) {
+  const ms = Date.parse(utc);
+  if (Number.isNaN(ms)) return '';
+  return new Date(wallClockAsUtc(ms, zone)).toISOString().slice(0, 16);
+}
+
+/**
+ * The instant a `datetime-local` value means on the wall clock of `zone`. In the hour that daylight
+ * saving repeats, the first one is taken; in the hour it skips, the time moves forward.
+ * @param {string} input "YYYY-MM-DDTHH:mm"
+ * @param {string} [zone]
+ * @returns {string} ISO UTC string, empty when `input` is empty or invalid
+ */
+export function inputToUtc(input, zone = current) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(input || '');
+  if (!m) return '';
+  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const guess = wall - offsetAt(wall, zone);
+  return new Date(wall - offsetAt(guess, zone)).toISOString();
+}
+
+/**
+ * @param {string} utc ISO UTC string
+ * @returns {number | null} Unix seconds, or null when empty or invalid
+ */
+export function utcToUnix(utc) {
+  const ms = Date.parse(utc);
+  return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+}
+
+/** @returns {string} the current minute, as an ISO UTC string */
+export function nowUtc() {
+  return new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+}
+
+// Where each abbreviation is the usual one: EST/PST in the US, CET/CEST and BST in Europe, AEST in
+// Australia, IST in India. A zone reads as plain "GMT+9" in locales that have no name for it.
+const ABBREVIATION_LOCALES = ['en-US', 'en-GB', 'en-AU', 'en-IN'];
+const WINTER = new Date(Date.UTC(2026, 0, 15));
+const SUMMER = new Date(Date.UTC(2026, 6, 15));
+
+// The browser lists some zones under their old names; people search for the current ones.
+const RENAMED = {
+  'Asia/Calcutta': 'kolkata', 'Asia/Katmandu': 'kathmandu', 'Asia/Saigon': 'ho chi minh', 'Asia/Rangoon': 'yangon',
+  'Europe/Kiev': 'kyiv', 'America/Buenos_Aires': 'buenos aires', 'Atlantic/Faeroe': 'faroe', 'Pacific/Truk': 'chuuk',
+};
+
+// Abbreviations the browser's English names do not have (they read "GMT+9"), for the zones people
+// look up most. Where a zone lists an old name too, both are here.
+const COMMON_ABBREVIATIONS = {
+  'Asia/Tokyo': ['jst'], 'Asia/Seoul': ['kst'], 'Asia/Hong_Kong': ['hkt'], 'Asia/Singapore': ['sgt'],
+  'Asia/Manila': ['pht'], 'Asia/Jakarta': ['wib'], 'Asia/Makassar': ['wita'], 'Asia/Jayapura': ['wit'],
+  'Asia/Karachi': ['pkt'], 'Asia/Shanghai': ['cst'], 'Asia/Taipei': ['cst'], 'Asia/Bangkok': ['ict'],
+  'Asia/Saigon': ['ict'], 'Asia/Ho_Chi_Minh': ['ict'], 'Asia/Dubai': ['gst'], 'Asia/Tehran': ['irst', 'irdt'],
+  'Asia/Jerusalem': ['ist', 'idt'], 'Europe/Moscow': ['msk'], 'Europe/Istanbul': ['trt'],
+  'Africa/Johannesburg': ['sast'], 'Africa/Lagos': ['wat'], 'Africa/Nairobi': ['eat'], 'Africa/Maputo': ['cat'],
+  'America/Sao_Paulo': ['brt'], 'America/Buenos_Aires': ['art'], 'America/Argentina/Buenos_Aires': ['art'],
+  'America/Bogota': ['cot'], 'America/Lima': ['pet'], 'America/Santiago': ['clt', 'clst'],
+  'Pacific/Auckland': ['nzst', 'nzdt'], 'Pacific/Honolulu': ['hst'],
+};
+
+const partOf = (fmt, date) => fmt.formatToParts(date).find(p => p.type === 'timeZoneName')?.value ?? '';
+
+/**
+ * What a zone can be found by besides its name: its abbreviations in both seasons (EST, EDT, CET,
+ * CEST…), its current name when the browser lists an old one, and its UTC offsets in both seasons
+ * ("+1", "+2", "+5:30", "-6").
+ * @param {string} zone
+ * @returns {{ abbreviations: string[], alias: string, offsets: string[] }} all lower case
+ */
+export function zoneTags(zone) {
+  const abbreviations = new Set();
+  for (const locale of ABBREVIATION_LOCALES) {
+    const fmt = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' });
+    for (const date of [WINTER, SUMMER]) {
+      const name = partOf(fmt, date);
+      if (name && !/^(GMT|UTC)[+\u2212-]/.test(name)) abbreviations.add(name.toLowerCase());
+    }
+  }
+  for (const abbr of COMMON_ABBREVIATIONS[zone] ?? []) abbreviations.add(abbr);
+  const offsetFmt = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' });
+  const offsets = new Set();
+  for (const date of [WINTER, SUMMER]) {
+    // "GMT+5:30", "GMT-6", or plain "GMT" for offset zero
+    offsets.add(partOf(offsetFmt, date).replace(/^GMT/, '').replace('\u2212', '-') || '+0');
+  }
+  return { abbreviations: [...abbreviations], alias: RENAMED[zone] ?? '', offsets: [...offsets] };
+}
+
+/**
+ * Whether one search word finds a zone: a word like "+1", "-6", "gmt+9" or "utc-3:30" means exactly
+ * that offset; any other word must appear in the name, or start an abbreviation.
+ * @param {string} word lower case
+ * @param {{ haystack: string, abbreviations: string[], offsets: string[] }} entry `haystack` is the
+ *   zone's name (and alias) in lower case
+ * @returns {boolean}
+ */
+export function wordMatchesZone(word, { haystack, abbreviations, offsets }) {
+  const offset = word.replace(/^(gmt|utc)(?=[+-]|$)/, '');
+  if (/^[+-]\d{1,2}(:\d\d)?$/.test(offset)) {
+    return offsets.includes(offset.replace(/^([+-])0(\d)/, '$1$2'));
+  }
+  if (offset === '') return true; // a bare "gmt" or "utc" narrows nothing
+  // Abbreviations only match from their start: "est" is EST, not the end of EEST or CEST.
+  return haystack.includes(word) || abbreviations.some(abbr => abbr.startsWith(word));
+}

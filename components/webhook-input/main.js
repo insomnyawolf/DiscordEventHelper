@@ -17,7 +17,7 @@ import { showToast, copyText } from '../../js/ui.js';
  */
 
 /**
- * Fills in whatever a saved (or older, or imported) entry lacks.
+ * Fills in whatever an entry lacks (an imported one has no id).
  * @param {Partial<StoredWebhook>} [item]
  * @returns {StoredWebhook}
  */
@@ -206,8 +206,6 @@ export default class WebhookInput extends Component {
     for (const item of items.length ? items : [{}]) {
       this.#addRow(item);
     }
-    // Entries saved before ids existed just got theirs: keep them.
-    if (items.some(item => !item.id)) this.#queueSave();
     this.#emitChange();
   }
 

@@ -101,6 +101,14 @@ timestamp-manager-item {
     color: var(--discord-muted);
   }
 
+  /* The same moment on the browser's own clock, shown while dates are typed in another zone. */
+  .slot-hint {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.6875rem;
+    color: var(--discord-muted);
+  }
+
   input.is-duplicate {
     border-color: var(--discord-red);
   }

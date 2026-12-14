@@ -79,11 +79,6 @@ navigation-bar {
     }
   }
 
-  #localTzBadge {
-    color: var(--discord-text);
-    font-weight: 500;
-  }
-
   .nav-actions {
     display: flex;
     align-items: center;

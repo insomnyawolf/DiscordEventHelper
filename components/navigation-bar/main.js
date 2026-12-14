@@ -4,7 +4,6 @@ import { EXAMPLES } from '../../js/presets.js';
 export default class NavigationBar extends Component {
   ComponentReady() {
     const dr = this.DataRef;
-    dr.localTzBadge.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
     this.#buildExamplesMenu();
     // Backup/restore are handled in js/main.js, which owns the files.
     dr.exportBtn.addEventListener('click', () => this.Emit('export-presets-request'));

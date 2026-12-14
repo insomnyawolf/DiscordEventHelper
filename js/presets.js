@@ -72,7 +72,7 @@ export const EXAMPLES = [
 
 /**
  * @typedef {{ id: string, label: string, mode: 'fixed' | 'relative', style: string,
- *   datetimeLocal: string, refId: string, offsetMinutes: number }} SlotData
+ *   utc: string, refId: string, offsetMinutes: number }} SlotData
  * @typedef {{ template: string, globalFormat: string, embedMode: boolean, embedTitle: string,
  *   embedColor: string, embedLinks: string[], slots: SlotData[] }} PresetContent
  * @typedef {PresetContent & { id: string, name: string, updatedAt: number }} Preset
@@ -90,7 +90,7 @@ export function cloneSlots(slots) {
       label: slot.label || 'Time ' + (index + 1),
       mode: slot.mode === 'relative' ? 'relative' : 'fixed',
       style: slot.style || '',
-      datetimeLocal: slot.datetimeLocal || '',
+      utc: slot.utc || '',
       refId: slot.refId || '',
       offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0
     };

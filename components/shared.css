@@ -89,7 +89,7 @@ button {
 }
 button:hover { background: #1d4ed8; }
 
-:is(navigation-bar, tag-editor, webhook-input, webhook-row, live-preview, confirm-modal, save-template, timestamp-manager, timestamp-manager-item, template-system) {
+:is(navigation-bar, timezone-picker, tag-editor, webhook-input, webhook-row, live-preview, confirm-modal, save-template, timestamp-manager, timestamp-manager-item, template-system) {
   label {
     display: block;
     font-size: 0.75rem;

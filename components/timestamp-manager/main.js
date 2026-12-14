@@ -1,6 +1,7 @@
 import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
-import { recomputeRelativeTimestamps, toLocalDatetimeInputValue } from "../../js/timestamps.js";
+import { recomputeRelativeTimestamps } from "../../js/timestamps.js";
+import { nowUtc } from "../../js/timezone.js";
 import { uniqueName } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
 
@@ -55,7 +56,7 @@ export default class TimestampManager extends Component {
 
         item.Label = initialData?.label || ('Slot ' + newId.toUpperCase());
         item.Style = initialData?.style || '';
-        item.DatetimeLocal = initialData?.datetimeLocal || (lastSlot ? '' : toLocalDatetimeInputValue(new Date()));
+        item.Utc = initialData?.utc || (lastSlot ? '' : nowUtc());
         item.OffsetMinutes = initialData?.offsetMinutes ?? (lastSlot ? 60 : 0);
 
         const mode = initialData?.mode || (lastSlot ? 'relative' : 'fixed');
@@ -136,6 +137,12 @@ export default class TimestampManager extends Component {
         return slots;
     }
 
+    /** The zone dates are typed in changed: every date field redisplays its (unchanged) instant. Nothing is saved. */
+    RefreshZone() {
+        this.Slots.forEach(s => s.RefreshZone());
+        this.#refresh();
+    }
+
     /** After any slot change: refresh what the slots show, then announce it. */
     RecomputeAll() {
         this.#refresh();
@@ -151,7 +158,7 @@ export default class TimestampManager extends Component {
             if (key) labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
         }
         slots.forEach((s, i) => {
-            this.Slots[i].ComputedTime = s.datetimeLocal || '';
+            this.Slots[i].ComputedTime = s.utc || '';
             this.Slots[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
         });
     }
