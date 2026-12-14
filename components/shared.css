@@ -1,7 +1,5 @@
 [hidden] { display: none !important; }
 
-:host { font-family: system-ui, sans-serif; }
-
 :root {
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --discord-bg: #313338;
@@ -22,6 +20,31 @@
   --radius-card: 1rem;
   --shadow-card: 0 8px 20px -10px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.03);
   --ring: 0 0 0 3px color-mix(in srgb, var(--discord-blurple) 28%, transparent);
+}
+
+/* The panels' shared look: card surface, title row and section title. */
+:is(live-preview, template-system, timestamp-manager, webhook-input) {
+  .card {
+    background: var(--discord-surface);
+    border: 1px solid var(--discord-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--discord-text);
+  }
 }
 
 /* Toasts (built in js/ui.js) */

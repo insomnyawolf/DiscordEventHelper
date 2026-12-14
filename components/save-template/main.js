@@ -6,10 +6,8 @@ export default class SaveTemplateModal extends Modal {
     const dr = this.DataRef;
     dr.cancelBtn.addEventListener('click', () => this.dismiss());
     dr.confirmBtn.addEventListener('click', () => this.#submit());
-    dr.input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.#submit();
-      else if (e.key === 'Escape') this.dismiss();
-    });
+    // Escape is handled by Modal.
+    dr.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.#submit(); });
   }
 
   /**
@@ -25,7 +23,6 @@ export default class SaveTemplateModal extends Modal {
       dr.hint.hidden = !hint;
       dr.confirmBtn.textContent = confirm;
       dr.input.value = initialName;
-      setTimeout(() => dr.input.focus(), 0);
     });
   }
 

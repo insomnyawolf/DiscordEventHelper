@@ -24,6 +24,11 @@ export default class TimezonePicker extends Component {
       e.preventDefault();
     });
     reset.addEventListener('click', () => this.#choose(LOCAL_ZONE));
+    // One listener for every option, however often the list is rebuilt.
+    this.DataRef.list.addEventListener('click', (e) => {
+      const item = e.target.closest('.tz-item');
+      if (item) this.#choose(item.dataset.zone);
+    });
     document.addEventListener('click', (e) => { if (!this.contains(e.target)) this.#setOpen(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.#setOpen(false); });
     this.#showZone();
@@ -79,6 +84,7 @@ export default class TimezonePicker extends Component {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'tz-item';
+      item.dataset.zone = zone;
       item.id = `tz-${zone.replace(/\W/g, '-')}`;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(zone === getZone()));
@@ -86,7 +92,6 @@ export default class TimezonePicker extends Component {
       const small = document.createElement('small');
       small.textContent = offset;
       item.append(small);
-      item.addEventListener('click', () => this.#choose(zone));
       return item;
     });
 

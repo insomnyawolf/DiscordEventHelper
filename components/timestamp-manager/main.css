@@ -1,20 +1,8 @@
 timestamp-manager {
   .header {
-    display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 1rem;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 0.875rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--discord-text);
   }
 
   /* Wide layout: the card fills its column; the slot list scrolls, footer stays put. */

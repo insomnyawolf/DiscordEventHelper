@@ -97,7 +97,7 @@ webhook-row {
     align-items: center;
     gap: 0.375rem;
     padding: 0.1875rem 0.5rem 0.1875rem 0.1875rem;
-    background: #313338;
+    background: var(--discord-bg);
     border-radius: 9999px;
     font-size: 0.8125rem;
   }
