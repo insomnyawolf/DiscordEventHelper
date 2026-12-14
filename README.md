@@ -44,6 +44,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Better example templates
 * [x] Allow deleting the built in templates
 * [x] Timezones ;-;
+* [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week)
 * [ ] Allow a message body and an embed at the same time (Discord supports both), so mentions can ping from the body while the embed holds the details
 
 ## Ai disclaimer

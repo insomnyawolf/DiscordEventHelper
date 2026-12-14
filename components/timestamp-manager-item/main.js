@@ -52,19 +52,32 @@ export default class TimestampEntry extends Component {
         this.DataRef.DateTimeInput.value = utcToInput(this.#utc);
     }
 
+    /** 60 minutes become 1 hour, 24 hours 1 day (and back down when stepping below 0); days stop at 999. */
+    #carryOffset() {
+        const { OffsetDays: days, OffsetHours: hours, OffsetMinutes: mins } = this.DataRef;
+        const [d, h, m] = [days, hours, mins].map(el => parseInt(el.value, 10));
+        if ([d, h, m].every(n => Number.isNaN(n) || n >= 0) && !(h >= 24) && !(m >= 60) && !(d > 999)) return; // nothing to carry (also while a field is being retyped)
+        const total = Math.min(Math.max(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0), 999 * 1440 + 1439);
+        days.value = String(Math.floor(total / 1440));
+        hours.value = String(Math.floor(total % 1440 / 60));
+        mins.value = String(total % 60);
+    }
+
     get OffsetMinutes() {
         const dr = this.DataRef;
         const sign = Number(dr.OffsetSignSelect.value) < 0 ? -1 : 1;
+        const days = parseInt(dr.OffsetDays.value || '0', 10) || 0;
         const hrs = parseInt(dr.OffsetHours.value || '0', 10) || 0;
         const mins = parseInt(dr.OffsetMinutes.value || '0', 10) || 0;
-        return sign * (hrs * 60 + mins);
+        return sign * ((days * 24 + hrs) * 60 + mins);
     }
     set OffsetMinutes(total) {
         const dr = this.DataRef;
         const num = Number(total) || 0;
         const abs = Math.abs(num);
         dr.OffsetSignSelect.value = num < 0 ? '-1' : '+1';
-        dr.OffsetHours.value = String(Math.floor(abs / 60));
+        dr.OffsetDays.value = String(Math.floor(abs / 1440));
+        dr.OffsetHours.value = String(Math.floor(abs % 1440 / 60));
         dr.OffsetMinutes.value = String(abs % 60);
     }
 
@@ -134,8 +147,13 @@ export default class TimestampEntry extends Component {
         });
         dr.style.addEventListener('change', () => this.#notifyManager());
         dr.OffsetSignSelect.addEventListener('change', () => this.#notifyManager());
-        dr.OffsetHours.addEventListener('input', () => this.#notifyManager());
-        dr.OffsetMinutes.addEventListener('input', () => this.#notifyManager());
+        // The fields run one step past their range (min -1, max 24 / 60) so the spinner can carry over.
+        for (const input of [dr.OffsetDays, dr.OffsetHours, dr.OffsetMinutes]) {
+            input.addEventListener('input', () => {
+                this.#carryOffset();
+                this.#notifyManager();
+            });
+        }
 
         dr.Reference.addEventListener('focus', () => this.FillReferenceOptions());
         dr.Reference.addEventListener('change', () => {

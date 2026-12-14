@@ -39,9 +39,11 @@
             <option value="+1">+</option>
             <option value="-1">−</option>
         </select>
-        <input data-ref="OffsetHours" type="number" min="0" max="99" step="1" title="Hours" aria-label="Offset hours" />
+        <input data-ref="OffsetDays" type="number" min="0" max="999" step="1" title="Days" aria-label="Offset days" />
+        <span>d</span>
+        <input data-ref="OffsetHours" type="number" min="-1" max="24" step="1" title="Hours" aria-label="Offset hours" />
         <span>h</span>
-        <input data-ref="OffsetMinutes" type="number" min="0" max="59" step="1" title="Minutes" aria-label="Offset minutes" />
+        <input data-ref="OffsetMinutes" type="number" min="-1" max="60" step="1" title="Minutes" aria-label="Offset minutes" />
         <span>m</span>
     </div>
 

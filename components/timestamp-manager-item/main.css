@@ -80,9 +80,10 @@ timestamp-manager-item {
     flex: 0 0 3rem;
   }
 
+  [data-ref="OffsetDays"],
   [data-ref="OffsetHours"],
   [data-ref="OffsetMinutes"] {
-    flex: 0 0 3.5rem;
+    flex: 0 0 3.25rem;
   }
 
   [data-ref="RelativeGroup"] span {
