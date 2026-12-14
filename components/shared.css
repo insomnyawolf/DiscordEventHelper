@@ -29,7 +29,7 @@ button {
 }
 button:hover { background: #1d4ed8; }
 
-:is(webhook-input, live-preview, confirm-modal, save-template, timestamp-manager, timestamp-manager-item, template-system) {
+:is(webhook-input, webhook-row, live-preview, confirm-modal, save-template, timestamp-manager, timestamp-manager-item, template-system) {
   label {
     display: block;
     font-size: 0.75rem;
@@ -60,5 +60,51 @@ button:hover { background: #1d4ed8; }
   input:disabled {
     background: var(--discord-bg);
     color: var(--discord-muted);
+  }
+
+  /* Shared button system: base look + variants (+ .btn-lg / .btn-ghost modifiers) */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--discord-text);
+  }
+
+  .btn-primary { background: var(--discord-blurple); }
+  .btn-primary:hover { background: var(--discord-blurple-hover); }
+
+  .btn-secondary {
+    background: var(--discord-elevated);
+    border-color: var(--discord-border);
+  }
+  .btn-secondary:hover { background: var(--discord-border); }
+
+  .btn-danger {
+    background: var(--discord-elevated);
+    border-color: var(--discord-border);
+    color: var(--discord-red);
+  }
+  .btn-danger:hover { background: color-mix(in srgb, var(--discord-red) 20%, transparent); }
+  .btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .hidden { display: none; }
+
+  .btn-lg {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
   }
 }

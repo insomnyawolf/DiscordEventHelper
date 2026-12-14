@@ -12,8 +12,8 @@ export const DEFAULT_PRESETS = [
     embedTitle: 'Weekly Group Event',
     embedColor: '#5865f2',
     slots: [
-      { id: 't1', label: 'Check-in', mode: 'fixed', datetimeLocal: '', refId: '', offsetMinutes: 0 },
-      { id: 't2', label: 'Start', mode: 'relative', datetimeLocal: '', refId: 't1', offsetMinutes: 30 }
+      { id: 't1', label: 'Check-in', mode: 'fixed' },
+      { id: 't2', label: 'Start', mode: 'relative', refId: 't1', offsetMinutes: 30 }
     ]
   },
   {
@@ -27,7 +27,7 @@ export const DEFAULT_PRESETS = [
     embedTitle: 'Starting Soon',
     embedColor: '#57f287',
     slots: [
-      { id: 't1', label: 'Kickoff', mode: 'fixed', datetimeLocal: '', refId: '', offsetMinutes: 0 }
+      { id: 't1', label: 'Kickoff', mode: 'fixed' }
     ]
   },
   {
@@ -44,9 +44,9 @@ export const DEFAULT_PRESETS = [
     embedTitle: 'Raid Night',
     embedColor: '#ed4245',
     slots: [
-      { id: 't1', label: 'Gather', mode: 'fixed', datetimeLocal: '', refId: '', offsetMinutes: 0 },
-      { id: 't2', label: 'Pull', mode: 'relative', datetimeLocal: '', refId: 't1', offsetMinutes: 15 },
-      { id: 't3', label: 'Wrap-up', mode: 'relative', datetimeLocal: '', refId: 't1', offsetMinutes: 180 }
+      { id: 't1', label: 'Gather', mode: 'fixed' },
+      { id: 't2', label: 'Pull', mode: 'relative', refId: 't1', offsetMinutes: 15 },
+      { id: 't3', label: 'Wrap-up', mode: 'relative', refId: 't1', offsetMinutes: 180 }
     ]
   },
   {
@@ -61,8 +61,8 @@ export const DEFAULT_PRESETS = [
     embedTitle: 'Registration Open',
     embedColor: '#faa61a',
     slots: [
-      { id: 't1', label: 'Deadline', mode: 'fixed', datetimeLocal: '', refId: '', offsetMinutes: 0 },
-      { id: 't2', label: 'Event', mode: 'relative', datetimeLocal: '', refId: 't1', offsetMinutes: 1440 }
+      { id: 't1', label: 'Deadline', mode: 'fixed' },
+      { id: 't2', label: 'Event', mode: 'relative', refId: 't1', offsetMinutes: 1440 }
     ]
   }
 ];
@@ -82,6 +82,7 @@ export function cloneSlots(slots) {
 }
 
 // Single serialization used by saved presets, preset updates and edit links.
+// `state.slots` is expected to be a fresh copy (timestampManager.getSlots()).
 export function toShareable(state) {
   return {
     template: state.template,
@@ -89,12 +90,30 @@ export function toShareable(state) {
     embedMode: state.embedMode,
     embedTitle: state.embedTitle,
     embedColor: state.embedColor,
-    embedLinks: [...(state.embedLinks || [])],
-    slots: cloneSlots(state.slots),
+    embedLinks: state.embedLinks,
+    slots: state.slots,
   };
 }
 
+export function parseLinks(text) {
+  return (text || '').split('\n').map(s => s.trim()).filter(Boolean);
+}
+
 export function getAllPresets(customPresets, hiddenIds) {
-  const hidden = new Set(hiddenIds || []);
-  return DEFAULT_PRESETS.filter(p => !hidden.has(p.id)).concat(customPresets || []);
+  const custom = customPresets || [];
+  if (!hiddenIds?.length) return DEFAULT_PRESETS.concat(custom);
+  const hidden = new Set(hiddenIds);
+  return DEFAULT_PRESETS.filter(p => !hidden.has(p.id)).concat(custom);
+}
+
+// The one selection rule: wanted preset if visible, else the first visible one.
+// If nothing is visible, the first built-in is un-hidden so there is always something to show.
+export function resolveSelection(customPresets, hiddenIds, wantedId) {
+  let hidden = hiddenIds || [];
+  let all = getAllPresets(customPresets, hidden);
+  if (all.length === 0) {
+    hidden = hidden.filter(id => id !== DEFAULT_PRESETS[0].id);
+    all = getAllPresets(customPresets, hidden);
+  }
+  return { preset: all.find(p => p.id === wantedId) ?? all[0], all, hidden };
 }

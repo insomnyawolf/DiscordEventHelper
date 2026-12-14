@@ -20,10 +20,10 @@ I do really need to clean it up and fix some bs....
 
 ## ToDo
 
-* [ ] Cleanups
+* [ ] Cleanups (i'll probably never think it's clean enough i guess)
 * [x] Merge Export / Easy Edit logic as much as possible
 * [ ] Rework Interface to better use the space
-* [ ] Move al logic that is part of a component into that component
+* [x] Move al logic that is part of a component into that component
 * [x] Add a button to only send the edit link
 * [x] Add a button to just copy the edit link
 * [x] Better example templates

@@ -1,119 +1,235 @@
 import Component from '../component.js';
-import { getAllPresets } from '../../js/presets.js';
+import { resolveSelection, toShareable, parseLinks } from '../../js/presets.js';
+import { renameSlotTag } from '../../js/webhook.js';
 
+const DEFAULT_COLOR = '#5865f2';
+
+// Owns the whole preset library (custom presets, hidden built-ins, selection) and the template editor.
 export default class TemplateSystem extends Component {
-  #customPresets = [];
-  #hiddenIds = [];
+  #custom = [];
+  #hidden = [];
+  #all = [];
 
   ComponentReady() {
     const dr = this.DataRef;
     this.select = dr.select;
     this.textarea = dr.textarea;
-    this.chipsContainer = dr.chipsContainer;
     this.embedToggle = dr.embedToggle;
     this.embedPanel = dr.embedPanel;
     this.embedTitleInput = dr.embedTitleInput;
     this.embedColorInput = dr.embedColorInput;
     this.embedColorHex = dr.embedColorHex;
-
-    this.saveBtn = dr.saveBtn;
+    this.embedLinksInput = dr.embedLinksInput;
     this.updateBtn = dr.updateBtn;
-    this.exportBtn = dr.exportBtn;
-    this.importBtn = dr.importBtn;
     this.renameBtn = dr.renameBtn;
-    this.deleteBtn = dr.deleteBtn;
+    this.restoreBuiltInsBtn = dr.restoreBuiltInsBtn;
+
+    // Slots announce `insert-tag`; the editor decides where it goes.
+    document.addEventListener('insert-tag', (e) => this.#insertAtCursor(`{${e.detail.tag}}`));
 
     this.select.addEventListener('change', () => {
-      const preset = getAllPresets(this.#customPresets, this.#hiddenIds).find(p => p.id === this.select.value);
-      if (preset) {
-        this.#updateCustomButtons(preset.id);
-        this.dispatchEvent(new CustomEvent('preset-select', { detail: { preset }, bubbles: true }));
-      }
+      const preset = this.getPreset(this.select.value);
+      if (!preset) return;
+      this.#updateButtons();
+      this.dispatchEvent(new CustomEvent('preset-select', { detail: { preset }, bubbles: true }));
     });
 
     const emitChange = () => this.#emitChange();
-    this.textarea.addEventListener('input', emitChange);
-    this.embedTitleInput.addEventListener('input', emitChange);
+    for (const input of [this.textarea, this.embedTitleInput, this.embedLinksInput]) {
+      input.addEventListener('input', emitChange);
+    }
     this.embedToggle.addEventListener('change', () => {
-      this.embedPanel.classList.toggle('hidden', !this.embedToggle.checked);
+      this.#syncEmbedFields();
       emitChange();
     });
+    this.#syncEmbedFields();
     this.embedColorInput.addEventListener('input', () => {
       this.embedColorHex.textContent = this.embedColorInput.value.toUpperCase();
       emitChange();
     });
 
-    this.saveBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('save-preset-request', { bubbles: true }));
-    });
-    this.updateBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('update-preset-request', { detail: { id: this.select.value }, bubbles: true }));
-    });
-    this.renameBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('rename-preset-request', { detail: { id: this.select.value }, bubbles: true }));
-    });
-    this.deleteBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('delete-preset-request', { detail: { id: this.select.value }, bubbles: true }));
-    });
-    this.exportBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('export-presets-request', { bubbles: true }));
-    });
-    this.importBtn.addEventListener('click', () => {
-      this.dispatchEvent(new CustomEvent('import-presets-request', { bubbles: true }));
-    });
+    // Buttons that only ask main.js to do something (it owns modals, toasts and files).
+    const requests = {
+      saveBtn: 'save-preset-request',
+      updateBtn: 'update-preset-request',
+      renameBtn: 'rename-preset-request',
+      deleteBtn: 'delete-preset-request',
+      exportBtn: 'export-presets-request',
+      importBtn: 'import-presets-request',
+      restoreBuiltInsBtn: 'restore-builtins-request',
+      copyLinkBtn: 'copy-edit-link',
+    };
+    for (const [ref, type] of Object.entries(requests)) {
+      dr[ref].addEventListener('click', () => {
+        this.dispatchEvent(new CustomEvent(type, { detail: { id: this.select.value }, bubbles: true }));
+      });
+    }
   }
+
+  // ---- editor state -------------------------------------------------------
 
   get state() {
     return {
-      selectedPresetId: this.select?.value || '',
       template: this.textarea?.value || '',
       embedMode: Boolean(this.embedToggle?.checked),
       embedTitle: this.embedTitleInput?.value || '',
-      embedColor: this.embedColorInput?.value || '#5865f2',
+      embedColor: this.embedColorInput?.value || DEFAULT_COLOR,
+      embedLinks: parseLinks(this.embedLinksInput?.value),
     };
   }
 
-  setPresets(customPresets, selectedId, hiddenIds) {
-    this.#customPresets = customPresets || [];
-    this.#hiddenIds = hiddenIds || [];
-    const all = getAllPresets(this.#customPresets, this.#hiddenIds);
-    this.select.replaceChildren(...all.map(p => new Option(p.name, p.id)));
-    if (selectedId && all.some(p => p.id === selectedId)) {
-      this.select.value = selectedId;
-    }
-    this.#updateCustomButtons(this.select.value);
-  }
-
-  applyData({ template, embedMode, embedTitle, embedColor }) {
+  applyData({ template, embedMode, embedTitle, embedColor, embedLinks }) {
     this.textarea.value = template || '';
     this.embedToggle.checked = Boolean(embedMode);
-    this.embedPanel.classList.toggle('hidden', !embedMode);
+    this.#syncEmbedFields();
     this.embedTitleInput.value = embedTitle || '';
-    const color = embedColor || '#5865f2';
+    const color = embedColor || DEFAULT_COLOR;
     this.embedColorInput.value = color;
     this.embedColorHex.textContent = color.toUpperCase();
-  }
-
-  updateChips(slots) {
-    const label = this.chipsContainer.querySelector('.hint');
-    this.chipsContainer.replaceChildren(...(label ? [label] : []));
-
-    for (const slot of (slots || [])) {
-      const tag = slot.label || slot.id;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = `{${tag}}`;
-      btn.title = tag;
-      btn.style.cssText = 'padding: 2px 8px; font-size: 11px; border-radius: 4px; background: var(--discord-elevated); color: var(--discord-text); border: 1px solid var(--discord-border);';
-      btn.addEventListener('click', () => this.#insertAtCursor(`{${tag}}`));
-      this.chipsContainer.appendChild(btn);
-    }
+    this.embedLinksInput.value = (embedLinks || []).join('\n');
   }
 
   renameTag(oldId, newId) {
-    const escaped = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`\\{${escaped}(:[a-zA-Z])?\\}`, 'g');
-    this.textarea.value = this.textarea.value.replace(pattern, (_, style) => `{${newId}${style || ''}}`);
+    if (oldId === newId) return;
+    this.textarea.value = renameSlotTag(this.textarea.value, oldId, newId);
+  }
+
+  // ---- preset library -----------------------------------------------------
+
+  /** What main.js persists alongside the editor state. */
+  get persistable() {
+    return {
+      selectedPresetId: this.select.value,
+      customPresets: this.#custom,
+      hiddenPresetIds: this.#hidden,
+    };
+  }
+
+  getPreset(id) {
+    return this.#all.find(p => p.id === id);
+  }
+
+  isCustom(id) {
+    return this.#custom.some(p => p.id === id);
+  }
+
+  /** Loads the library once at startup; returns the preset that ended up selected. */
+  loadPresets(saved) {
+    this.#custom = saved?.customPresets || [];
+    this.#hidden = saved?.hiddenPresetIds || [];
+    return this.#render(saved?.selectedPresetId);
+  }
+
+  savePreset(name, data) {
+    const preset = { id: 'custom-' + Date.now(), name, ...toShareable(data) };
+    this.#custom = [...this.#custom, preset];
+    return this.#render(preset.id);
+  }
+
+  updatePreset(id, data) {
+    if (!this.isCustom(id)) return null;
+    this.#custom = this.#custom.map(p => (p.id === id ? { ...p, ...toShareable(data) } : p));
+    return this.#render(id);
+  }
+
+  renamePreset(id, name) {
+    this.#custom = this.#custom.map(p => (p.id === id ? { ...p, name } : p));
+    return this.#render(id);
+  }
+
+  /** Deletes a custom preset or hides a built-in; returns the preset to show next. */
+  deletePreset(id) {
+    if (this.isCustom(id)) this.#custom = this.#custom.filter(p => p.id !== id);
+    else this.#hidden = [...this.#hidden, id];
+    return this.#render();
+  }
+
+  restoreBuiltIns() {
+    this.#hidden = [];
+    return this.#render(this.select.value);
+  }
+
+  /**
+   * Upserts presets by name: a custom preset with the same name (case-insensitive) is
+   * updated in place, anything else is added as new (ids re-issued on collision).
+   */
+  #merge(list) {
+    const key = (name) => name.trim().toLowerCase();
+    const custom = [...this.#custom];
+    const taken = new Set(this.#all.map(p => p.id));
+    let added = 0;
+    let updated = 0;
+    let last = null;
+
+    for (const item of list) {
+      if (!item || typeof item.name !== 'string' || typeof item.template !== 'string') continue;
+      const index = custom.findIndex(p => key(p.name) === key(item.name));
+      if (index !== -1) {
+        last = custom[index] = { ...item, id: custom[index].id, name: custom[index].name };
+        updated++;
+        continue;
+      }
+      const id = item.id && !taken.has(item.id) ? item.id : `custom-${Date.now()}-${added}`;
+      taken.add(id);
+      last = { ...item, id };
+      custom.push(last);
+      added++;
+    }
+
+    this.#custom = custom;
+    return { added, updated, last };
+  }
+
+  /** Merges a backup file's presets; returns { added, updated }. */
+  importPresets(list) {
+    if (!Array.isArray(list)) throw new Error('Invalid format');
+    const { added, updated } = this.#merge(list);
+    this.#render(this.select.value);
+    return { added, updated };
+  }
+
+  /** Merges a single preset (e.g. from an edit link) and selects it; returns { preset, isNew }. */
+  upsertPreset(item) {
+    const { added, last } = this.#merge([item]);
+    if (!last) return null;
+    return { preset: this.#render(last.id), isNew: added > 0 };
+  }
+
+  exportPresets() {
+    const blob = new Blob([JSON.stringify(this.#custom, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'discord-event-presets.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ---- internals ----------------------------------------------------------
+
+  #render(wantedId) {
+    const { preset, all, hidden } = resolveSelection(this.#custom, this.#hidden, wantedId);
+    this.#hidden = hidden;
+    this.#all = all;
+    this.select.replaceChildren(...all.map(p => new Option(p.name, p.id)));
+    if (preset) this.select.value = preset.id;
+    this.restoreBuiltInsBtn.classList.toggle('hidden', hidden.length === 0);
+    this.#updateButtons();
+    return preset;
+  }
+
+  #updateButtons() {
+    const hide = !this.isCustom(this.select.value);
+    this.updateBtn.classList.toggle('hidden', hide);
+    this.renameBtn.classList.toggle('hidden', hide);
+  }
+
+  // Title and color are always visible (so the layout never jumps); they only apply to embeds.
+  #syncEmbedFields() {
+    const on = this.embedToggle.checked;
+    this.embedTitleInput.disabled = !on;
+    this.embedColorInput.disabled = !on;
+    this.embedPanel.classList.toggle('is-off', !on);
   }
 
   #insertAtCursor(text) {
@@ -122,13 +238,6 @@ export default class TemplateSystem extends Component {
     this.textarea.setRangeText(text, start, end, 'end');
     this.textarea.focus();
     this.#emitChange();
-  }
-
-  #updateCustomButtons(selectedId) {
-    const isCustom = this.#customPresets.some(p => p.id === selectedId);
-    this.updateBtn.classList.toggle('hidden', !isCustom);
-    this.renameBtn.classList.toggle('hidden', !isCustom);
-    this.deleteBtn.classList.toggle('hidden', !selectedId);
   }
 
   #emitChange() {

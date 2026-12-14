@@ -1,9 +1,12 @@
-import { DEFAULT_PRESETS, cloneSlots, toShareable, getAllPresets } from './presets.js';
+import { DEFAULT_PRESETS, cloneSlots, toShareable } from './presets.js';
 import {
   buildWebhookPayload,
   postWebhookPayload,
+  postToTargets,
   STORAGE_STATE_KEY,
 } from './webhook.js';
+import { buildTemplateEditUrl, loadSavedState } from './share.js';
+import { debounce } from './util.js';
 
 function showToast(message, isError = false) {
   const container = document.getElementById('toastContainer');
@@ -24,74 +27,22 @@ function showToast(message, isError = false) {
   setTimeout(() => toast.remove(), 3500);
 }
 
-async function compressState(obj) {
-  const bytes = new TextEncoder().encode(JSON.stringify(obj));
-  const stream = new CompressionStream('deflate-raw');
-  const writer = stream.writable.getWriter();
-  writer.write(bytes);
-  writer.close();
-  const buf = await new Response(stream.readable).arrayBuffer();
-  const bin = String.fromCharCode(...new Uint8Array(buf));
-  return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
-
-async function decompressState(b64) {
-  const std = b64.replaceAll('-', '+').replaceAll('_', '/');
-  const bin = atob(std);
-  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-  const stream = new DecompressionStream('deflate-raw');
-  const writer = stream.writable.getWriter();
-  writer.write(bytes);
-  writer.close();
-  const text = await new Response(stream.readable).text();
-  return JSON.parse(text);
-}
-
-async function loadSavedState() {
-  const hash = window.location.hash || '';
-  if (hash.startsWith('#t=')) {
-    try {
-      const parsed = await decompressState(hash.slice(3));
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      return parsed;
-    } catch {
-      // ignore invalid compressed hash
-    }
-  }
-  if (hash.startsWith('#template=')) {
-    try {
-      const json = decodeURIComponent(hash.slice('#template='.length));
-      const parsed = JSON.parse(json);
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      return parsed;
-    } catch {
-      // ignore invalid template hash
-    }
-  }
+// Runs an async action and reports the outcome as a toast.
+async function report(action, failPrefix) {
   try {
-    const raw = localStorage.getItem(STORAGE_STATE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore corrupt state
+    showToast(await action());
+  } catch (err) {
+    showToast(`${failPrefix}: ${err.message}`, true);
   }
-  return null;
-}
-
-async function buildTemplateEditUrl(state) {
-  const compressed = await compressState(toShareable(state));
-  return `${window.location.origin}${window.location.pathname}#t=${compressed}`;
 }
 
 async function init() {
-  await Promise.all([
-    customElements.whenDefined('navigation-bar'),
-    customElements.whenDefined('webhook-input'),
-    customElements.whenDefined('template-system'),
-    customElements.whenDefined('timestamp-manager'),
-    customElements.whenDefined('timestamp-manager-item'),
-    customElements.whenDefined('live-preview'),
-    customElements.whenDefined('confirm-modal'),
-    customElements.whenDefined('save-template'),
+  const [, saved] = await Promise.all([
+    Promise.all([
+      'navigation-bar', 'webhook-row', 'webhook-input', 'template-system', 'timestamp-manager',
+      'timestamp-manager-item', 'live-preview', 'confirm-modal', 'save-template',
+    ].map(name => customElements.whenDefined(name))),
+    loadSavedState(),
   ]);
 
   const navBar = document.querySelector('navigation-bar');
@@ -102,125 +53,115 @@ async function init() {
   const confirmModal = document.querySelector('confirm-modal');
   const saveModal = document.querySelector('save-template');
   const importInput = document.getElementById('importJsonInput');
-  const embedLinksInput = document.getElementById('embedLinksInput');
 
-  const saved = await loadSavedState();
-  const fallback = DEFAULT_PRESETS[0];
-  let customPresets = saved?.customPresets || [];
-  let hiddenPresetIds = saved?.hiddenPresetIds || [];
+  const BASE = DEFAULT_PRESETS[0];
 
   const getCurrentState = () => ({
     ...templateSystem.state,
-    embedLinks: (embedLinksInput?.value || '').split('\n').map(s => s.trim()).filter(Boolean),
+    ...templateSystem.persistable,
+    presetName: templateSystem.getPreset(templateSystem.select.value)?.name || '',
     globalFormat: timestampManager.globalFormat,
     slots: timestampManager.getSlots(),
-    customPresets,
-    hiddenPresetIds,
   });
 
-  const syncAll = () => {
+  // Persisting is debounced: it runs at most once per burst of edits, and on the way out.
+  let pendingState = null;
+  const persist = debounce(() => {
+    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(pendingState));
+  }, 300);
+  window.addEventListener('pagehide', persist.flush);
+
+  const sync = () => {
     const state = getCurrentState();
-    templateSystem.updateChips(state.slots);
     livePreview.updatePreview(state);
-    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+    pendingState = state;
+    persist();
   };
 
   const applyPreset = (preset) => {
     templateSystem.applyData(preset);
-    if (embedLinksInput) embedLinksInput.value = (preset.embedLinks || []).join('\n');
-    timestampManager.globalFormat = preset.globalFormat || fallback.globalFormat;
+    timestampManager.globalFormat = preset.globalFormat || BASE.globalFormat;
     timestampManager.setSlots(cloneSlots(preset.slots));
-    syncAll();
   };
 
   // Initial hydration
-  const initialPresetId = saved?.selectedPresetId || fallback.id;
-  templateSystem.setPresets(customPresets, initialPresetId, hiddenPresetIds);
+  const start = templateSystem.loadPresets(saved);
+  if (saved?.sharedName) {
+    // Edit link: merge into the preset with this name, or create it.
+    const shared = templateSystem.upsertPreset({
+      ...toShareable(saved),
+      slots: cloneSlots(saved.slots),
+      name: saved.sharedName,
+    });
+    if (shared) showToast(`${shared.isNew ? 'Added' : 'Updated'} preset "${shared.preset.name}" from link`);
+  }
   navBar.setWebhookStatus(Boolean(webhookInput.value));
-  applyPreset(saved || fallback);
+  applyPreset(saved || start);
+  sync(); // listeners are not wired yet, so slots-change from applyPreset was missed
 
-  // Event wiring
+  // Editor + slot events
   document.addEventListener('toast', (e) => showToast(e.detail.message, e.detail.isError));
   document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
-  document.addEventListener('slots-change', syncAll);
+  document.addEventListener('slots-change', sync);
   document.addEventListener('slot-id-change', (e) => {
     templateSystem.renameTag(e.detail.oldId, e.detail.newId);
-    syncAll();
+    sync();
   });
-  document.addEventListener('template-change', syncAll);
-  embedLinksInput?.addEventListener('input', syncAll);
-
+  document.addEventListener('template-change', () => sync());
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
+  // Preset library: TemplateSystem owns the data, we only confirm, toast and persist.
   document.addEventListener('save-preset-request', async () => {
     const name = await saveModal.open();
     if (!name) return;
-    const current = getCurrentState();
-    const id = 'custom-' + Date.now();
-    customPresets = [...customPresets, { id, name, ...toShareable(current) }];
-    templateSystem.setPresets(customPresets, id, hiddenPresetIds);
-    syncAll();
+    templateSystem.savePreset(name, getCurrentState());
+    sync();
     showToast(`Saved preset "${name}"`);
   });
 
   document.addEventListener('update-preset-request', (e) => {
-    const target = customPresets.find(p => p.id === e.detail.id);
-    if (!target) return;
-    const current = getCurrentState();
-    Object.assign(target, toShareable(current));
-    syncAll();
-    showToast(`Updated preset "${target.name}"`);
+    const preset = templateSystem.updatePreset(e.detail.id, getCurrentState());
+    if (!preset) return;
+    sync();
+    showToast(`Updated preset "${preset.name}"`);
   });
 
   document.addEventListener('rename-preset-request', async (e) => {
-    const target = customPresets.find(p => p.id === e.detail.id);
-    if (!target) return;
-    const name = await saveModal.open(target.name);
+    const current = templateSystem.getPreset(e.detail.id);
+    if (!current || !templateSystem.isCustom(current.id)) return;
+    const name = await saveModal.open(current.name);
     if (!name) return;
-    target.name = name;
-    templateSystem.setPresets(customPresets, target.id, hiddenPresetIds);
-    syncAll();
+    templateSystem.renamePreset(current.id, name);
+    sync();
     showToast(`Renamed preset to "${name}"`);
   });
 
   document.addEventListener('delete-preset-request', async (e) => {
-    const id = e.detail.id;
-    const custom = customPresets.find(p => p.id === id);
-    const builtIn = DEFAULT_PRESETS.find(p => p.id === id);
-    const target = custom || builtIn;
+    const target = templateSystem.getPreset(e.detail.id);
     if (!target) return;
-    const ok = await confirmModal.open('Delete Preset', `Delete ${custom ? 'custom' : 'built-in'} preset "${target.name}"?`);
+    const kind = templateSystem.isCustom(target.id) ? 'custom' : 'built-in';
+    const ok = await confirmModal.open('Delete Preset', `Delete ${kind} preset "${target.name}"?`);
     if (!ok) return;
-    if (custom) customPresets = customPresets.filter(p => p.id !== id);
-    else hiddenPresetIds = [...hiddenPresetIds, id];
-    const next = getAllPresets(customPresets, hiddenPresetIds)[0] || fallback;
-    templateSystem.setPresets(customPresets, next.id, hiddenPresetIds);
-    applyPreset(next);
+    applyPreset(templateSystem.deletePreset(target.id));
     showToast('Preset deleted');
   });
 
-  document.addEventListener('export-presets-request', () => {
-    const blob = new Blob([JSON.stringify(customPresets, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'discord-event-presets.json';
-    a.click();
-    URL.revokeObjectURL(url);
+  document.addEventListener('restore-builtins-request', () => {
+    templateSystem.restoreBuiltIns();
+    sync();
+    showToast('Built-in presets restored');
   });
 
-  document.addEventListener('import-presets-request', () => importInput?.click());
+  document.addEventListener('export-presets-request', () => templateSystem.exportPresets());
+  document.addEventListener('import-presets-request', () => importInput.click());
 
-  importInput?.addEventListener('change', async () => {
+  importInput.addEventListener('change', async () => {
     const file = importInput.files?.[0];
     if (!file) return;
     try {
-      const imported = JSON.parse(await file.text());
-      if (!Array.isArray(imported)) throw new Error('Invalid format');
-      customPresets = [...customPresets, ...imported];
-      templateSystem.setPresets(customPresets, templateSystem.state.selectedPresetId, hiddenPresetIds);
-      syncAll();
-      showToast(`Restored ${imported.length} preset(s)`);
+      const { added, updated } = templateSystem.importPresets(JSON.parse(await file.text()));
+      sync();
+      showToast(`Restored presets: ${added} new, ${updated} updated`);
     } catch {
       showToast('Failed to restore presets from file', true);
     } finally {
@@ -228,44 +169,30 @@ async function init() {
     }
   });
 
-  document.addEventListener('copy-edit-link', async () => {
-    try {
-      await navigator.clipboard.writeText(await buildTemplateEditUrl(getCurrentState()));
-      showToast('Edit link copied to clipboard!');
-    } catch (err) {
-      showToast(`Failed to copy link: ${err.message}`, true);
-    }
-  });
+  // Sharing / sending
+  document.addEventListener('copy-edit-link', () => report(async () => {
+    await navigator.clipboard.writeText(await buildTemplateEditUrl(getCurrentState()));
+    return 'Edit link copied to clipboard!';
+  }, 'Failed to copy link'));
 
-  document.addEventListener('send-edit-link', async (e) => {
-    const target = e.detail.target;
-    try {
-      const editUrl = await buildTemplateEditUrl(getCurrentState());
-      await postWebhookPayload(target.url, { content: `[Edit Template](${editUrl})` });
-      showToast(`Edit link sent to ${target.name || 'webhook'}!`);
-    } catch (err) {
-      showToast(`Failed to send link: ${err.message}`, true);
+  document.addEventListener('webhook-action', (e) => {
+    const { action, target } = e.detail;
+    if (action === 'send-link') {
+      return report(async () => {
+        const editUrl = await buildTemplateEditUrl(getCurrentState());
+        await postWebhookPayload(target.url, { content: `[Edit Template](${editUrl})` });
+        return `Edit link sent to ${target.name || 'webhook'}!`;
+      }, 'Failed to send link');
     }
-  });
-
-  document.addEventListener('send-discord', async (e) => {
-    const singleTarget = e.detail?.target;
-    const targets = singleTarget ? [singleTarget] : webhookInput.webhooks;
+    const targets = target ? [target] : webhookInput.webhooks;
     if (!targets.length) {
       showToast('Please enter at least one Discord webhook URL.', true);
       return;
     }
-    try {
-      const state = getCurrentState();
-      const payload = buildWebhookPayload(state);
-      for (const target of targets) {
-        await postWebhookPayload(target.url, payload);
-      }
-      const label = singleTarget ? (singleTarget.name || 'webhook') : `${targets.length} webhook(s)`;
-      showToast(`Message sent to ${label}!`);
-    } catch (err) {
-      showToast(`Failed to send: ${err.message}`, true);
-    }
+    return report(async () => {
+      await postToTargets(targets, buildWebhookPayload(getCurrentState()));
+      return `Message sent to ${target ? (target.name || 'webhook') : `${targets.length} webhook(s)`}!`;
+    }, 'Failed to send');
   });
 }
 

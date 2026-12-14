@@ -39,30 +39,4 @@ confirm-modal {
     justify-content: flex-end;
     gap: 0.75rem;
   }
-
-  .btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    background: var(--discord-elevated);
-    color: var(--discord-text);
-  }
-
-  .btn-cancel:hover {
-    background: var(--discord-border);
-  }
-
-  .btn-primary {
-    padding: 0.5rem 1rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    background: var(--discord-blurple);
-    color: var(--discord-text);
-  }
-
-  .btn-primary:hover {
-    background: var(--discord-blurple-hover);
-  }
 }

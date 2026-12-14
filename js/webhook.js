@@ -7,6 +7,12 @@ export function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// Rewrites {oldId} / {oldId:X} tags to the new id, keeping any style override.
+export function renameSlotTag(text, oldId, newId) {
+  const pattern = new RegExp(`\\{${escapeRegExp(oldId)}(:[a-zA-Z])?\\}`, 'g');
+  return text.replace(pattern, (_, style) => `{${newId}${style || ''}}`);
+}
+
 export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
@@ -60,4 +66,13 @@ export async function postWebhookPayload(webhookUrl, payload) {
   if (!res.ok) {
     throw new Error('HTTP ' + res.status);
   }
+}
+
+// Posts one payload to every target in parallel; throws if any of them failed.
+export async function postToTargets(targets, payload) {
+  const results = await Promise.allSettled(targets.map(t => postWebhookPayload(t.url, payload)));
+  const failed = results.filter(r => r.status === 'rejected');
+  if (failed.length === 0) return;
+  const reason = failed[0].reason?.message || 'unknown error';
+  throw new Error(targets.length === 1 ? reason : `${failed.length}/${targets.length} failed: ${reason}`);
 }

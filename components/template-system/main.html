@@ -9,6 +9,7 @@
             <button data-ref="saveBtn" type="button" class="btn-primary">New Preset</button>
             <button data-ref="exportBtn" type="button" class="btn-secondary" title="Download all your custom presets as a JSON backup file">Backup Presets</button>
             <button data-ref="importBtn" type="button" class="btn-secondary" title="Restore custom presets from a backup JSON file">Restore Presets</button>
+            <button data-ref="restoreBuiltInsBtn" type="button" class="hidden btn-secondary" title="Bring back the built-in templates you deleted">Restore Built-ins</button>
         </div>
     </div>
 
@@ -16,35 +17,32 @@
         <select id="templateSelect" data-ref="select"></select>
         <button data-ref="updateBtn" type="button" class="hidden btn-primary">Save</button>
         <button data-ref="renameBtn" type="button" class="hidden btn-secondary">Rename</button>
-        <button data-ref="deleteBtn" type="button" class="hidden btn-danger">Delete</button>
-    </div>
-
-    <div id="placeholderChips" data-ref="chipsContainer">
-        <span class="hint">Insert tag:</span>
+        <button data-ref="deleteBtn" type="button" class="btn-danger">Delete</button>
+        <button data-ref="copyLinkBtn" type="button" class="btn-secondary" title="Copy a link that reopens the current template for editing">Copy Edit Link</button>
     </div>
 
     <textarea id="templateTextarea" data-ref="textarea" rows="9" spellcheck="true"
         placeholder="Write your Discord message template here..."></textarea>
 
     <div class="embed-section">
-        <div class="embed-toggle-row">
+        <div class="embed-row">
             <label class="checkbox-label">
                 <input data-ref="embedToggle" type="checkbox" />
-                <span>Send as Rich Embed</span>
+                <span>Send as rich embed</span>
             </label>
-            <span class="embed-note">Optional colored card layout</span>
-        </div>
 
-        <div id="embedOptionsPanel" data-ref="embedPanel" class="hidden">
-            <label>Embed Title
-                <input data-ref="embedTitleInput" type="text" placeholder="e.g., Community Event Schedule" />
-            </label>
-            <label>Accent Color
-                <div class="color-picker">
+            <div id="embedOptionsPanel" data-ref="embedPanel">
+                <input data-ref="embedTitleInput" type="text" placeholder="Embed title" title="Embed title" />
+                <div class="color-picker" title="Accent color">
                     <input id="embedColorInput" data-ref="embedColorInput" type="color" value="#5865f2" />
                     <span id="embedColorHex" data-ref="embedColorHex">#5865F2</span>
                 </div>
-            </label>
+            </div>
         </div>
+
+        <label class="links-field">Links (one per line, appended at the bottom)
+            <textarea data-ref="embedLinksInput" rows="3" spellcheck="false"
+                placeholder="https://example.com/image1.png&#10;https://example.com/image2.png"></textarea>
+        </label>
     </div>
 </section>

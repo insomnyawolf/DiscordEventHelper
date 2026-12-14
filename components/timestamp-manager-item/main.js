@@ -56,6 +56,7 @@ export default class TimestampEntry extends Component {
         this.FixedGroup = dr.FixedGroup;
         this.ReferenceSelect = dr.Reference;
 
+        dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.SlotID }));
         dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
         dr.MoveDown.addEventListener('click', () => this.Manager.MoveSlot(this, 1));
         dr.RemoveSlot.addEventListener('click', () => this.Remove());

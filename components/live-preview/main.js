@@ -69,6 +69,7 @@ export default class LivePreview extends Component {
     this.embedContainer = dr.embedContainer;
     this.embedTitle = dr.embedTitle;
     this.embedDesc = dr.embedDesc;
+    this.embedImage = dr.embedImage;
 
     this.rawOutput = dr.rawOutput;
     this.charBadge = dr.charBadge;
@@ -99,18 +100,8 @@ export default class LivePreview extends Component {
       this.embedTitle.textContent = state.embedTitle || 'Event';
       this.embedDesc.innerHTML = html;
 
-      let img = this.embedContainer.querySelector('.embed-preview-img');
-      if (state.embedImage) {
-        if (!img) {
-          img = document.createElement('img');
-          img.className = 'embed-preview-img';
-          img.style.cssText = 'margin-top: 0.5rem; max-width: 100%; border-radius: 0.375rem;';
-          this.embedContainer.appendChild(img);
-        }
-        img.src = state.embedImage;
-      } else if (img) {
-        img.remove();
-      }
+      this.embedImage.hidden = !state.embedImage;
+      if (state.embedImage) this.embedImage.src = state.embedImage;
     } else {
       this.embedContainer.classList.add('hidden');
       this.plainContainer.classList.remove('hidden');

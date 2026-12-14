@@ -41,25 +41,6 @@ timestamp-manager-item {
     background: var(--discord-border);
   }
 
-  .btn-danger {
-    padding: 0.25rem 0.625rem;
-    border-radius: 0.375rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    background: transparent;
-    color: var(--discord-red);
-    transition: background-color 150ms;
-  }
-
-  .btn-danger:hover {
-    background: color-mix(in srgb, var(--discord-red) 20%, transparent);
-  }
-
-  .btn-danger:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
   .row-3 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

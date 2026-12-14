@@ -41,10 +41,36 @@ timestamp-manager {
     font-size: 0.75rem;
   }
 
-  [data-ref="timestampList"] {
+  /* Wide layout: the card fills its column; the slot list scrolls, footer stays put. */
+  @media (min-width: 1024px) {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    min-height: 0;
+
+    details {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    details::details-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    [data-ref="TimestampList"] {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    .footer {
+      flex: none;
+    }
   }
 
   .footer {
