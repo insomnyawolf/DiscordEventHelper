@@ -51,9 +51,6 @@ export default class WebhookInput extends Component {
       this.#queueSave();
     });
 
-    // Needs the editor state, so js/webhook-actions.js answers it.
-    dr.copyEditBtn.addEventListener('click', () => this.Emit('copy-edit-link'));
-
     dr.copyBtn.addEventListener('click', async () => {
       // Only ticked webhooks travel in the link (same rule as Send to All).
       const picked = this.webhooks.filter(w => w.included).map(({ name, url }) => ({ name, url }));

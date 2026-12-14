@@ -43,6 +43,9 @@ export default class LivePreview extends Component {
     dr.tabRenderedBtn.addEventListener('click', () => this.#setTab(false));
     dr.tabRawBtn.addEventListener('click', () => this.#setTab(true));
 
+    // Needs the editor state, so js/webhook-actions.js answers it.
+    dr.copyEditBtn.addEventListener('click', () => this.Emit('copy-edit-link'));
+
     dr.copyBtn.addEventListener('click', async () => {
       const text = dr.rawOutput.textContent;
       if (!text) return;

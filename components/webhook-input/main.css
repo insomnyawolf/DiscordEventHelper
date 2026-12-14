@@ -62,14 +62,4 @@ webhook-input {
     flex-direction: column;
     gap: 0.5rem;
   }
-
-  .tip {
-    margin: 0.25rem 0 0;
-    font-size: 11px;
-    color: var(--discord-faint);
-  }
-
-  .tip strong {
-    color: var(--discord-muted);
-  }
 }
