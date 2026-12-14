@@ -56,4 +56,23 @@ timestamp-manager {
     height: 1rem;
     color: var(--discord-green);
   }
+
+  /* Phones: the style picker and the Add button drop under the title and share the full width. */
+  @media (max-width: 640px) {
+    summary {
+      flex-wrap: wrap;
+    }
+
+    [data-ref="DefaultStylePicker"] {
+      flex: 1 1 100%;
+      margin-left: 0;
+      white-space: normal;
+    }
+
+    [data-ref="DefaultStylePicker"] label,
+    [data-ref="DefaultStylePicker"] select {
+      flex: 1;
+      min-width: 0;
+    }
+  }
 }

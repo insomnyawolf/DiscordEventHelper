@@ -113,4 +113,21 @@ timestamp-manager-item {
   input.is-duplicate {
     border-color: var(--discord-red);
   }
+
+  /* Phones: the label and the "relative to" picker get their own full-width line instead of being squeezed. */
+  @media (max-width: 640px) {
+    .slot-top,
+    [data-ref="RelativeGroup"] {
+      flex-wrap: wrap;
+    }
+
+    .slot-top input,
+    [data-ref="RelativeGroup"] [data-ref="Reference"] {
+      flex: 1 1 100%;
+    }
+
+    .slot-computed {
+      flex: 1 1 0;
+    }
+  }
 }
