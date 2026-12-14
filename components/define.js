@@ -43,14 +43,13 @@ async function loadClass(url) {
 
 // --- Define components from their folders --------------------------------
 /**
- * Fetches every component's files in parallel, then registers them in the order given: a parent that
- * builds child elements while it initialises needs those children defined before it.
- * @param {string | string[]} names folder names under components/
+ * Fetches every component's files in parallel and registers each one as soon as its files are in
+ * (in any order: Component copes with children created before their class is defined).
+ * Resolves once all have been tried; one that fails says why in the console and stays undefined.
+ * @param {string[]} names folder names under components/
  */
-export async function load(names) {
-  const list = Array.isArray(names) ? names : [names];
-  const prepared = list.map(prepare);   // all downloads start now
-  for (const job of prepared) await register(await job);
+export function load(names) {
+  return Promise.all(names.map(name => prepare(name).then(register)));
 }
 
 /** @param {string} name */

@@ -101,16 +101,7 @@ timestamp-manager-item {
     color: var(--discord-muted);
   }
 
-  .slot-computed[hidden] {
-    display: none;
-  }
-
   input.is-duplicate {
     border-color: var(--discord-red);
-  }
-
-  [data-ref="RelativeGroup"][hidden],
-  [data-ref="FixedGroup"][hidden] {
-    display: none;
   }
 }

@@ -4,9 +4,7 @@ import { EXAMPLES } from '../../js/presets.js';
 export default class NavigationBar extends Component {
   ComponentReady() {
     const dr = this.DataRef;
-    if (dr.localTzBadge) {
-      dr.localTzBadge.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
-    }
+    dr.localTzBadge.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
     this.#buildExamplesMenu();
     // Backup/restore are handled in js/main.js, which owns the files.
     dr.exportBtn.addEventListener('click', () => this.Emit('export-presets-request'));
@@ -43,8 +41,7 @@ export default class NavigationBar extends Component {
   /** @param {boolean} hasWebhook */
   setWebhookStatus(hasWebhook) {
     const dr = this.DataRef;
-    if (!dr.dot || !dr.text) return;
-    dr.dot.style.background = hasWebhook ? 'var(--discord-green)' : 'var(--discord-yellow)';
+    dr.dot.classList.toggle('ready', hasWebhook);
     dr.text.textContent = hasWebhook ? 'Webhook Ready' : 'No Webhook Set';
   }
 }

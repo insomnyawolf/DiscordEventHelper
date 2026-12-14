@@ -28,10 +28,15 @@ export function showToast(message, isError = false, action = null) {
   container.appendChild(toast);
 }
 
-/** Copies text to the clipboard and says how it went. */
+/**
+ * Copies text (or what a promise of text resolves to) to the clipboard and says how it went.
+ * @param {string | Promise<string>} text what to copy; a rejected promise shows the "Copy failed" toast
+ * @param {string} successMessage toast shown once the text is on the clipboard
+ * @returns {Promise<void>}
+ */
 export async function copyText(text, successMessage) {
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(await text);
     showToast(successMessage);
   } catch (err) {
     showToast(`Copy failed: ${err.message}`, true);

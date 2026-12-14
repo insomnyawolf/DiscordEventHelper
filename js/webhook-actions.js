@@ -57,11 +57,5 @@ export function setupWebhookActions({ webhookInput, getState }) {
     if (ok) send(rows, 'message');
   });
 
-  document.addEventListener('copy-edit-link', async () => {
-    try {
-      await copyText(await buildTemplateEditUrl(getState()), 'Edit link copied to clipboard!');
-    } catch (err) {
-      showToast(`Failed to copy link: ${err.message}`, true);
-    }
-  });
+  document.addEventListener('copy-edit-link', () => copyText(buildTemplateEditUrl(getState()), 'Edit link copied to clipboard!'));
 }

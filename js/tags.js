@@ -1,15 +1,19 @@
-export function escapeRegExp(str) {
+function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// Rewrites {oldId} / {oldId:X} tags to the new id, keeping any style override.
-export function renameSlotTag(text, oldId, newId) {
-  const pattern = new RegExp(`\\{${escapeRegExp(oldId)}(:[a-zA-Z])?\\}`, 'g');
-  return text.replace(pattern, (_, style) => `{${newId}${style || ''}}`);
 }
 
 // The timestamp styles Discord knows; a tag with any other style letter is left as written.
 export const STYLE_LETTERS = 'tTdDfFR';
+
+/** Matches every `{label}` and `{label:X}` in a template, X (captured) being one of `styles`. */
+export function tagPattern(label, styles = STYLE_LETTERS) {
+  return new RegExp(`\\{${escapeRegExp(label)}(?::([${styles}]))?\\}`, 'g');
+}
+
+// Rewrites {oldId} / {oldId:X} tags to the new id, keeping any style letter (even one Discord doesn't know).
+export function renameSlotTag(text, oldId, newId) {
+  return text.replace(tagPattern(oldId, 'a-zA-Z'), (_, style) => `{${newId}${style ? `:${style}` : ''}}`);
+}
 
 /**
  * Cuts a template into plain text and `{tag}` pieces for highlighting: [{ text, kind }] where kind

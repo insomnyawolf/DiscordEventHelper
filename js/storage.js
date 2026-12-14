@@ -14,3 +14,20 @@ export function readJSON(key, fallback = null) {
 export function writeJSON(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
+
+/**
+ * Calls handler(value) when another tab changes localStorage[key]. `value` is the parsed new
+ * value (null when the key was removed); corrupt entries are ignored.
+ */
+export function onRemoteChange(key, handler) {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== key) return;
+    let value;
+    try {
+      value = e.newValue === null ? null : JSON.parse(e.newValue);
+    } catch {
+      return; // corrupt entry: ignore
+    }
+    handler(value);
+  });
+}

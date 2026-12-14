@@ -1,13 +1,12 @@
 import { formatDiscordTag } from './timestamps.js';
-import { escapeRegExp, STYLE_LETTERS } from './tags.js';
-import { DEFAULT_COLOR, DEFAULT_COLOR_INT } from './defaults.js';
+import { tagPattern } from './tags.js';
+import { DEFAULT_COLOR_INT } from './defaults.js';
 
 export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
     if (!slot.label) continue;
-    const tag = new RegExp(`\\{${escapeRegExp(slot.label)}(?::([${STYLE_LETTERS}]))?\\}`, 'g');
-    text = text.replace(tag, (_, styleCode) =>
+    text = text.replace(tagPattern(slot.label), (_, styleCode) =>
       formatDiscordTag(slot, state.globalFormat, styleCode || slot.style || null));
   }
   if (state.embedLinks?.length) {
@@ -22,12 +21,11 @@ export function buildWebhookPayload(state) {
     return { content: content };
   }
 
-  const parsedColor = parseInt((state.embedColor || DEFAULT_COLOR).replace('#', ''), 16);
-
+  const color = parseInt(state.embedColor?.replace('#', ''), 16);
   const embed = {
     title: state.embedTitle || 'Event',
     description: content,
-    color: Number.isNaN(parsedColor) ? DEFAULT_COLOR_INT : parsedColor
+    color: Number.isNaN(color) ? DEFAULT_COLOR_INT : color
   };
   if (state.embedLinks?.length) {
     embed.image = { url: state.embedLinks[0] };

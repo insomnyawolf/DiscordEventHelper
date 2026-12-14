@@ -58,7 +58,7 @@ live-preview {
     color: var(--discord-muted);
   }
 
-  .tabs button:first-child {
+  .tabs button[aria-pressed="true"] {
     background: var(--discord-blurple);
     color: var(--discord-text);
   }

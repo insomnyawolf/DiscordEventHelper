@@ -164,8 +164,6 @@ button:hover { background: #1d4ed8; }
     border-color: transparent;
   }
 
-  .hidden { display: none; }
-
   .subtitle {
     margin: 0.125rem 0 0;
     font-size: 0.75rem;

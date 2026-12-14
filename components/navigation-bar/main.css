@@ -153,4 +153,8 @@ navigation-bar {
     border-radius: 9999px;
     background: var(--discord-yellow);
   }
+
+  #webhookStatusDot.ready {
+    background: var(--discord-green);
+  }
 }

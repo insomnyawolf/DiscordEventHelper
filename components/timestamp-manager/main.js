@@ -1,24 +1,18 @@
 import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
 import { recomputeRelativeTimestamps, toLocalDatetimeInputValue } from "../../js/timestamps.js";
-import { uniqueName } from "../../js/presets.js";
+import { uniqueName } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
 
 export default class TimestampManager extends Component {
-    /** @type {HTMLElement} */
-    Children = undefined;
-
     /** @type {Slot[]} */
     Slots = [];
-
-    #slots = null; // cached result of the last RecomputeAll
-    #quiet = false; // set while a whole slot list is being loaded: no change events until it is done
 
     ComponentReady() {
         const dr = this.DataRef;
 
         dr.addTimestampBtn.addEventListener('click', () => this.AddSlot());
-        dr.styleSelect.addEventListener('change', () => this.#emitChange());
+        dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
 
         // Using the select shouldn't open/close the section
         dr.DefaultStylePicker.addEventListener('click', e => e.preventDefault());
@@ -29,9 +23,7 @@ export default class TimestampManager extends Component {
     }
 
     set globalFormat(val) {
-        if (val) {
-            this.DataRef.styleSelect.value = val;
-        }
+        this.DataRef.styleSelect.value = val || DEFAULT_FORMAT;
     }
 
     GetNextSlotId(slots) {
@@ -43,7 +35,13 @@ export default class TimestampManager extends Component {
         return 't' + n;
     }
 
-    AddSlot(initialData = null) {
+    AddSlot() {
+        this.#createSlot().FillReferenceOptions();
+        this.RecomputeAll();
+    }
+
+    /** Builds a slot at the end of the list (defaults for anything `initialData` lacks); no recompute, no event. */
+    #createSlot(initialData = null) {
         const newId = initialData?.id || this.GetNextSlotId(this.Slots);
         const lastSlot = this.Slots[this.Slots.length - 1];
 
@@ -68,9 +66,6 @@ export default class TimestampManager extends Component {
         } else if (mode === 'relative' && lastSlot) {
             item.ReferenceSlot = lastSlot;
         }
-
-        item.FillReferenceOptions();
-        this.RecomputeAll();
         return item;
     }
 
@@ -78,10 +73,11 @@ export default class TimestampManager extends Component {
     DuplicateSlot(source) {
         const taken = new Set(this.Slots.map(s => s.Label.trim()));
         const base = source.Label.trim().replace(/\s*\(\d+\)$/, '') || 'Slot';
-        const copy = this.AddSlot({ ...source.toSlotData(), id: undefined, label: uniqueName(base, name => taken.has(name)) });
+        const copy = this.#createSlot({ ...source.toSlotData(), id: undefined, label: uniqueName(base, name => taken.has(name)) });
         this.Slots.splice(this.Slots.indexOf(copy), 1);
         this.Slots.splice(this.Slots.indexOf(source) + 1, 0, copy);
         this.DataRef.TimestampList.replaceChildren(...this.Slots);
+        copy.FillReferenceOptions();
         this.RecomputeAll();
 
         copy.scrollIntoView({ block: 'nearest' });
@@ -119,53 +115,44 @@ export default class TimestampManager extends Component {
 
     /** Replaces all slots. Loading is silent: no `slots-change` fires, so the caller syncs afterwards. */
     setSlots(slotsData) {
-        this.#quiet = true;
-        try {
-            this.DataRef.TimestampList.innerHTML = '';
-            this.Slots = [];
-            this.#slots = null;
-            for (const data of (slotsData || [])) {
-                this.AddSlot(data);
-            }
-            // Second pass to resolve forward references
-            for (const item of this.Slots) {
-                item.FillReferenceOptions();
-            }
-            this.RecomputeAll();
-        } finally {
-            this.#quiet = false;
+        this.DataRef.TimestampList.replaceChildren();
+        this.Slots = [];
+        for (const data of slotsData) {
+            this.#createSlot(data);
         }
+        // Second pass, now that every slot exists: a slot can be relative to one further down the list.
+        slotsData.forEach((data, i) => {
+            const item = this.Slots[i];
+            if (data.refId) item.ReferenceSlot = this.Slots.find(s => s.SlotID === data.refId);
+            item.FillReferenceOptions();
+        });
+        this.#refresh();
     }
 
-    /** Fresh copies of the slot data; the computed list is cached until the next RecomputeAll. */
+    /** The slots' data, relative times resolved (a fresh copy on every call). */
     getSlots() {
-        if (!this.#slots) this.#compute();
-        return this.#slots.map(s => ({ ...s }));
+        const slots = this.Slots.map(s => s.toSlotData());
+        recomputeRelativeTimestamps(slots);
+        return slots;
     }
 
-    #compute() {
-        const raw = this.Slots.map(s => s.toSlotData());
-        recomputeRelativeTimestamps(raw);
-        this.#slots = raw;
-        return raw;
-    }
-
+    /** After any slot change: refresh what the slots show, then announce it. */
     RecomputeAll() {
-        const raw = this.#compute();
+        this.#refresh();
+        this.Emit('slots-change');
+    }
+
+    // Each slot shows its resolved time, and whether another slot has the same label.
+    #refresh() {
+        const slots = this.getSlots();
         const labelCounts = new Map();
-        for (const s of raw) {
+        for (const s of slots) {
             const key = s.label.trim();
             if (key) labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
         }
-        for (let i = 0; i < this.Slots.length; i++) {
-            this.Slots[i].ComputedTime = raw[i].datetimeLocal || '';
-            this.Slots[i].Duplicate = labelCounts.get(raw[i].label.trim()) > 1;
-        }
-        this.#emitChange();
-    }
-
-    #emitChange() {
-        if (this.#quiet) return;
-        this.Emit('slots-change');
+        slots.forEach((s, i) => {
+            this.Slots[i].ComputedTime = s.datetimeLocal || '';
+            this.Slots[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
+        });
     }
 }

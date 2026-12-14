@@ -1,8 +1,7 @@
 import Component from '../component.js';
-import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON } from '../../js/storage.js';
+import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON, onRemoteChange } from '../../js/storage.js';
 import { debounce } from '../../js/util.js';
 import { confirmAction } from '../../js/confirm.js';
-import { onRemoteChange } from '../../js/cross-tab.js';
 import { showToast, copyText } from '../../js/ui.js';
 
 export default class WebhookInput extends Component {
@@ -76,7 +75,7 @@ export default class WebhookInput extends Component {
       if (this.webhooks.length && !await confirmAction('Reset Webhooks', `Remove all ${this.webhooks.length} webhook(s) from this browser?`)) return;
       dr.webhookList.innerHTML = '';
       this.#addRow();
-      localStorage.removeItem(STORAGE_WEBHOOK_KEY);
+      writeJSON(STORAGE_WEBHOOK_KEY, []);
       this.#emitChange();
     });
   }
@@ -92,8 +91,7 @@ export default class WebhookInput extends Component {
 
   /** @returns {HTMLElement[]} every webhook-row, filled in or not */
   get rows() {
-    const dr = this.DataRef;
-    return dr.webhookList ? [...dr.webhookList.children] : [];
+    return [...this.DataRef.webhookList.children];
   }
 
   /** Who "Send to All" posts to: only the rows that failed last time, if any, else every ticked row with a URL. */

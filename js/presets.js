@@ -113,13 +113,6 @@ export function normalizePreset(preset) {
   };
 }
 
-// `base`, or `base (2)`, `base (3)`... until isTaken(candidate) is false.
-export function uniqueName(base, isTaken) {
-  let name = base;
-  for (let n = 2; isTaken(name); n++) name = `${base} (${n})`;
-  return name;
-}
-
 export function parseLinks(text) {
   return (text || '').split('\n').map(s => s.trim()).filter(Boolean);
 }

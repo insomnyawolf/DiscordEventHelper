@@ -1,5 +1,6 @@
 import Component from "../component.js";
 import { confirmAction } from "../../js/confirm.js";
+import { formatAsDiscord } from "../../js/timestamps.js";
 
 const SlotMode = Object.freeze({
     Fixed: 'fixed',
@@ -7,7 +8,6 @@ const SlotMode = Object.freeze({
 });
 
 const SHORT_WHEN = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const FULL_WHEN = new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'short' });
 
 export default class TimestampEntry extends Component {
     /** Stable internal key (used by "relative to" links); the label is the template tag. */
@@ -65,7 +65,7 @@ export default class TimestampEntry extends Component {
         const show = this.Mode === SlotMode.Relative && date && !isNaN(date);
         out.hidden = !show;
         out.textContent = show ? `→ ${SHORT_WHEN.format(date)}` : '';
-        out.title = show ? `Resolves to ${FULL_WHEN.format(date)}` : '';
+        out.title = show ? `Resolves to ${formatAsDiscord(date, 'F')}` : '';
     }
 
     /** Flags a label shared with another slot: only the first one would resolve in the template. */
@@ -119,15 +119,14 @@ export default class TimestampEntry extends Component {
     }
 
     Remove() {
-        this.Manager?.RemoveSlot(this);
+        this.Manager.RemoveSlot(this);
         this.remove();
     }
 
     FillReferenceOptions() {
         const refSelect = this.DataRef.Reference;
-        if (!refSelect) return;
         const currentId = this.ReferenceSlot?.SlotID || refSelect.value;
-        const refs = (this.Manager?.Slots || []).filter(i => i !== this);
+        const refs = this.Manager.Slots.filter(i => i !== this);
 
         const options = refs.map(ref => {
             const opt = new Option(ref.Label || ref.SlotID, ref.SlotID);

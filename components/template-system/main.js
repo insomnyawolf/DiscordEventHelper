@@ -1,5 +1,6 @@
 import Component from '../component.js';
-import { toShareable, parseLinks, blankPreset, newPresetId, contentKey, normalizePreset, uniqueName } from '../../js/presets.js';
+import { toShareable, parseLinks, blankPreset, newPresetId, contentKey, normalizePreset } from '../../js/presets.js';
+import { uniqueName } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
 
@@ -16,10 +17,7 @@ export default class TemplateSystem extends Component {
     // Slots announce `insert-tag`; the editor decides where it goes.
     document.addEventListener('insert-tag', (e) => dr.editor.insertAtCursor(`{${e.detail.tag}}`));
 
-    dr.select.addEventListener('change', () => {
-      const preset = this.getPreset(this.selectedId);
-      if (preset) this.Emit('preset-select', { preset });
-    });
+    dr.select.addEventListener('change', () => this.Emit('preset-select', { preset: this.selectedPreset }));
 
     const emitChange = () => this.Emit('template-change');
     for (const input of [dr.editor, dr.embedTitleInput, dr.embedLinksInput]) {
@@ -51,8 +49,8 @@ export default class TemplateSystem extends Component {
     return this.DataRef.select.value;
   }
 
-  set selectedId(id) {
-    this.DataRef.select.value = id;
+  get selectedPreset() {
+    return this.getPreset(this.selectedId);
   }
 
   // ---- editor state -------------------------------------------------------
@@ -60,10 +58,10 @@ export default class TemplateSystem extends Component {
   get state() {
     const dr = this.DataRef;
     return {
-      template: dr.editor.value || '',
-      embedMode: Boolean(dr.embedToggle.checked),
-      embedTitle: dr.embedTitleInput.value || '',
-      embedColor: dr.embedColorInput.value || DEFAULT_COLOR,
+      template: dr.editor.value,
+      embedMode: dr.embedToggle.checked,
+      embedTitle: dr.embedTitleInput.value,
+      embedColor: dr.embedColorInput.value,
       embedLinks: parseLinks(dr.embedLinksInput.value),
     };
   }
@@ -93,7 +91,7 @@ export default class TemplateSystem extends Component {
 
   // ---- preset library -----------------------------------------------------
 
-  /** What main.js persists. */
+  /** What main.js persists. Presets are never edited in place: any change replaces the list. */
   get persistable() {
     return {
       selectedPresetId: this.selectedId,
@@ -111,13 +109,12 @@ export default class TemplateSystem extends Component {
     return this.#render(saved?.selectedPresetId);
   }
 
-  /** Auto-save: writes the editor's content into the selected preset (stamped only if it really changed). */
+  /** Auto-save: writes the editor's content into the selected preset. Nothing changes (not even the list) unless the content did. */
   commit(data) {
-    const id = this.selectedId;
-    const key = contentKey(data);
-    this.#presets = this.#presets.map(p => (
-      p.id !== id || contentKey(p) === key ? p : { ...p, ...toShareable(data), updatedAt: Date.now() }
-    ));
+    const index = this.#presets.findIndex(p => p.id === this.selectedId);
+    const preset = this.#presets[index];
+    if (contentKey(preset) === contentKey(data)) return;
+    this.#presets = this.#presets.with(index, { ...preset, ...toShareable(data), updatedAt: Date.now() });
   }
 
   /** Adds a preset built from `data` (an example, the current editor, nothing = blank) and selects it. */
@@ -236,9 +233,10 @@ export default class TemplateSystem extends Component {
   // ---- internals ----------------------------------------------------------
 
   #render(wantedId) {
+    const { select } = this.DataRef;
     const preset = this.#presets.find(p => p.id === wantedId) ?? this.#presets[0];
-    this.DataRef.select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
-    this.selectedId = preset.id;
+    select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
+    select.value = preset.id;
     return preset;
   }
 

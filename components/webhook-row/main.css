@@ -41,10 +41,6 @@ webhook-row {
     color: var(--discord-muted);
   }
 
-  .status[hidden] {
-    display: none;
-  }
-
   .status[data-state="ok"] { color: var(--discord-green); }
   .status[data-state="error"] { color: var(--discord-red); cursor: help; }
 

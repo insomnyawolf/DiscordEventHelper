@@ -16,3 +16,10 @@ export function debounce(fn, ms) {
   debounced.flush = run;
   return debounced;
 }
+
+// `base`, or `base (2)`, `base (3)`... until isTaken(candidate) is false.
+export function uniqueName(base, isTaken) {
+  let name = base;
+  for (let n = 2; isTaken(name); n++) name = `${base} (${n})`;
+  return name;
+}

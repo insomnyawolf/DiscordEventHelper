@@ -1,21 +1,6 @@
-import { STORAGE_STATE_KEY } from './storage.js';
+import { STORAGE_STATE_KEY, onRemoteChange } from './storage.js';
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
-
-/**
- * Calls handler(value) when another tab changes localStorage[key]. `value` is the parsed new
- * value (null when the key was removed); corrupt entries are ignored.
- */
-export function onRemoteChange(key, handler) {
-  window.addEventListener('storage', (e) => {
-    if (e.key !== key) return;
-    try {
-      handler(e.newValue === null ? null : JSON.parse(e.newValue));
-    } catch {
-      // corrupt entry: ignore
-    }
-  });
-}
 
 /**
  * Keeps this tab's preset library in step with the other tabs' saves (merging is
@@ -36,7 +21,7 @@ export function syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persi
       queuedRemote = null;
       const { needsWrite, selectionChanged, conflict } = templateSystem.mergeRemote(next);
       if (selectionChanged) {
-        applyPreset(templateSystem.getPreset(templateSystem.selectedId));
+        applyPreset(templateSystem.selectedPreset);
         showToast('The preset you had open was deleted in another tab');
       } else if (conflict) {
         resolvingConflict = true;

@@ -53,6 +53,33 @@ export function recomputeRelativeTimestamps(slots) {
   }
 }
 
+// How Discord shows each timestamp style, in the viewer's locale. Built once: formatters are costly
+// to make, and the locale does not change while the page is open.
+const STYLE_FORMATS = {
+  t: new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }),
+  T: new Intl.DateTimeFormat([], { timeStyle: 'medium' }),
+  d: new Intl.DateTimeFormat([], { dateStyle: 'short' }),
+  D: new Intl.DateTimeFormat([], { dateStyle: 'long' }),
+  F: new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'short' }),
+  f: new Intl.DateTimeFormat([], { dateStyle: 'medium', timeStyle: 'short' }),
+};
+const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+function formatRelative(date) {
+  const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
+  if (Math.abs(diffSec) < 60) return RELATIVE.format(diffSec, 'second');
+  const diffMin = Math.round(diffSec / 60);
+  if (Math.abs(diffMin) < 60) return RELATIVE.format(diffMin, 'minute');
+  const diffHr = Math.round(diffMin / 60);
+  if (Math.abs(diffHr) < 24) return RELATIVE.format(diffHr, 'hour');
+  return RELATIVE.format(Math.round(diffHr / 24), 'day');
+}
+
+/** A date the way Discord shows it in `style` (a style letter; 'R' is relative, "in 2 hours"). */
+export function formatAsDiscord(date, style) {
+  return style === 'R' ? formatRelative(date) : STYLE_FORMATS[style].format(date);
+}
+
 export function formatDiscordTag(slot, globalFormat, styleOverride) {
   const unix = datetimeLocalToUnix(slot?.datetimeLocal);
   if (unix === null) {

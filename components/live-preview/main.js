@@ -1,7 +1,9 @@
 import Component from '../component.js';
-import { renderMessageText } from '../../js/webhook.js';
+import { buildWebhookPayload } from '../../js/webhook.js';
+import { formatAsDiscord } from '../../js/timestamps.js';
+import { STYLE_LETTERS } from '../../js/tags.js';
 import { copyText } from '../../js/ui.js';
-import { DEFAULT_COLOR, DEFAULT_FORMAT } from '../../js/defaults.js';
+import { DEFAULT_FORMAT } from '../../js/defaults.js';
 
 function escapeHtml(str) {
   return str
@@ -10,40 +12,14 @@ function escapeHtml(str) {
     .replaceAll('>', '&gt;');
 }
 
-// Formatters are costly to build, so they are made once (the locale does not change while the page is open).
-const RTF = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-const FORMATS = {
-  t: new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }),
-  T: new Intl.DateTimeFormat([], { timeStyle: 'medium' }),
-  d: new Intl.DateTimeFormat([], { dateStyle: 'short' }),
-  D: new Intl.DateTimeFormat([], { dateStyle: 'long' }),
-  F: new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'short' }),
-  f: new Intl.DateTimeFormat([], { dateStyle: 'medium', timeStyle: 'short' }),
-};
-
-function formatRelative(unixSec) {
-  const diffSec = Math.round(unixSec - Date.now() / 1000);
-  const abs = Math.abs(diffSec);
-  if (abs < 60) return RTF.format(diffSec, 'second');
-  const diffMin = Math.round(diffSec / 60);
-  if (Math.abs(diffMin) < 60) return RTF.format(diffMin, 'minute');
-  const diffHr = Math.round(diffMin / 60);
-  if (Math.abs(diffHr) < 24) return RTF.format(diffHr, 'hour');
-  return RTF.format(Math.round(diffHr / 24), 'day');
-}
-
-function formatTimestampPreview(unixSec, style) {
-  const date = new Date(unixSec * 1000);
-  if (style === 'R') return formatRelative(unixSec);
-  return (FORMATS[style] ?? FORMATS.f).format(date);
-}
+// A Discord timestamp tag (<t:1234567890:F>) as it reads once the text is escaped.
+const TIMESTAMP_TAG = new RegExp(`&lt;t:(\\d+)(?::([${STYLE_LETTERS}]))?&gt;`, 'g');
 
 function renderDiscordMarkdown(text) {
   let html = escapeHtml(text || '');
 
-  // Discord timestamp tags: <t:1234567890:F>
-  html = html.replace(/&lt;t:(\d+)(?::([tTdDfFR]))?&gt;/g, (_, unix, style) => {
-    const formatted = formatTimestampPreview(Number(unix), style || DEFAULT_FORMAT);
+  html = html.replace(TIMESTAMP_TAG, (_, unix, style) => {
+    const formatted = formatAsDiscord(new Date(Number(unix) * 1000), style || DEFAULT_FORMAT);
     return `<span class="discord-ts" style="background:rgba(88,101,242,0.2);color:#dee0fc;padding:0 4px;border-radius:3px;">${formatted}</span>`;
   });
 
@@ -76,14 +52,16 @@ export default class LivePreview extends Component {
 
   updatePreview(state) {
     const dr = this.DataRef;
-    const text = renderMessageText(state);
+    // Exactly what would be posted, fallbacks (title, color) included.
+    const { content, embeds: [embed] = [] } = buildWebhookPayload(state);
+    const text = embed ? embed.description : content;
     const html = renderDiscordMarkdown(text);
 
-    dr.embedContainer.hidden = !state.embedMode;
-    dr.plainContainer.hidden = state.embedMode;
-    if (state.embedMode) {
-      dr.embedContainer.style.borderLeftColor = state.embedColor || DEFAULT_COLOR;
-      dr.embedTitle.textContent = state.embedTitle || 'Event';
+    dr.embedContainer.hidden = !embed;
+    dr.plainContainer.hidden = !!embed;
+    if (embed) {
+      dr.embedContainer.style.borderLeftColor = `#${embed.color.toString(16).padStart(6, '0')}`;
+      dr.embedTitle.textContent = embed.title;
       dr.embedDesc.innerHTML = html;
     } else {
       dr.plainContainer.innerHTML = html;
@@ -103,9 +81,7 @@ export default class LivePreview extends Component {
     const dr = this.DataRef;
     dr.renderedPane.hidden = raw;
     dr.rawPane.hidden = !raw;
-    dr.tabRenderedBtn.style.background = raw ? 'transparent' : 'var(--discord-blurple)';
-    dr.tabRenderedBtn.style.color = raw ? 'var(--discord-muted)' : 'var(--discord-text)';
-    dr.tabRawBtn.style.background = raw ? 'var(--discord-blurple)' : 'transparent';
-    dr.tabRawBtn.style.color = raw ? 'var(--discord-text)' : 'var(--discord-muted)';
+    dr.tabRenderedBtn.setAttribute('aria-pressed', !raw);
+    dr.tabRawBtn.setAttribute('aria-pressed', raw);
   }
 }

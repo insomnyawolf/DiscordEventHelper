@@ -1,19 +1,15 @@
-import { cloneSlots, toShareable } from './presets.js';
-import { STORAGE_STATE_KEY, readJSON, writeJSON } from './storage.js';
+import { cloneSlots, normalizePreset } from './presets.js';
+import { STORAGE_STATE_KEY, writeJSON, onRemoteChange } from './storage.js';
 import { loadSavedState } from './share.js';
 import { debounce } from './util.js';
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 import { syncLibraryAcrossTabs } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
-import { COMPONENTS } from '../components/main.js';
-import { DEFAULT_FORMAT } from './defaults.js';
+import { componentsReady } from '../components/main.js';
 
 async function init() {
-  const [, saved] = await Promise.all([
-    Promise.all(COMPONENTS.map(name => customElements.whenDefined(name))),
-    loadSavedState(),
-  ]);
+  const [, saved] = await Promise.all([componentsReady, loadSavedState()]);
 
   const navBar = document.querySelector('navigation-bar');
   const webhookInput = document.querySelector('webhook-input');
@@ -25,22 +21,22 @@ async function init() {
 
   const getCurrentState = () => ({
     ...templateSystem.state,
-    presetName: templateSystem.getPreset(templateSystem.selectedId)?.name || '',
+    presetName: templateSystem.selectedPreset.name,
     globalFormat: timestampManager.globalFormat,
     slots: timestampManager.getSlots(),
   });
 
   // Every edit goes straight into the selected preset (in memory at once, to localStorage once
-  // things settle, and on the way out). Nothing is written, and no other tab woken up, when the
-  // library is what was already stored.
-  const stored = readJSON(STORAGE_STATE_KEY);
-  if (stored) delete stored.savedAt;
-  let lastWritten = stored && JSON.stringify(stored);
+  // things settle, and on the way out). TemplateSystem replaces its preset list whenever anything
+  // in it changes, so the same list and selection as in storage means there is nothing to write
+  // (and no other tab to wake up).
+  let stored = saved; // what localStorage holds, as far as this tab knows
+  onRemoteChange(STORAGE_STATE_KEY, (remote) => { stored = remote; });
   const persist = debounce(() => {
-    const body = JSON.stringify(templateSystem.persistable);
-    if (body !== lastWritten) {
-      lastWritten = body;
-      writeJSON(STORAGE_STATE_KEY, { ...templateSystem.persistable, savedAt: Date.now() });
+    const library = templateSystem.persistable;
+    if (library.customPresets !== stored?.customPresets || library.selectedPresetId !== stored?.selectedPresetId) {
+      writeJSON(STORAGE_STATE_KEY, { ...library, savedAt: Date.now() });
+      stored = library;
     }
     templateSystem.setSaveStatus('saved');
   }, 300);
@@ -59,7 +55,7 @@ async function init() {
   // one explicit sync.
   const applyPreset = (preset) => {
     templateSystem.applyData(preset);
-    timestampManager.globalFormat = preset.globalFormat || DEFAULT_FORMAT;
+    timestampManager.globalFormat = preset.globalFormat;
     timestampManager.setSlots(cloneSlots(preset.slots));
     sync();
   };
@@ -68,11 +64,7 @@ async function init() {
   let initial = templateSystem.loadPresets(saved);
   if (saved && 'sharedName' in saved) {
     // Edit link: merge into the preset with this name, or create it.
-    const shared = templateSystem.upsertPreset({
-      ...toShareable(saved),
-      slots: cloneSlots(saved.slots),
-      name: saved.sharedName || 'Shared template',
-    });
+    const shared = templateSystem.upsertPreset({ ...normalizePreset(saved), name: saved.sharedName || 'Shared template' });
     if (shared) {
       initial = shared.preset;
       showToast(`${shared.isNew ? 'Added' : 'Updated'} preset "${shared.preset.name}" from link`);
@@ -84,10 +76,8 @@ async function init() {
   // Editor + slot events
   document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
   document.addEventListener('slots-change', sync);
-  document.addEventListener('slot-label-change', (e) => {
-    templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel);
-    sync();
-  });
+  // No sync here: the slot announces `slots-change` right after this.
+  document.addEventListener('slot-label-change', (e) => templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel));
   document.addEventListener('template-change', sync);
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
@@ -158,7 +148,7 @@ async function init() {
     try {
       const { added, updated } = templateSystem.importPresets(JSON.parse(await file.text()));
       // The selected preset may have just been updated: reload it so the editor can't overwrite it.
-      applyPreset(templateSystem.getPreset(templateSystem.selectedId));
+      applyPreset(templateSystem.selectedPreset);
       showToast(`Restored presets: ${added} new, ${updated} updated`);
     } catch {
       showToast('Failed to restore presets from file', true);
