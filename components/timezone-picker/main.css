@@ -1,4 +1,12 @@
 timezone-picker {
+  /* Its own wrappable block: label, zone and reset button go onto a new line rather than off the screen. */
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.25rem;
+  max-width: 100%;
+  white-space: normal;
+
   .tz-button {
     anchor-name: --tz-button;
     padding: 0 0.25rem;

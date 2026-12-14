@@ -26,11 +26,12 @@ navigation-bar {
     min-width: 0;
   }
 
-  /* Title and subtitle share one line; the subtitle gives way first. */
+  /* Title, subtitle and time zone share one line; the time zone moves to its own line when it doesn't fit. */
   .brand-text {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.75rem;
+    column-gap: 0.75rem;
     min-width: 0;
   }
 
@@ -68,9 +69,30 @@ navigation-bar {
     text-overflow: ellipsis;
   }
 
+  /* Its own item now, so it reads like the subtitle it sits beside. */
+  timezone-picker {
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
   @media (max-width: 639.98px) {
-    .tagline {
+    .subtitle {
       display: none;
+    }
+
+    /* Phones: the time zone gets a full-width line of its own, centred on the screen. */
+    .brand {
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+    }
+
+    .brand-text {
+      display: contents;
+    }
+
+    timezone-picker {
+      flex: 1 1 100%;
+      justify-content: center;
     }
   }
 

@@ -8,6 +8,7 @@ live-preview {
   .header {
     padding: 0.875rem 1.25rem;
     border-bottom: 1px solid var(--discord-border);
+    flex-wrap: wrap; /* the buttons drop to more lines rather than leaving the card */
     gap: 0.5rem;
     background: var(--discord-surface);
   }
@@ -282,6 +283,22 @@ live-preview {
     }
 
     .preview-area {
+      flex: 1;
+    }
+  }
+
+  /* Phones: title, then the two copy buttons side by side, then the tabs, each row filled evenly. */
+  @media (max-width: 640px) {
+    .title-wrap,
+    .tabs {
+      flex-basis: 100%;
+    }
+
+    .copy-btn {
+      flex: 1 1 40%;
+    }
+
+    .tabs button {
       flex: 1;
     }
   }

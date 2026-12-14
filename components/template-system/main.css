@@ -209,4 +209,27 @@ template-system {
       transition-delay: 0s;
     }
   }
+
+  /* Phones: the hint gets its own line; the preset buttons fill their rows in equal parts. */
+  @media (max-width: 640px) {
+    .header {
+      flex-wrap: wrap;
+    }
+
+    .hint {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    .selector-bar select {
+      flex: 1 1 60%;
+      min-width: 0;
+    }
+
+    [data-ref="duplicateBtn"],
+    [data-ref="renameBtn"],
+    [data-ref="deleteBtn"] {
+      flex: 1 1 28%;
+    }
+  }
 }
