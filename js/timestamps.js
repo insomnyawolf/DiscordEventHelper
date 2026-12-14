@@ -33,15 +33,19 @@ export function recomputeRelativeTimestamps(slots) {
 
 // How Discord shows each timestamp style, in the viewer's locale. Built once: formatters are costly
 // to make, and the locale does not change while the page is open.
+const TIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+const DATE_LONG = new Intl.DateTimeFormat([], { dateStyle: 'long' });
+const DATE_FULL = new Intl.DateTimeFormat([], { dateStyle: 'full' });
 const STYLE_FORMATS = {
-  t: new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }),
+  t: TIME,
   T: new Intl.DateTimeFormat([], { timeStyle: 'medium' }),
-  d: new Intl.DateTimeFormat([], { dateStyle: 'short' }),
-  D: new Intl.DateTimeFormat([], { dateStyle: 'long' }),
-  F: new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'short' }),
-  f: new Intl.DateTimeFormat([], { dateStyle: 'medium', timeStyle: 'short' }),
+  d: new Intl.DateTimeFormat([], { year: 'numeric', month: '2-digit', day: '2-digit' }),
+  D: DATE_LONG,
+  // Discord joins date and time with a plain space ("April 20, 2021 4:20 PM"), not "at".
+  f: { format: (date) => `${DATE_LONG.format(date)} ${TIME.format(date)}` },
+  F: { format: (date) => `${DATE_FULL.format(date)} ${TIME.format(date)}` },
 };
-const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'always' });
 
 /**
  * @param {Date} date
@@ -54,7 +58,10 @@ function formatRelative(date) {
   if (Math.abs(diffMin) < 60) return RELATIVE.format(diffMin, 'minute');
   const diffHr = Math.round(diffMin / 60);
   if (Math.abs(diffHr) < 24) return RELATIVE.format(diffHr, 'hour');
-  return RELATIVE.format(Math.round(diffHr / 24), 'day');
+  const diffDay = Math.round(diffHr / 24);
+  if (Math.abs(diffDay) < 30) return RELATIVE.format(diffDay, 'day');
+  if (Math.abs(diffDay) < 365) return RELATIVE.format(Math.round(diffDay / 30.44), 'month');
+  return RELATIVE.format(Math.round(diffDay / 365), 'year');
 }
 
 /**

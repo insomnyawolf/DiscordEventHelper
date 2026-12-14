@@ -1,40 +1,7 @@
 import Component from '../component.js';
 import { buildWebhookPayload, textLimit } from '../../js/webhook.js';
-import { formatAsDiscord } from '../../js/timestamps.js';
-import { STYLE_LETTERS } from '../../js/tags.js';
+import { renderDiscordMarkdown, imagesHtml } from '../../js/discord-markdown.js';
 import { copyText } from '../../js/ui.js';
-import { DEFAULT_FORMAT } from '../../js/defaults.js';
-
-function escapeHtml(str) {
-  return str
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
-
-// A Discord timestamp tag (<t:1234567890:F>) as it reads once the text is escaped.
-const TIMESTAMP_TAG = new RegExp(`&lt;t:(\\d+)(?::([${STYLE_LETTERS}]))?&gt;`, 'g');
-
-function renderDiscordMarkdown(text) {
-  let html = escapeHtml(text || '');
-
-  html = html.replace(TIMESTAMP_TAG, (_, unix, style) => {
-    const formatted = formatAsDiscord(new Date(Number(unix) * 1000), style || DEFAULT_FORMAT);
-    return `<span class="discord-ts" style="background:rgba(88,101,242,0.2);color:#dee0fc;padding:0 4px;border-radius:3px;">${formatted}</span>`;
-  });
-
-  // Inline code, bold, italic, underline, strikethrough, and inline image URLs
-  html = html
-    .replace(/`([^`]+)`/g, '<code class="discord-inline-code">$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_]+)__/g, '<u>$1</u>')
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-    .replace(/(https?:\/\/\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?)/gi, '<br><img src="$1" style="margin:0.35rem 0;max-width:100%;max-height:260px;border-radius:0.375rem;" /><br>')
-    .replace(/\n/g, '<br>');
-
-  return html;
-}
 
 export default class LivePreview extends Component {
   ComponentReady() {
@@ -45,6 +12,21 @@ export default class LivePreview extends Component {
 
     // Needs the editor state, so js/webhook-actions.js answers it.
     dr.copyEditBtn.addEventListener('click', () => this.Emit('copy-edit-link'));
+
+    // Like Discord's own clock on a fresh message.
+    dr.msgTime.textContent = `Today at ${new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
+
+    // Spoilers stay hidden until clicked (or activated with the keyboard).
+    const reveal = (e) => e.target.closest?.('.md-spoiler')?.classList.toggle('revealed');
+    dr.renderedPane.addEventListener('click', reveal);
+    dr.renderedPane.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        reveal(e);
+      }
+    });
+    // A picture that cannot load just disappears, as it would in Discord.
+    dr.embedImage.addEventListener('error', () => { dr.embedImage.hidden = true; });
 
     dr.copyBtn.addEventListener('click', async () => {
       const text = dr.rawOutput.textContent;
@@ -59,7 +41,7 @@ export default class LivePreview extends Component {
     const payload = buildWebhookPayload(state);
     const embed = payload.embeds?.[0];
     const { text, limit } = textLimit(payload);
-    const html = renderDiscordMarkdown(text);
+    const { html, images } = renderDiscordMarkdown(text);
 
     dr.embedContainer.hidden = !embed;
     dr.plainContainer.hidden = !!embed;
@@ -67,8 +49,13 @@ export default class LivePreview extends Component {
       dr.embedContainer.style.borderLeftColor = `#${embed.color.toString(16).padStart(6, '0')}`;
       dr.embedTitle.textContent = embed.title;
       dr.embedDesc.innerHTML = html;
+      // The embed's own picture goes under the text, as Discord shows it; links in the text stay links.
+      const image = embed.image?.url ?? '';
+      dr.embedImage.hidden = !image;
+      if (image && dr.embedImage.getAttribute('src') !== image) dr.embedImage.src = image;
     } else {
-      dr.plainContainer.innerHTML = html;
+      // Discord previews image links under a plain message.
+      dr.plainContainer.innerHTML = html + imagesHtml(images);
     }
 
     dr.rawOutput.textContent = text;

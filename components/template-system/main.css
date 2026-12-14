@@ -169,7 +169,8 @@ template-system {
   }
 
   .links-field textarea {
-    white-space: nowrap;
+    /* "pre" keeps the lines apart (also in the placeholder, which "nowrap" ran together) and still never wraps. */
+    white-space: pre;
     overflow-x: auto;
   }
 }

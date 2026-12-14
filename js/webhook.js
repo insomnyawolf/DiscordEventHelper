@@ -5,17 +5,18 @@ import { DEFAULT_COLOR_INT } from './defaults.js';
 /**
  * The message text: slot tags resolved to Discord timestamps, embed links appended.
  * @param {import('./presets.js').PresetContent} state
+ * @param {string[]} [links] the links to append (default: all of the state's)
  * @returns {string}
  */
-export function renderMessageText(state) {
+export function renderMessageText(state, links = state.embedLinks) {
   let text = state.template || '';
   for (const slot of state.slots) {
     if (!slot.label) continue;
     text = text.replace(tagPattern(slot.label), (_, styleCode) =>
       formatDiscordTag(slot, state.globalFormat, styleCode || slot.style || null));
   }
-  if (state.embedLinks?.length) {
-    text = (text ? text + '\n' : '') + state.embedLinks.join('\n');
+  if (links?.length) {
+    text = (text ? text + '\n' : '') + links.join('\n');
   }
   return text;
 }
@@ -39,7 +40,8 @@ export function textLimit({ content, embeds: [embed] = [] }) {
  * @returns {{ content: string, embeds?: { title: string, description: string, color: number, image?: { url: string } }[] }}
  */
 export function buildWebhookPayload(state) {
-  const content = renderMessageText(state);
+  // In an embed the first link is its picture, so it is not repeated as text.
+  const content = renderMessageText(state, state.embedMode ? state.embedLinks?.slice(1) : state.embedLinks);
   if (!state.embedMode) {
     return { content: content };
   }

@@ -20,6 +20,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Slots become Discord timestamps, so everyone sees their own time
 * Pick the time zone you type dates in (everything is saved as UTC)
 * Live preview, embeds and post-as name/avatar per webhook
+* Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored)
 * Share with edit links or back up your presets
 * No backend, no tracking, everything stays in your browser
 
@@ -45,6 +46,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Allow deleting the built in templates
 * [x] Timezones ;-;
 * [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week)
+* [ ] Hide the image link in a plain message, leaving only the picture (Discord keeps it, so this needs a trick)
 * [ ] Allow a message body and an embed at the same time (Discord supports both), so mentions can ping from the body while the embed holds the details
 
 ## Ai disclaimer
