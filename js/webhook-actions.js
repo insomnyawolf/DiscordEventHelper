@@ -51,8 +51,9 @@ export function setupWebhookActions({ webhookInput, getState }) {
       showToast('Select at least one webhook with a URL.', true);
       return;
     }
-    if (kind === 'message') {
-      const payload = buildWebhookPayload(getState());
+    const message = kind === 'message' ? buildWebhookPayload(getState()) : null;
+    if (message) {
+      const payload = message;
       // Discord refuses a message with neither text nor embed, with a vague error.
       if (!payload.embeds && !payload.content.trim()) {
         showToast('Nothing to send: the message is empty.', true);
@@ -67,7 +68,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
     const retry = rows.some(row => row.Failed);
     const names = rows.map(row => row.Name || 'unnamed').join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
-    const pings = kind === 'message' ? findPings(buildWebhookPayload(getState())) : [];
+    const pings = message ? findPings(message) : [];
     const warning = pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '';
     const ok = await confirmAction(
       retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,

@@ -1,6 +1,7 @@
 import { formatDiscordTag } from './timestamps.js';
 import { tagPattern } from './tags.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
+import { isHttpUrl, hexToInt } from './util.js';
 
 /**
  * A text with its slot tags resolved to Discord timestamps.
@@ -8,7 +9,7 @@ import { DEFAULT_COLOR_INT } from './defaults.js';
  * @param {string} [template]
  * @returns {string}
  */
-export function fillTags(state, template) {
+function fillTags(state, template) {
   let text = template || '';
   for (const slot of state.slots) {
     if (!slot.label) continue;
@@ -60,15 +61,14 @@ export function buildWebhookPayload(state) {
   const title = (state.embedTitle || '').trim();
   const description = fillTags(state, state.embedDescription);
   const image = (state.embedImage || '').trim();
-  const hasImage = /^https?:\/\/\S+$/i.test(image);
+  const hasImage = isHttpUrl(image);
   if (!title && !description.trim() && !hasImage) return payload;
 
-  const color = parseInt(state.embedColor?.replace('#', ''), 16);
-  const embed = { color: Number.isNaN(color) ? DEFAULT_COLOR_INT : color };
+  const embed = { color: hexToInt(state.embedColor) ?? DEFAULT_COLOR_INT };
   if (title) embed.title = title;
   // The link belongs to the title: without a title there is nothing to click.
   const url = (state.embedUrl || '').trim();
-  if (title && /^https?:\/\/\S+$/i.test(url)) embed.url = url;
+  if (title && isHttpUrl(url)) embed.url = url;
   if (description.trim()) embed.description = description;
   if (hasImage) embed.image = { url: image };
   return { ...payload, embeds: [embed] };
@@ -88,10 +88,10 @@ export function buildWebhookPayload(state) {
  * @param {WebhookTarget} target
  * @returns {object}
  */
-export function payloadFor(payload, { username, avatarUrl }) {
+function payloadFor(payload, { username, avatarUrl }) {
   const body = { ...payload };
   if (username) body.username = username.slice(0, 80);
-  if (avatarUrl && /^https?:\/\/\S+$/i.test(avatarUrl)) body.avatar_url = avatarUrl;
+  if (isHttpUrl(avatarUrl)) body.avatar_url = avatarUrl;
   return body;
 }
 

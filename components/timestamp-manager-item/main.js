@@ -13,7 +13,12 @@ const WHEN = {
 };
 
 /** A date the way a person reads it, on the clock of `zone` (the one dates are typed in, by default). */
-const formatWhen = (date, style, zone = getZone()) => new Intl.DateTimeFormat([], { ...WHEN[style], timeZone: zone }).format(date);
+const formatters = new Map();
+const formatWhen = (date, style, zone = getZone()) => {
+    const key = `${style}|${zone}`;
+    if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat([], { ...WHEN[style], timeZone: zone }));
+    return formatters.get(key).format(date);
+};
 
 export default class TimestampEntry extends Component {
     /** Stable internal key (used by "relative to" links); the label is the template tag. */

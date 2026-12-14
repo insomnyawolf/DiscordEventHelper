@@ -34,3 +34,12 @@ export function uniqueName(base, isTaken) {
   for (let n = 2; isTaken(name); n++) name = `${base} (${n})`;
   return name;
 }
+
+/** True for an http(s) link with no spaces. */
+export const isHttpUrl = (text) => /^https?:\/\/\S+$/i.test(text ?? '');
+
+/** '#5865f2' -> 0x5865f2; null when it is not a hex colour. */
+export function hexToInt(hex) {
+  const n = parseInt(String(hex ?? '').replace('#', ''), 16);
+  return Number.isNaN(n) ? null : n;
+}

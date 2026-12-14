@@ -1,4 +1,5 @@
 import Component from '../component.js';
+import { isHttpUrl } from '../../js/util.js';
 
 // One webhook target: selection tick, name, URL, the identity it posts as, and last-send status. Announces itself through events.
 export default class WebhookRow extends Component {
@@ -59,7 +60,7 @@ export default class WebhookRow extends Component {
     const dr = this.DataRef;
     const name = this.Username;
     const avatar = this.AvatarUrl;
-    const validAvatar = /^https?:\/\/\S+$/i.test(avatar);
+    const validAvatar = isHttpUrl(avatar);
 
     dr.previewName.textContent = name || this.Name || 'Webhook';
     dr.previewName.classList.toggle('default', !name);

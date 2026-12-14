@@ -1,7 +1,8 @@
 import Component from '../component.js';
-import { buildWebhookPayload, limitProblem, LIMITS } from '../../js/webhook.js';
+import { limitProblem, LIMITS } from '../../js/webhook.js';
 import { renderDiscordMarkdown, imagesHtml } from '../../js/discord-markdown.js';
 import { copyText } from '../../js/ui.js';
+import { isHttpUrl } from '../../js/util.js';
 
 export default class LivePreview extends Component {
   ComponentReady() {
@@ -42,7 +43,7 @@ export default class LivePreview extends Component {
   setIdentity(identity) {
     const dr = this.DataRef;
     const name = identity?.name || 'Event Organizer';
-    const picture = /^https?:\/\/\S+$/i.test(identity?.avatarUrl ?? '') ? identity.avatarUrl : '';
+    const picture = isHttpUrl(identity?.avatarUrl) ? identity.avatarUrl : '';
     dr.botName.textContent = name;
     dr.avatarLetter.textContent = identity ? name.charAt(0).toUpperCase() : 'BOT';
     dr.avatarLetter.hidden = Boolean(picture);
@@ -51,10 +52,9 @@ export default class LivePreview extends Component {
     if (picture && dr.avatarImg.getAttribute('src') !== picture) dr.avatarImg.src = picture;
   }
 
-  updatePreview(state) {
+  /** @param {ReturnType<typeof buildWebhookPayload>} payload exactly what would be posted, fallbacks (color) included */
+  updatePreview(payload) {
     const dr = this.DataRef;
-    // Exactly what would be posted, fallbacks (color) included.
-    const payload = buildWebhookPayload(state);
     const embed = payload.embeds?.[0];
 
     // The main text, then the embed under it, as Discord stacks them.

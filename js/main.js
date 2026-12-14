@@ -45,8 +45,9 @@ async function init() {
 
   const sync = () => {
     const state = getCurrentState();
-    livePreview.updatePreview(state);
-    templateSystem.showEmbedCounts(embedCounts(buildWebhookPayload(state)));
+    const payload = buildWebhookPayload(state);
+    livePreview.updatePreview(payload);
+    templateSystem.showEmbedCounts(embedCounts(payload));
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');

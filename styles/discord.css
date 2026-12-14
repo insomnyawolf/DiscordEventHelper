@@ -22,20 +22,6 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     cursor: pointer;
 }
 
-.discord-timestamp-pill {
-    background-color: rgba(88, 101, 242, 0.22);
-    color: #dee0fc;
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-weight: 500;
-    display: inline-block;
-    transition: background-color 0.15s ease;
-}
-
-.discord-timestamp-pill:hover {
-    background-color: rgba(88, 101, 242, 0.38);
-}
-
 .discord-inline-code {
     background-color: #1e1f22;
     border: 1px solid #26282c;
@@ -43,10 +29,4 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     border-radius: 4px;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.85em;
-}
-
-.discord-quote {
-    border-left: 4px solid #4e5058;
-    padding-left: 10px;
-    color: #dbdee1;
 }
