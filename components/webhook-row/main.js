@@ -1,6 +1,6 @@
 import Component from '../component.js';
 
-// One webhook target: name + URL + its own actions. Announces itself through events.
+// One webhook target: selection tick, name, URL and last-send status. Announces itself through events.
 export default class WebhookRow extends Component {
   get Name() { return this.DataRef.nameInput.value.trim(); }
   set Name(val) { this.DataRef.nameInput.value = val ?? ''; }
@@ -10,19 +10,12 @@ export default class WebhookRow extends Component {
 
   #statusTimer = 0;
 
-  /** Whether Send to All includes this webhook (a row's own send button always works). */
+  /** Whether the toolbar actions (send, setup link, remove) apply to this webhook. */
   get Included() { return this.DataRef.includeInput.checked; }
   set Included(val) { this.DataRef.includeInput.checked = val !== false; }
 
   /** True when the last send to this webhook failed (and the URL hasn't been edited since). */
   get Failed() { return this.DataRef.status.dataset.state === 'error'; }
-
-  /** Locks the send buttons while a request is in flight, so a double click can't post twice. */
-  set Busy(value) {
-    const dr = this.DataRef;
-    dr.sendBtn.disabled = value;
-    dr.sendLinkBtn.disabled = value;
-  }
 
   /** Shows the outcome of a send: 'sending' | 'ok' (fades) | 'error' (stays, message in the tooltip) | ''. */
   SetStatus(state, message = '') {
@@ -49,12 +42,5 @@ export default class WebhookRow extends Component {
     dr.toggleBtn.addEventListener('click', () => {
       dr.urlInput.type = dr.urlInput.type === 'password' ? 'text' : 'password';
     });
-    dr.removeBtn.addEventListener('click', () => this.Emit('webhook-row-remove'));
-
-    const send = (kind) => () => {
-      if (this.Url) this.Emit('webhook-send', { kind });
-    };
-    dr.sendBtn.addEventListener('click', send('message'));
-    dr.sendLinkBtn.addEventListener('click', send('link'));
   }
 }

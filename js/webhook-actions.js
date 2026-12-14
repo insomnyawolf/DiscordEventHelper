@@ -10,8 +10,8 @@ const PAYLOADS = {
 };
 
 /**
- * Wires everything that sends to, or shares for, the webhooks: one row's buttons (`webhook-send`),
- * Send to All / Retry Failed (`webhook-send-all`) and Copy Edit Link (`copy-edit-link`).
+ * Wires everything that sends to, or shares for, the webhooks: the toolbar's Send / Retry Failed / Send Link
+ * (`webhook-send`, which carries the kind of payload) and Copy Edit Link (`copy-edit-link`).
  * `getState` supplies the current editor state.
  * @param {object} deps
  * @param {HTMLElement & Record<string, any>} deps.webhookInput the <webhook-input> element
@@ -44,21 +44,20 @@ export function setupWebhookActions({ webhookInput, getState }) {
     }
   }
 
-  document.addEventListener('webhook-send', (e) => send([e.target], e.detail.kind));
-
-  document.addEventListener('webhook-send-all', async () => {
-    const rows = webhookInput.sendAllRows;
+  document.addEventListener('webhook-send', async (e) => {
+    const { kind } = e.detail;
+    const rows = webhookInput.targetRows(kind);
     if (!rows.length) {
-      showToast('Please enter at least one Discord webhook URL.', true);
+      showToast('Select at least one webhook with a URL.', true);
       return;
     }
     const retry = rows.some(row => row.Failed);
     const names = rows.map(row => row.Name || 'unnamed').join(', ');
     const ok = await confirmAction(
-      retry ? 'Retry Failed Webhooks' : 'Send to All Webhooks',
+      retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,
       `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?`,
     );
-    if (ok) send(rows, 'message');
+    if (ok) send(rows, kind);
   });
 
   document.addEventListener('copy-edit-link', () => copyText(buildTemplateEditUrl(getState()), 'Edit link copied to clipboard!'));

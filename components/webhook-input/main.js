@@ -20,14 +20,28 @@ export default class WebhookInput extends Component {
     }, 250);
     window.addEventListener('pagehide', () => this.#saveAndEmit.flush());
 
-    dr.webhookList.addEventListener('webhook-row-change', () => this.#queueSave());
-    dr.webhookList.addEventListener('webhook-row-status', () => this.#updateSendAll());
-    dr.webhookList.addEventListener('webhook-row-remove', async (e) => {
-      const row = e.target;
-      // An empty row has nothing to lose, so it goes without asking.
-      if ((row.Name || row.Url) && !await confirmAction('Remove Webhook', `Remove webhook "${row.Name || 'unnamed'}"?`)) return;
-      row.remove();
-      if (dr.webhookList.children.length === 0) this.#addRow();
+    dr.webhookList.addEventListener('webhook-row-change', () => {
+      this.#updateToolbar();
+      this.#queueSave();
+    });
+    dr.webhookList.addEventListener('webhook-row-status', () => this.#updateToolbar());
+    dr.selectAll.addEventListener('change', () => {
+      this.rows.forEach(row => { row.Included = dr.selectAll.checked; });
+      this.#updateToolbar();
+      this.#queueSave();
+    });
+
+    dr.removeBtn.addEventListener('click', async () => {
+      const picked = this.rows.filter(row => row.Included);
+      // Empty rows have nothing to lose, so they go without asking.
+      const filled = picked.filter(row => row.Name || row.Url);
+      if (filled.length) {
+        const names = filled.map(row => row.Name || 'unnamed').join(', ');
+        if (!await confirmAction('Remove Webhooks', `Remove ${filled.length} webhook(s) (${names}) from this browser?`)) return;
+      }
+      picked.forEach(row => row.remove());
+      if (!this.rows.length) this.#addRow();
+      this.#updateToolbar();
       this.#queueSave();
     });
 
@@ -48,13 +62,14 @@ export default class WebhookInput extends Component {
 
     dr.addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
+      this.#updateToolbar();
       this.#queueSave();
     });
 
     dr.copyBtn.addEventListener('click', async () => {
-      // Only ticked webhooks travel in the link (same rule as Send to All).
+      // Only selected webhooks travel in the link.
       const picked = this.webhooks.filter(w => w.included).map(({ name, url }) => ({ name, url }));
-      if (!picked.length) return showToast('Tick at least one webhook with a URL to build a setup link.');
+      if (!picked.length) return showToast('Select at least one webhook with a URL to build a setup link.');
       const names = picked.map(w => w.name || 'unnamed').join(', ');
       const ok = await confirmAction(
         'Copy Setup Link',
@@ -66,15 +81,8 @@ export default class WebhookInput extends Component {
     });
 
     // The sending itself lives in js/webhook-actions.js.
-    dr.sendAllBtn.addEventListener('click', () => this.Emit('webhook-send-all'));
-
-    dr.clearBtn.addEventListener('click', async () => {
-      if (this.webhooks.length && !await confirmAction('Reset Webhooks', `Remove all ${this.webhooks.length} webhook(s) from this browser?`)) return;
-      dr.webhookList.innerHTML = '';
-      this.#addRow();
-      writeJSON(STORAGE_WEBHOOK_KEY, []);
-      this.#emitChange();
-    });
+    dr.sendBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'message' }));
+    dr.sendLinkBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'link' }));
   }
 
   #queueSave() {
@@ -91,30 +99,40 @@ export default class WebhookInput extends Component {
     return [...this.DataRef.webhookList.children];
   }
 
-  /** Who "Send to All" posts to: only the rows that failed last time, if any, else every ticked row with a URL. */
-  get sendAllRows() {
-    const withUrl = this.rows.filter(row => row.Url && row.Included);
-    const failed = withUrl.filter(row => row.Failed);
-    return failed.length ? failed : withUrl;
+  /** Who a send posts to: selected rows with a URL; for the message, only the ones that failed last time if any did. */
+  targetRows(kind) {
+    const targets = this.rows.filter(row => row.Url && row.Included);
+    const failed = kind === 'message' ? targets.filter(row => row.Failed) : [];
+    return failed.length ? failed : targets;
   }
 
-  /** True while a send is in flight; setting it locks every send button (rows and Send to All). */
+  /** True while a send is in flight; setting it locks the send buttons. */
   get Busy() { return this.#busy; }
   set Busy(value) {
     this.#busy = value;
-    this.rows.forEach(row => { row.Busy = value; });
-    this.#updateSendAll();
+    this.#updateToolbar();
   }
 
-  #updateSendAll() {
-    const btn = this.DataRef.sendAllBtn;
-    const targets = this.sendAllRows;
-    const failed = targets.filter(row => row.Failed).length;
-    btn.textContent = failed ? `↻ Retry Failed (${failed})` : '➤ Send to All';
-    btn.title = failed
+  /** Counts, labels and enabled state of the toolbar, from the current selection. */
+  #updateToolbar() {
+    const dr = this.DataRef;
+    const rows = this.rows;
+    const selected = rows.filter(row => row.Included);
+    const withUrl = selected.filter(row => row.Url);
+    const failed = this.targetRows('message').filter(row => row.Failed).length;
+
+    dr.sendBtn.textContent = failed ? `↻ Retry Failed (${failed})` : `➤ Send (${withUrl.length})`;
+    dr.sendBtn.title = failed
       ? 'Re-send only to the webhooks that failed last time'
-      : 'Post the message to every ticked webhook that has a URL (needs two or more)';
-    btn.disabled = this.#busy || (!failed && targets.length < 2);
+      : 'Post the message to the selected webhooks that have a URL';
+    dr.sendBtn.disabled = this.#busy || !withUrl.length;
+    dr.sendLinkBtn.disabled = this.#busy || !withUrl.length;
+    dr.copyLabel.textContent = `Setup (${withUrl.length})`;
+    dr.copyBtn.disabled = !withUrl.length;
+    dr.removeBtn.textContent = `Remove (${selected.length})`;
+    dr.removeBtn.disabled = this.#busy || !selected.length;
+    dr.selectAll.checked = selected.length === rows.length;
+    dr.selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
   }
 
   get webhooks() {
@@ -162,7 +180,7 @@ export default class WebhookInput extends Component {
   }
 
   #emitChange() {
-    this.#updateSendAll();
+    this.#updateToolbar();
     this.Emit('webhook-change', { url: this.value });
   }
 }
