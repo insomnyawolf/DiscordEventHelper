@@ -9,6 +9,8 @@ export default class NavigationBar extends Component {
     // Backup/restore are handled in js/main.js, which owns the files.
     dr.exportBtn.addEventListener('click', () => this.Emit('export-presets-request'));
     dr.importBtn.addEventListener('click', () => this.Emit('import-presets-request'));
+    // The webhooks live in their own component; js/main.js brings them up.
+    dr.webhookPill.addEventListener('click', () => this.Emit('show-webhooks-request'));
   }
 
   // Examples are not presets themselves: picking one adds a copy to the user's own presets.

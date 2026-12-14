@@ -1,4 +1,4 @@
-import { buildWebhookPayload, postToTargets } from './webhook.js';
+import { buildWebhookPayload, postToTargets, findPings } from './webhook.js';
 import { buildTemplateEditUrl } from './share.js';
 import { confirmAction } from './confirm.js';
 import { showToast, copyText } from './ui.js';
@@ -26,7 +26,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
     try {
       const payload = await build(getState());
       rows.forEach(row => row.SetStatus('sending'));
-      const errors = await postToTargets(rows.map(row => row.Url), payload);
+      const errors = await postToTargets(rows.map(row => ({ url: row.Url, username: row.Username, avatarUrl: row.AvatarUrl })), payload);
       rows.forEach((row, i) => row.SetStatus(errors[i] ? 'error' : 'ok', errors[i]?.message ?? ''));
 
       const failed = errors.filter(Boolean);
@@ -53,9 +53,13 @@ export function setupWebhookActions({ webhookInput, getState }) {
     }
     const retry = rows.some(row => row.Failed);
     const names = rows.map(row => row.Name || 'unnamed').join(', ');
+    // A ping reaches real people, and cannot be taken back by deleting the message.
+    const pings = kind === 'message' ? findPings(buildWebhookPayload(getState())) : [];
+    const warning = pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '';
     const ok = await confirmAction(
       retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,
-      `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?`,
+      `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?${warning}`,
+      pings.length ? { confirm: 'Send and notify' } : undefined,
     );
     if (ok) send(rows, kind);
   });

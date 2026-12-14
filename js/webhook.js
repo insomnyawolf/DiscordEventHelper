@@ -47,6 +47,27 @@ export function buildWebhookPayload(state) {
   };
 }
 
+/**
+ * Who a post is sent to, and as whom.
+ * @typedef {object} WebhookTarget
+ * @property {string} url the webhook URL (a secret)
+ * @property {string} [username] display name override (empty: the webhook's own)
+ * @property {string} [avatarUrl] avatar image override, http(s) only (empty: the webhook's own)
+ */
+
+/**
+ * The payload as one target should receive it: the shared message plus its own name and avatar.
+ * @param {object} payload
+ * @param {WebhookTarget} target
+ * @returns {object}
+ */
+export function payloadFor(payload, { username, avatarUrl }) {
+  const body = { ...payload };
+  if (username) body.username = username.slice(0, 80);
+  if (avatarUrl && /^https?:\/\/\S+$/i.test(avatarUrl)) body.avatar_url = avatarUrl;
+  return body;
+}
+
 async function postWebhookPayload(webhookUrl, payload) {
   const res = await fetch(webhookUrl, {
     method: 'POST',
@@ -60,13 +81,23 @@ async function postWebhookPayload(webhookUrl, payload) {
 }
 
 /**
- * Posts one payload to every URL in parallel. Resolves to one entry per URL, in order:
- * null when it was delivered, the Error when it was not.
- * @param {string[]} urls
+ * Posts the payload to every target in parallel, each under its own name and avatar. Resolves to
+ * one entry per target, in order: null when it was delivered, the Error when it was not.
+ * @param {WebhookTarget[]} targets
  * @param {object} payload
  * @returns {Promise<(Error | null)[]>}
  */
-export async function postToTargets(urls, payload) {
-  const results = await Promise.allSettled(urls.map(url => postWebhookPayload(url, payload)));
+export async function postToTargets(targets, payload) {
+  const results = await Promise.allSettled(targets.map(t => postWebhookPayload(t.url, payloadFor(payload, t))));
   return results.map(r => (r.status === 'fulfilled' ? null : r.reason));
+}
+
+/**
+ * What a message would notify when posted: everyone, a role, or named people. Only the message
+ * text pings; embeds never do, so they are not looked at.
+ * @param {{ content?: string }} payload
+ * @returns {string[]} the distinct mentions found, e.g. ['@everyone', '<@&123>']
+ */
+export function findPings({ content = '' }) {
+  return [...new Set(content.match(/@everyone|@here|<@[&!]?\d+>/g) ?? [])];
 }

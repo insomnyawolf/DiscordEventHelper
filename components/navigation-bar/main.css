@@ -145,6 +145,12 @@ navigation-bar {
     background: var(--discord-bg);
     border: 1px solid var(--discord-border);
     color: var(--discord-muted);
+    cursor: pointer;
+  }
+
+  #webhookStatusPill:hover {
+    border-color: var(--discord-blurple);
+    color: var(--discord-text);
   }
 
   #webhookStatusDot {

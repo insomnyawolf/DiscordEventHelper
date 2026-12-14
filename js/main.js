@@ -74,6 +74,7 @@ async function init() {
   applyPreset(initial);
 
   // Editor + slot events
+  document.addEventListener('show-webhooks-request', () => webhookInput.Reveal());
   document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
   document.addEventListener('slots-change', sync);
   // No sync here: the slot announces `slots-change` right after this.

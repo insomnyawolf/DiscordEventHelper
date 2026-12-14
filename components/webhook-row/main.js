@@ -1,14 +1,27 @@
 import Component from '../component.js';
 
-// One webhook target: selection tick, name, URL and last-send status. Announces itself through events.
+// One webhook target: selection tick, name, URL, the identity it posts as, and last-send status. Announces itself through events.
 export default class WebhookRow extends Component {
   get Name() { return this.DataRef.nameInput.value.trim(); }
-  set Name(val) { this.DataRef.nameInput.value = val ?? ''; }
+  set Name(val) { this.DataRef.nameInput.value = val ?? ''; this.#refreshIdentity(); }
 
   get Url() { return this.DataRef.urlInput.value.trim(); }
   set Url(val) { this.DataRef.urlInput.value = val ?? ''; }
 
   #statusTimer = 0;
+  #id = crypto.randomUUID();
+
+  /** Stable identifier of this entry. Not derived from the name or URL, so look-alike webhooks (same name, other server) never get mixed up. */
+  get Id() { return this.#id; }
+  set Id(val) { this.#id = val || crypto.randomUUID(); }
+
+  /** The display name posts are sent as (empty: the webhook's own name). */
+  get Username() { return this.DataRef.usernameInput.value.trim(); }
+  set Username(val) { this.DataRef.usernameInput.value = val ?? ''; this.#refreshIdentity(); }
+
+  /** The avatar image URL posts are sent with, as typed (empty: the webhook's own picture). */
+  get AvatarUrl() { return this.DataRef.avatarInput.value.trim(); }
+  set AvatarUrl(val) { this.DataRef.avatarInput.value = val ?? ''; this.#refreshIdentity(); }
 
   /** Whether the toolbar actions (send, setup link, remove) apply to this webhook. */
   get Included() { return this.DataRef.includeInput.checked; }
@@ -29,11 +42,57 @@ export default class WebhookRow extends Component {
     this.Emit('webhook-row-status');
   }
 
+  /** Whether the settings line (URL, name and avatar, setup link) is open. */
+  get Expanded() { return !this.DataRef.identity.hidden; }
+  set Expanded(open) {
+    const { identity, identityBtn } = this.DataRef;
+    identity.hidden = !open;
+    identityBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  /** Redraws the "posts as" preview and flags the gear when an identity is set. */
+  #refreshIdentity() {
+    const dr = this.DataRef;
+    const name = this.Username;
+    const avatar = this.AvatarUrl;
+    const validAvatar = /^https?:\/\/\S+$/i.test(avatar);
+
+    dr.previewName.textContent = name || this.Name || 'Webhook';
+    dr.previewName.classList.toggle('default', !name);
+    dr.avatarFallback.textContent = (name || this.Name || '?').charAt(0).toUpperCase();
+    dr.avatarImg.hidden = !validAvatar;
+    dr.avatarFallback.hidden = validAvatar;
+    if (validAvatar && dr.avatarImg.getAttribute('src') !== avatar) dr.avatarImg.src = avatar;
+
+    dr.avatarInput.classList.toggle('invalid', Boolean(avatar) && !validAvatar);
+    // Discord answers 400 to these; say so before the send fails.
+    dr.usernameInput.classList.toggle('invalid', /discord|clyde/i.test(name));
+    dr.identityBtn.classList.toggle('has-identity', Boolean(name || avatar));
+  }
+
   ComponentReady() {
     const dr = this.DataRef;
     const changed = () => this.Emit('webhook-row-change');
     dr.includeInput.addEventListener('change', changed);
-    dr.nameInput.addEventListener('input', changed);
+    dr.nameInput.addEventListener('input', () => {
+      this.#refreshIdentity();
+      changed();
+    });
+    for (const input of [dr.usernameInput, dr.avatarInput]) {
+      input.addEventListener('input', () => {
+        this.#refreshIdentity();
+        changed();
+      });
+    }
+    // A picture that cannot load falls back to the letter, so the preview never shows a broken image.
+    dr.avatarImg.addEventListener('error', () => {
+      dr.avatarImg.hidden = true;
+      dr.avatarFallback.hidden = false;
+      dr.avatarInput.classList.add('invalid');
+    });
+    dr.avatarImg.addEventListener('load', () => dr.avatarInput.classList.remove('invalid'));
+    dr.identityBtn.addEventListener('click', () => { this.Expanded = dr.identity.hidden; });
+    this.#refreshIdentity();
     dr.urlInput.addEventListener('input', () => {
       if (this.Failed) this.SetStatus('');
       changed();

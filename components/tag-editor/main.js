@@ -6,7 +6,7 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 /**
  * A plain-text editor that tints the {tags} in it: blue when they name a timestamp, red when they
- * don't. It is a normal textarea underneath (typing, selection and undo are native) with a
+ * don't. Mentions that notify people (<@&role>, @everyone, @here) are tinted orange. It is a normal textarea underneath (typing, selection and undo are native) with a
  * transparent overlay on top, so a failing overlay can never get in the way of typing.
  *
  * API: `value`, `Labels` (the known tag names), `insertAtCursor(text)`. The `placeholder`
@@ -50,7 +50,7 @@ export default class TagEditor extends Component {
     ta.dispatchEvent(new Event('input', { bubbles: true })); // repaints here, and lets listeners react
   }
 
-  // Tints every {tag} in the overlay.
+  // Tints every {tag} and mention in the overlay.
   #paint() {
     const { textarea, overlay } = this.DataRef;
     const value = textarea.value;

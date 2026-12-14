@@ -4,6 +4,32 @@ import { debounce } from '../../js/util.js';
 import { confirmAction } from '../../js/confirm.js';
 import { showToast, copyText } from '../../js/ui.js';
 
+/**
+ * One saved webhook. The `id` belongs to the entry itself (never the name or URL), so two webhooks
+ * that look alike, say the same channel name in two servers, stay two entries.
+ * @typedef {object} StoredWebhook
+ * @property {string} id
+ * @property {string} name label for the user
+ * @property {string} url the webhook URL (a secret)
+ * @property {boolean} included ticked: the toolbar actions apply to it
+ * @property {string} username display name posts are sent as ('' = the webhook's own)
+ * @property {string} avatarUrl avatar posts are sent with ('' = the webhook's own)
+ */
+
+/**
+ * Fills in whatever a saved (or older, or imported) entry lacks.
+ * @param {Partial<StoredWebhook>} [item]
+ * @returns {StoredWebhook}
+ */
+const normalizeWebhook = (item = {}) => ({
+  id: item.id || crypto.randomUUID(),
+  name: String(item.name ?? ''),
+  url: String(item.url ?? '').trim(),
+  included: item.included !== false,
+  username: String(item.username ?? ''),
+  avatarUrl: String(item.avatarUrl ?? ''),
+});
+
 export default class WebhookInput extends Component {
   #saveAndEmit = () => {};
   #pendingSave = false; // an edit made here that has not reached localStorage yet
@@ -46,14 +72,23 @@ export default class WebhookInput extends Component {
       this.#queueSave();
     });
 
+    // Opened from the nav bar's pill: stays open while focus is inside, closes when it leaves or on Escape.
+    this.addEventListener('focusout', (e) => {
+      if (!this.contains(e.relatedTarget)) this.removeAttribute('data-open');
+    });
+    this.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !this.hasAttribute('data-open')) return;
+      this.removeAttribute('data-open');
+      document.activeElement?.blur();
+    });
+
     this.#loadInitial();
 
     // Another tab changed the list: follow it, unless an edit made here is still on its way out.
     onRemoteChange(STORAGE_WEBHOOK_KEY, (value) => {
       const items = value ?? [];
       if (this.#pendingSave || !Array.isArray(items)) return;
-      const normalized = items.map(i => ({ name: i.name ?? '', url: i.url ?? '', included: i.included !== false }));
-      if (JSON.stringify(normalized) === JSON.stringify(this.#readRows())) return;
+      if (JSON.stringify(items.map(normalizeWebhook)) === JSON.stringify(this.#readRows())) return;
 
       dr.webhookList.replaceChildren();
       for (const item of items.length ? items : [{}]) this.#addRow(item);
@@ -80,7 +115,8 @@ export default class WebhookInput extends Component {
       `This link contains the secret URL of the webhook "${row.Name || 'unnamed'}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
     );
     if (!ok) return;
-    const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify([{ name: row.Name, url: row.Url }]))}`;
+    const entry = { name: row.Name, url: row.Url, username: row.Username, avatarUrl: row.AvatarUrl };
+    const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify([entry]))}`;
     await copyText(link, 'Setup link copied!');
   }
 
@@ -90,7 +126,16 @@ export default class WebhookInput extends Component {
   }
 
   #readRows() {
-    return this.rows.map(row => ({ name: row.Name, url: row.Url, included: row.Included }));
+    return this.rows.map(row => ({
+      id: row.Id, name: row.Name, url: row.Url, included: row.Included, username: row.Username, avatarUrl: row.AvatarUrl,
+    }));
+  }
+
+  /** Brings the panel up and puts focus in it (the first webhook's name), e.g. from the nav bar's status pill. */
+  Reveal() {
+    this.setAttribute('data-open', '');
+    this.scrollIntoView({ block: 'nearest' });
+    this.rows[0]?.DataRef.nameInput.focus({ preventScroll: true });
   }
 
   /** @returns {HTMLElement[]} every webhook-row, filled in or not */
@@ -140,12 +185,17 @@ export default class WebhookInput extends Component {
     return this.webhooks[0]?.url || '';
   }
 
-  #addRow({ name = '', url = '', included = true } = {}) {
+  #addRow(item) {
+    const { id, name, url, included, username, avatarUrl } = normalizeWebhook(item);
     const row = document.createElement('webhook-row');
     this.DataRef.webhookList.appendChild(row);
+    row.Id = id;
     row.Name = name;
     row.Url = url;
     row.Included = included;
+    row.Username = username;
+    row.AvatarUrl = avatarUrl;
+    row.Expanded = !url; // a new entry opens so the URL can be pasted; a filled one stays tidy
   }
 
   #loadInitial() {
@@ -156,6 +206,8 @@ export default class WebhookInput extends Component {
     for (const item of items.length ? items : [{}]) {
       this.#addRow(item);
     }
+    // Entries saved before ids existed just got theirs: keep them.
+    if (items.some(item => !item.id)) this.#queueSave();
     this.#emitChange();
   }
 
@@ -168,7 +220,7 @@ export default class WebhookInput extends Component {
       const stored = readJSON(STORAGE_WEBHOOK_KEY, []);
       const known = new Set(stored.map(w => w.url));
       const added = incoming.filter(w => typeof w?.url === 'string' && w.url.trim() && !known.has(w.url.trim()))
-        .map(w => ({ name: String(w.name ?? ''), url: w.url.trim() }));
+        .map(w => normalizeWebhook(w)); // new ids: an imported webhook is a new entry here
       writeJSON(STORAGE_WEBHOOK_KEY, [...stored, ...added]);
     } catch {
       // malformed link: ignore it

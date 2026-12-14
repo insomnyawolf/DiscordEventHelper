@@ -57,6 +57,12 @@ tag-editor {
     text-decoration: underline wavy var(--discord-red);
   }
 
+  /* @everyone, @here and <@&role> mentions: they notify people, so they stand out. */
+  .tag-overlay mark.mention {
+    background: color-mix(in srgb, var(--discord-orange) 28%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-orange) 60%, transparent);
+  }
+
   /* Single-column layout: the editor grows with its content instead of scrolling inside. */
   @media (max-width: 1023.98px) {
     .editor-wrap textarea {
