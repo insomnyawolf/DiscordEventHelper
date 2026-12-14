@@ -1,7 +1,6 @@
 import { DEFAULT_PRESETS, cloneSlots, toShareable } from './presets.js';
 import {
   buildWebhookPayload,
-  postWebhookPayload,
   postToTargets,
   STORAGE_STATE_KEY,
 } from './webhook.js';
@@ -175,24 +174,51 @@ async function init() {
     return 'Edit link copied to clipboard!';
   }, 'Failed to copy link'));
 
-  document.addEventListener('webhook-action', (e) => {
-    const { action, target } = e.detail;
-    if (action === 'send-link') {
-      return report(async () => {
-        const editUrl = await buildTemplateEditUrl(getCurrentState());
-        await postWebhookPayload(target.url, { content: `[Edit Template](${editUrl})` });
-        return `Edit link sent to ${target.name || 'webhook'}!`;
-      }, 'Failed to send link');
-    }
-    const targets = target ? [target] : webhookInput.webhooks;
-    if (!targets.length) {
+  let sending = false;
+  document.addEventListener('webhook-action', async (e) => {
+    if (sending) return;
+    const { action } = e.detail;
+    // A row announces itself; Send to All comes from the webhook-input and carries no row.
+    const single = e.target.matches('webhook-row');
+    const rows = single ? [e.target] : webhookInput.sendAllRows;
+    if (!rows.length) {
       showToast('Please enter at least one Discord webhook URL.', true);
       return;
     }
-    return report(async () => {
-      await postToTargets(targets, buildWebhookPayload(getCurrentState()));
-      return `Message sent to ${target ? (target.name || 'webhook') : `${targets.length} webhook(s)`}!`;
-    }, 'Failed to send');
+    if (!single) {
+      const retry = rows.some(row => row.Failed);
+      const names = rows.map(row => row.Name || 'unnamed').join(', ');
+      const ok = await confirmAction(
+        retry ? 'Retry Failed Webhooks' : 'Send to All Webhooks',
+        `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?`,
+      );
+      if (!ok) return;
+    }
+
+    sending = true;
+    webhookInput.Busy = true;
+    try {
+      const payload = action === 'send-link'
+        ? { content: `[Edit Template](${await buildTemplateEditUrl(getCurrentState())})` }
+        : buildWebhookPayload(getCurrentState());
+      rows.forEach(row => row.SetStatus('sending'));
+      const errors = await postToTargets(rows.map(row => row.Url), payload);
+      rows.forEach((row, i) => row.SetStatus(errors[i] ? 'error' : 'ok', errors[i]?.message ?? ''));
+
+      const failed = errors.filter(Boolean);
+      if (failed.length) {
+        showToast(`Failed to send (${failed.length}/${rows.length}): ${failed[0].message}`, true);
+      } else {
+        const what = action === 'send-link' ? 'Edit link' : 'Message';
+        showToast(`${what} sent to ${single ? (rows[0].Name || 'webhook') : `${rows.length} webhook(s)`}!`);
+      }
+    } catch (err) {
+      rows.forEach(row => row.SetStatus(''));
+      showToast(`Failed to send: ${err.message}`, true);
+    } finally {
+      sending = false;
+      webhookInput.Busy = false;
+    }
   });
 }
 

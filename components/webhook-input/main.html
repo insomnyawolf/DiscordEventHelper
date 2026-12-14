@@ -1,13 +1,18 @@
 <section class="card">
     <div class="header">
         <div>
-            <h2>Webhook Connections</h2>
-            <p class="subtitle">Stored strictly in your browser's <code class="discord-inline-code">localStorage</code>.</p>
-            <p class="tip">Tip: <strong>Send Link</strong> posts only the edit link; <strong>Copy Edit Link</strong> in the Templates panel copies it for you.</p>
+            <div class="title-row">
+                <h2>Webhook Connections</h2>
+                <p class="subtitle">Stored strictly in your browser's <code class="discord-inline-code">localStorage</code>.</p>
+            </div>
+            <p class="subtitle">The checkboxes choose which webhooks go in the setup link and in Send to All.</p>
+            <p class="tip">Tip: <strong>Send Link 🔗</strong> posts only the edit link; <strong>✏️ Copy Edit Link</strong> copies it for you.</p>
         </div>
         <div class="actions">
+            <button data-ref="copyEditBtn" type="button" class="btn-secondary"
+                title="Copy a link that reopens the current template for editing">✏️ Copy Edit Link</button>
             <button data-ref="copyBtn" type="button" class="btn-secondary"
-                title="Generate a private URL with #webhook=... so fellow organizers can auto-import it in one click">
+                title="Copy a private link with the ticked webhooks so fellow organizers can import them in one click">
                 <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
@@ -16,6 +21,8 @@
             </button>
             <button data-ref="addWebhookBtn" type="button" class="btn-secondary">+ Add Webhook</button>
             <button data-ref="clearBtn" type="button" class="btn-danger btn-ghost">Reset</button>
+            <button data-ref="sendAllBtn" type="button" class="btn-primary" disabled
+                title="Post the message to every ticked webhook that has a URL (needs two or more)">➤ Send to All</button>
         </div>
     </div>
 

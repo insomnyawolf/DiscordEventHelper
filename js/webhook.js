@@ -64,11 +64,9 @@ export async function postWebhookPayload(webhookUrl, payload) {
   }
 }
 
-// Posts one payload to every target in parallel; throws if any of them failed.
-export async function postToTargets(targets, payload) {
-  const results = await Promise.allSettled(targets.map(t => postWebhookPayload(t.url, payload)));
-  const failed = results.filter(r => r.status === 'rejected');
-  if (failed.length === 0) return;
-  const reason = failed[0].reason?.message || 'unknown error';
-  throw new Error(targets.length === 1 ? reason : `${failed.length}/${targets.length} failed: ${reason}`);
+// Posts one payload to every URL in parallel. Resolves to one entry per URL, in order:
+// null when it was delivered, the Error when it was not.
+export async function postToTargets(urls, payload) {
+  const results = await Promise.allSettled(urls.map(url => postWebhookPayload(url, payload)));
+  return results.map(r => (r.status === 'fulfilled' ? null : r.reason));
 }

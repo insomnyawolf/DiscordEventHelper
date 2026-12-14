@@ -61,7 +61,6 @@ export default class TemplateSystem extends Component {
       exportBtn: 'export-presets-request',
       importBtn: 'import-presets-request',
       restoreBuiltInsBtn: 'restore-builtins-request',
-      copyLinkBtn: 'copy-edit-link',
     };
     for (const [ref, type] of Object.entries(requests)) {
       dr[ref].addEventListener('click', () => {

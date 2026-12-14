@@ -50,8 +50,23 @@ export default class TimestampEntry extends Component {
         this.DataRef.style.value = val ?? '';
     }
 
+    /** Shows the resolved date/time under a relative slot (hidden for fixed slots or when unresolved). */
     set ComputedDatetimeLocal(val) {
-        this.DataRef.FinalDate.value = val ?? '';
+        const date = val ? new Date(val) : null;
+        const out = this.DataRef.Computed;
+        const show = this.Mode === SlotMode.Relative && date && !isNaN(date);
+        out.hidden = !show;
+        out.textContent = show ? `→ ${date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '';
+        out.title = show ? `Resolves to ${date.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}` : '';
+    }
+
+    /** Flags a label shared with another slot: only the first one would resolve in the template. */
+    set Duplicate(isDuplicate) {
+        const input = this.DataRef.label;
+        input.classList.toggle('is-duplicate', isDuplicate);
+        input.title = isDuplicate
+            ? 'Another timestamp has this label; only the first one is used by {tags}'
+            : 'Label (also the {tag} name used in the template)';
     }
 
     ComponentReady() {

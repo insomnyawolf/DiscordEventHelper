@@ -12,6 +12,15 @@ webhook-row {
     gap: 0.375rem;
   }
 
+  input[data-ref="includeInput"] {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--discord-blurple);
+  }
+
   input {
     margin-top: 0;
     min-width: 0;
@@ -25,6 +34,19 @@ webhook-row {
   input[data-ref="nameInput"] {
     flex: 0 1 5.5rem;
   }
+
+  .status {
+    flex: none;
+    font-weight: 700;
+    color: var(--discord-muted);
+  }
+
+  .status[hidden] {
+    display: none;
+  }
+
+  .status[data-state="ok"] { color: var(--discord-green); }
+  .status[data-state="error"] { color: var(--discord-red); cursor: help; }
 
   button {
     flex: none;

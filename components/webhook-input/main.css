@@ -32,6 +32,18 @@ webhook-input {
     color: var(--discord-text);
   }
 
+  /* Title and the storage note share one line (wrapping on narrow widths). */
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.625rem;
+  }
+
+  .title-row .subtitle {
+    margin: 0;
+  }
+
   .subtitle {
     margin: 0.125rem 0 0;
     font-size: 0.75rem;

@@ -94,7 +94,7 @@ button:hover { background: #1d4ed8; }
     color: var(--discord-red);
   }
   .btn-danger:hover { background: color-mix(in srgb, var(--discord-red) 20%, transparent); }
-  .btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
+  :is(.btn-primary, .btn-secondary, .btn-danger):disabled { opacity: 0.4; cursor: not-allowed; }
 
   .btn-ghost {
     background: transparent;

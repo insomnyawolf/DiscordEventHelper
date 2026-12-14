@@ -120,10 +120,14 @@ export default class TimestampManager extends Component {
     RecomputeAll() {
         const raw = this.Slots.map(s => s.toSlotData());
         recomputeRelativeTimestamps(raw);
+        const labelCounts = new Map();
+        for (const s of raw) {
+            const key = s.label.trim();
+            if (key) labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
+        }
         for (let i = 0; i < this.Slots.length; i++) {
-            if (this.Slots[i].Mode === 'relative') {
-                this.Slots[i].ComputedDatetimeLocal = raw[i].datetimeLocal || '';
-            }
+            this.Slots[i].ComputedDatetimeLocal = raw[i].datetimeLocal || '';
+            this.Slots[i].Duplicate = labelCounts.get(raw[i].label.trim()) > 1;
         }
         this.#emitChange();
     }
