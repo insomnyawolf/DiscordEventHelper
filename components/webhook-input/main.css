@@ -1,4 +1,12 @@
 webhook-input {
+  /* Wide layout: stays pinned to the bottom of the scrolling column so Send is always reachable. */
+  @media (min-width: 1024px) {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex: none;
+  }
+
   .card {
     background: var(--discord-surface);
     border: 1px solid var(--discord-border);
@@ -48,14 +56,8 @@ webhook-input {
     gap: 0.5rem;
   }
 
-  .btn-add-webhook {
-    margin-top: 0.5rem;
-    width: 100%;
-    justify-content: center;
-  }
-
   .tip {
-    margin: 0.5rem 0 0;
+    margin: 0.25rem 0 0;
     font-size: 11px;
     color: var(--discord-faint);
   }

@@ -3,34 +3,34 @@ timestamp-manager-item {
     background: color-mix(in srgb, var(--discord-bg) 60%, transparent);
     border: 1px solid var(--discord-border);
     border-radius: 0.5rem;
-    padding: 0.875rem;
+    padding: 0.625rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .slot-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: 0.5rem;
   }
 
-  .slot-header strong {
-    font-size: 0.875rem;
-    color: var(--discord-text);
+  .slot-top,
+  .slot-mode,
+  [data-ref="RelativeGroup"] {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
   }
 
   .slot-actions {
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    flex: none;
+  }
+
+  .slot-actions button {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
   }
 
   .btn-move {
-    padding: 0.25rem 0.5rem;
     border-radius: 0.375rem;
-    font-size: 0.75rem;
     font-weight: 600;
     background: var(--discord-elevated);
     color: var(--discord-text);
@@ -41,24 +41,50 @@ timestamp-manager-item {
     background: var(--discord-border);
   }
 
-  .row-3 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.5rem;
+  /* Compact controls: no labels above, hints live in the tooltips. */
+  .slot-card input,
+  .slot-card select {
+    margin-top: 0;
+    padding: 0.3125rem 0.5rem;
+    font-size: 0.8125rem;
+    width: auto;
+    min-width: 0;
   }
 
-  [data-ref="RelativeGroup"] {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.5rem;
+  .slot-top input,
+  [data-ref="FixedGroup"] input {
+    flex: 1;
+    width: 100%;
+  }
+
+  [data-ref="Mode"] {
+    flex: 0 0 6rem;
+  }
+
+  [data-ref="style"] {
+    flex: 1;
+  }
+
+  [data-ref="RelativeGroup"] [data-ref="Reference"] {
+    flex: 1;
+  }
+
+  [data-ref="OffsetSignSelect"] {
+    flex: 0 0 3rem;
+  }
+
+  [data-ref="OffsetHours"],
+  [data-ref="OffsetMinutes"] {
+    flex: 0 0 3.5rem;
+  }
+
+  [data-ref="RelativeGroup"] span {
+    font-size: 0.75rem;
+    color: var(--discord-muted);
   }
 
   [data-ref="RelativeGroup"][hidden],
   [data-ref="FixedGroup"][hidden] {
     display: none;
-  }
-
-  [data-ref="RelativeGroup"] .full {
-    grid-column: 1 / -1;
   }
 }

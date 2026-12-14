@@ -55,7 +55,7 @@ export function recomputeRelativeTimestamps(slots) {
 export function formatDiscordTag(slot, globalFormat, styleOverride) {
   const unix = datetimeLocalToUnix(slot?.datetimeLocal);
   if (unix === null) {
-    return `[unset: ${slot?.id || '?'}]`;
+    return `[unset: ${slot?.label || '?'}]`;
   }
   const style = styleOverride || globalFormat || 'f';
   return `<t:${unix}:${style}>`;

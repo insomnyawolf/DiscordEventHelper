@@ -76,6 +76,14 @@ template-system {
     line-height: 1.625;
   }
 
+  /* Single-column layout: the editor grows with its content instead of scrolling inside. */
+  @media (max-width: 1023.98px) {
+    #templateTextarea {
+      field-sizing: content;
+      min-height: 220px;
+    }
+  }
+
   .embed-section {
     margin-top: 1rem;
     padding-top: 0.75rem;

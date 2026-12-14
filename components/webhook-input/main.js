@@ -1,6 +1,7 @@
 import Component from '../component.js';
 import { STORAGE_WEBHOOK_KEY } from '../../js/webhook.js';
 import { debounce } from '../../js/util.js';
+import { confirmAction } from '../../js/confirm.js';
 
 export default class WebhookInput extends Component {
   #saveAndEmit = () => {};
@@ -17,8 +18,11 @@ export default class WebhookInput extends Component {
     window.addEventListener('pagehide', () => this.#saveAndEmit.flush());
 
     this.list.addEventListener('webhook-row-change', () => this.#saveAndEmit());
-    this.list.addEventListener('webhook-row-remove', (e) => {
-      e.target.remove();
+    this.list.addEventListener('webhook-row-remove', async (e) => {
+      const row = e.target;
+      // An empty row has nothing to lose, so it goes without asking.
+      if ((row.Name || row.Url) && !await confirmAction('Remove Webhook', `Remove webhook "${row.Name || 'unnamed'}"?`)) return;
+      row.remove();
       if (this.list.children.length === 0) this.#addRow();
       this.#saveAndEmit();
     });
@@ -38,7 +42,8 @@ export default class WebhookInput extends Component {
       this.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Setup link copied to clipboard!' }, bubbles: true }));
     });
 
-    dr.clearBtn.addEventListener('click', () => {
+    dr.clearBtn.addEventListener('click', async () => {
+      if (this.webhooks.length && !await confirmAction('Reset Webhooks', `Remove all ${this.webhooks.length} webhook(s) from this browser?`)) return;
       this.list.innerHTML = '';
       this.#addRow();
       localStorage.removeItem(STORAGE_WEBHOOK_KEY);

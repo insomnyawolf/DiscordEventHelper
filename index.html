@@ -20,7 +20,7 @@
 </head>
 
 <body
-    class="bg-discord-bg text-discord-text font-sans min-h-screen flex flex-col selection:bg-discord-blurple selection:text-white">
+    class="bg-discord-bg text-discord-text font-sans min-h-screen lg:h-dvh lg:overflow-hidden flex flex-col selection:bg-discord-blurple selection:text-white">
 
     <!-- Toast Notification Container -->
     <div id="toastContainer"
@@ -40,20 +40,20 @@
     <navigation-bar></navigation-bar>
 
     <!-- Main Workspace -->
-    <main class="flex-1 w-full px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+    <main class="flex-1 min-h-0 w-full px-4 py-4 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-4 items-stretch">
 
         <!-- COLUMN 1: Timestamps -->
-        <div class="lg:col-span-4 flex flex-col lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+        <div class="lg:col-span-4 flex flex-col min-h-0">
             <timestamp-manager class="flex-1 min-h-0"></timestamp-manager>
         </div>
 
         <!-- COLUMN 2: Template -->
-        <div class="lg:col-span-4 flex flex-col lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+        <div class="lg:col-span-4 flex flex-col min-h-0">
             <template-system class="flex-1 min-h-0 flex flex-col"></template-system>
         </div>
 
         <!-- COLUMN 3: Live Discord Preview & Webhook Settings -->
-        <div class="lg:col-span-4 lg:sticky lg:top-20 flex flex-col gap-5">
+        <div class="lg:col-span-4 flex flex-col gap-4 min-h-0 lg:overflow-y-auto">
             <live-preview></live-preview>
             <webhook-input></webhook-input>
         </div>

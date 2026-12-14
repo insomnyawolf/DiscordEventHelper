@@ -1,64 +1,46 @@
 <div class="slot-card">
-    <div class="slot-header">
-        <label>Label
-            <input data-ref="label" type="text">
-        </label>
-
-        <label>Style
-            <select data-ref="style">
-                <option value="">Default</option>
-                <option value="F">F — Full</option>
-                <option value="f">f — Short Date &amp; Time</option>
-                <option value="t">t — Short Time</option>
-                <option value="d">d — Short Date</option>
-                <option value="R">R — Relative</option>
-            </select>
-        </label>
+    <div class="slot-top">
+        <input data-ref="label" type="text" placeholder="Label" title="Label (also the {tag} name used in the template)" />
         <div class="slot-actions">
             <button data-ref="InsertTag" type="button" class="btn-primary" title="Insert this timestamp at the cursor in the template">Insert</button>
             <button data-ref="MoveUp" type="button" class="btn-move" title="Move up">↑</button>
             <button data-ref="MoveDown" type="button" class="btn-move" title="Move down">↓</button>
-            <button data-ref="RemoveSlot" type="button" class="btn-danger btn-ghost">Remove</button>
+            <button data-ref="RemoveSlot" type="button" class="btn-danger btn-ghost" title="Remove this timestamp">✕</button>
         </div>
     </div>
 
-    <div class="flex">
-        <label class="flex flex-col gap-1 text-xs text-discord-muted">Mode
-            <select data-ref="Mode" class="!w-21">
-                <option value="fixed">Fixed</option>
-                <option value="relative">Relative</option>
-            </select>
-        </label>
-
-        <!-- Fixed mode -->
-        <label data-ref="FixedGroup" class="flex flex-col gap-1 text-xs text-discord-muted">Date & time
-            <input data-ref="DateTimeInput" type="datetime-local">
-        </label>
-
-        <!-- Relative mode -->
-        <div data-ref="RelativeGroup" class="virtual">
-            <label class="flex flex-col gap-1 text-xs text-discord-muted">From
-                <select data-ref="Reference" class="!w-22"></select>
-            </label>
-
-
-            <label class="flex flex-col gap-1 text-xs text-discord-muted">Dir.
-                <select data-ref="OffsetSignSelect" class="!w-12">
-                    <option value="+1">+</option>
-                    <option value="-1">-</option>
-                </select>
-            </label>
-            <label class="flex flex-col gap-1 text-xs text-discord-muted">Hours
-                <input data-ref="OffsetHours" type="number" min="0" max="99" step="1" class="!w-16">
-            </label>
-            <label class="flex flex-col gap-1 text-xs text-discord-muted">Min
-                <input data-ref="OffsetMinutes" type="number" min="0" max="59" step="1" class="!w-16">
-            </label>
-
-        </div>
-
-        <label class="full" hidden>Result
-            <input data-ref="FinalDate" type="datetime-local" disabled>
-        </label>
+    <div class="slot-mode">
+        <select data-ref="Mode" title="Fixed date, or relative to another timestamp">
+            <option value="fixed">Fixed</option>
+            <option value="relative">Relative</option>
+        </select>
+        <select data-ref="style" title="Display style for this timestamp">
+            <option value="">Default style</option>
+            <option value="F">F — Full</option>
+            <option value="f">f — Short Date &amp; Time</option>
+            <option value="t">t — Short Time</option>
+            <option value="d">d — Short Date</option>
+            <option value="R">R — Relative</option>
+        </select>
     </div>
+
+    <!-- Fixed mode -->
+    <div data-ref="FixedGroup">
+        <input data-ref="DateTimeInput" type="datetime-local" title="Date & time" />
+    </div>
+
+    <!-- Relative mode -->
+    <div data-ref="RelativeGroup">
+        <select data-ref="Reference" title="Relative to"></select>
+        <select data-ref="OffsetSignSelect" title="Before or after">
+            <option value="+1">+</option>
+            <option value="-1">−</option>
+        </select>
+        <input data-ref="OffsetHours" type="number" min="0" max="99" step="1" title="Hours" />
+        <span>h</span>
+        <input data-ref="OffsetMinutes" type="number" min="0" max="59" step="1" title="Minutes" />
+        <span>m</span>
+    </div>
+
+    <input data-ref="FinalDate" type="datetime-local" disabled hidden />
 </div>

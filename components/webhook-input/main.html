@@ -2,7 +2,8 @@
     <div class="header">
         <div>
             <h2>Webhook Connections</h2>
-            <p class="subtitle">Stored strictly in your browser's <code class="discord-inline-code">localStorage</code> — never hardcoded.</p>
+            <p class="subtitle">Stored strictly in your browser's <code class="discord-inline-code">localStorage</code>.</p>
+            <p class="tip">Tip: <strong>Send Link</strong> posts only the edit link; <strong>Copy Edit Link</strong> in the Templates panel copies it for you.</p>
         </div>
         <div class="actions">
             <button data-ref="copyBtn" type="button" class="btn-secondary"
@@ -13,15 +14,10 @@
                 </svg>
                 Copy Setup Link
             </button>
+            <button data-ref="addWebhookBtn" type="button" class="btn-secondary">+ Add Webhook</button>
             <button data-ref="clearBtn" type="button" class="btn-danger btn-ghost">Reset</button>
         </div>
     </div>
 
     <div data-ref="webhookList" class="webhook-list"></div>
-
-    <button data-ref="addWebhookBtn" type="button" class="btn-secondary btn-add-webhook">+ Add Webhook</button>
-
-    <p class="tip">
-        Tip: <strong>Send Link</strong> posts only the edit link; <strong>Copy Edit Link</strong> in the Templates panel copies it for you.
-    </p>
 </section>

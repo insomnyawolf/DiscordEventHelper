@@ -17,14 +17,10 @@ export function renderMessageText(state) {
   let text = state.template || '';
   for (const slot of state.slots) {
     const styledTag = formatDiscordTag(slot, state.globalFormat, slot.style || null);
-    const keys = [slot.label, slot.id].filter(Boolean);
-    for (const key of keys) {
-      text = text.replaceAll('{' + key + '}', styledTag);
-      const overridePattern = new RegExp('\\{' + escapeRegExp(key) + ':([a-zA-Z])\\}', 'g');
-      text = text.replace(overridePattern, function (_, styleCode) {
-        return formatDiscordTag(slot, state.globalFormat, styleCode);
-      });
-    }
+    if (!slot.label) continue;
+    text = text.replaceAll('{' + slot.label + '}', styledTag);
+    const overridePattern = new RegExp('\\{' + escapeRegExp(slot.label) + ':([a-zA-Z])\\}', 'g');
+    text = text.replace(overridePattern, (_, styleCode) => formatDiscordTag(slot, state.globalFormat, styleCode));
   }
   if (state.embedLinks?.length) {
     text = (text ? text + '\n' : '') + state.embedLinks.join('\n');

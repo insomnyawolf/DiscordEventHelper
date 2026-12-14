@@ -4,8 +4,8 @@ export const DEFAULT_PRESETS = [
     name: 'Weekly Group Event',
     template:
       '📅 **Weekly Group Event**\n' +
-      'Check-in: {t1}\n' +
-      'Start: {t2} ({t2:R})\n\n' +
+      'Check-in: {Check-in}\n' +
+      'Start: {Start} ({Start:R})\n\n' +
       'React below if you are joining!',
     globalFormat: 'F',
     embedMode: false,
@@ -21,7 +21,7 @@ export const DEFAULT_PRESETS = [
     name: 'Starting Soon Reminder',
     template:
       '⚡ **Starting Soon!**\n' +
-      'We kick off {t1:R} at {t1:t}.',
+      'We kick off {Kickoff:R} at {Kickoff:t}.',
     globalFormat: 'f',
     embedMode: false,
     embedTitle: 'Starting Soon',
@@ -35,9 +35,9 @@ export const DEFAULT_PRESETS = [
     name: 'Raid Night (Embed)',
     template:
       '**Raid night is on!**\n' +
-      'Gather: {t1:t} ({t1:R})\n' +
-      'Pull: {t2:t}\n' +
-      'Wrap-up: {t3:t}\n\n' +
+      'Gather: {Gather:t} ({Gather:R})\n' +
+      'Pull: {Pull:t}\n' +
+      'Wrap-up: {Wrap-up:t}\n\n' +
       '✅ Accept · ❌ Decline · ❔ Tentative',
     globalFormat: 'F',
     embedMode: true,
@@ -53,9 +53,9 @@ export const DEFAULT_PRESETS = [
     id: 'registration-deadline',
     name: 'Registration Deadline',
     template:
-      '📝 **Registrations close {t1:R}**\n' +
-      'Deadline: {t1:F}\n' +
-      'Event starts: {t2:F}',
+      '📝 **Registrations close {Deadline:R}**\n' +
+      'Deadline: {Deadline:F}\n' +
+      'Event starts: {Event:F}',
     globalFormat: 'f',
     embedMode: true,
     embedTitle: 'Registration Open',

@@ -1,4 +1,5 @@
 import Component from "../component.js";
+import { confirmAction } from "../../js/confirm.js";
 
 export const SlotMode = Object.freeze({
     Fixed: 'fixed',
@@ -6,7 +7,9 @@ export const SlotMode = Object.freeze({
 });
 
 export default class TimestampEntry extends Component {
+    /** Stable internal key (used by "relative to" links); the label is the template tag. */
     SlotID = '';
+    #tag = '';
     ReferenceSlot = undefined;
     Manager = undefined;
 
@@ -20,6 +23,7 @@ export default class TimestampEntry extends Component {
     get Label() { return this.DataRef.label.value; }
     set Label(val) {
         this.DataRef.label.value = val ?? '';
+        this.#tag = this.Label.trim();
     }
 
     get DatetimeLocal() { return this.DataRef.DateTimeInput.value; }
@@ -56,27 +60,26 @@ export default class TimestampEntry extends Component {
         this.FixedGroup = dr.FixedGroup;
         this.ReferenceSelect = dr.Reference;
 
-        dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.SlotID }));
+        dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.#tag }));
         dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
         dr.MoveDown.addEventListener('click', () => this.Manager.MoveSlot(this, 1));
-        dr.RemoveSlot.addEventListener('click', () => this.Remove());
+        dr.RemoveSlot.addEventListener('click', async () => {
+            if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Remove();
+        });
         dr.Mode.addEventListener('change', () => {
             this.Mode = dr.Mode.value;
             this.FillReferenceOptions();
             this.#notifyManager();
         });
 
+        // The label is the tag used in the template; renaming it rewrites the template's tags.
+        // An empty label keeps the previous tag until a new one is typed.
         dr.label.addEventListener('input', () => {
-            const oldId = this.SlotID;
-            const newId = dr.label.value.trim() || oldId;
-            if (newId !== oldId) {
-                this.SlotID = newId;
-                this.dispatchEvent(new CustomEvent('slot-id-change', {
-                    detail: { oldId, newId },
-                    bubbles: true
-                }));
+            const next = this.Label.trim();
+            if (next && next !== this.#tag) {
+                this.Emit('slot-label-change', { oldLabel: this.#tag, newLabel: next });
+                this.#tag = next;
             }
-            dr.Title.textContent = `{${this.SlotID}} — ${dr.label.value || 'UnTitled'}`;
             this.#notifyManager();
         });
 
@@ -115,8 +118,7 @@ export default class TimestampEntry extends Component {
         const refs = this.GetValidReferenceSlots();
 
         const options = refs.map(ref => {
-            const val = ref.Label || ref.SlotID;
-            const opt = new Option(val, val);
+            const opt = new Option(ref.Label || ref.SlotID, ref.SlotID);
             opt.refValue = ref;
             return opt;
         });

@@ -3,6 +3,8 @@ import { resolveSelection, toShareable, parseLinks } from '../../js/presets.js';
 import { renameSlotTag } from '../../js/webhook.js';
 
 const DEFAULT_COLOR = '#5865f2';
+const WIDE_LAYOUT = window.matchMedia('(min-width: 1024px)');
+const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 // Owns the whole preset library (custom presets, hidden built-ins, selection) and the template editor.
 export default class TemplateSystem extends Component {
@@ -38,6 +40,8 @@ export default class TemplateSystem extends Component {
     for (const input of [this.textarea, this.embedTitleInput, this.embedLinksInput]) {
       input.addEventListener('input', emitChange);
     }
+    this.textarea.addEventListener('input', () => this.#fitEditor());
+    WIDE_LAYOUT.addEventListener('change', () => this.#fitEditor());
     this.embedToggle.addEventListener('change', () => {
       this.#syncEmbedFields();
       emitChange();
@@ -80,6 +84,7 @@ export default class TemplateSystem extends Component {
 
   applyData({ template, embedMode, embedTitle, embedColor, embedLinks }) {
     this.textarea.value = template || '';
+    this.#fitEditor();
     this.embedToggle.checked = Boolean(embedMode);
     this.#syncEmbedFields();
     this.embedTitleInput.value = embedTitle || '';
@@ -230,6 +235,14 @@ export default class TemplateSystem extends Component {
     this.embedTitleInput.disabled = !on;
     this.embedColorInput.disabled = !on;
     this.embedPanel.classList.toggle('is-off', !on);
+  }
+
+  // Narrow layout only: size the editor to its content (browsers without `field-sizing` need this).
+  // On the wide layout the editor fills the column, so any inline height is cleared.
+  #fitEditor() {
+    if (AUTO_SIZES_ITSELF && !WIDE_LAYOUT.matches) return;
+    this.textarea.style.height = 'auto';
+    if (!WIDE_LAYOUT.matches) this.textarea.style.height = `${this.textarea.scrollHeight}px`;
   }
 
   #insertAtCursor(text) {

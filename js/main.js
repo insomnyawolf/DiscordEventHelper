@@ -7,6 +7,7 @@ import {
 } from './webhook.js';
 import { buildTemplateEditUrl, loadSavedState } from './share.js';
 import { debounce } from './util.js';
+import { confirmAction } from './confirm.js';
 
 function showToast(message, isError = false) {
   const container = document.getElementById('toastContainer');
@@ -50,7 +51,6 @@ async function init() {
   const templateSystem = document.querySelector('template-system');
   const timestampManager = document.querySelector('timestamp-manager');
   const livePreview = document.querySelector('live-preview');
-  const confirmModal = document.querySelector('confirm-modal');
   const saveModal = document.querySelector('save-template');
   const importInput = document.getElementById('importJsonInput');
 
@@ -103,8 +103,8 @@ async function init() {
   document.addEventListener('toast', (e) => showToast(e.detail.message, e.detail.isError));
   document.addEventListener('webhook-change', (e) => navBar.setWebhookStatus(Boolean(e.detail.url)));
   document.addEventListener('slots-change', sync);
-  document.addEventListener('slot-id-change', (e) => {
-    templateSystem.renameTag(e.detail.oldId, e.detail.newId);
+  document.addEventListener('slot-label-change', (e) => {
+    templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel);
     sync();
   });
   document.addEventListener('template-change', () => sync());
@@ -140,7 +140,7 @@ async function init() {
     const target = templateSystem.getPreset(e.detail.id);
     if (!target) return;
     const kind = templateSystem.isCustom(target.id) ? 'custom' : 'built-in';
-    const ok = await confirmModal.open('Delete Preset', `Delete ${kind} preset "${target.name}"?`);
+    const ok = await confirmAction('Delete Preset', `Delete ${kind} preset "${target.name}"?`);
     if (!ok) return;
     applyPreset(templateSystem.deletePreset(target.id));
     showToast('Preset deleted');

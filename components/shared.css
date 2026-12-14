@@ -36,7 +36,8 @@ button:hover { background: #1d4ed8; }
     color: var(--discord-muted);
   }
 
-  input:not([type="checkbox"]):not([type="color"]),
+  /* :where() keeps this base look at minimal specificity so component rules can refine it */
+  input:where(:not([type="checkbox"]):not([type="color"])),
   select,
   textarea {
     margin-top: 0.25rem;

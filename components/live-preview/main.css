@@ -239,4 +239,22 @@ live-preview {
     width: 0.875rem;
     height: 0.875rem;
   }
+
+  /* Wide layout: the preview is never clipped. It grows to its full height (the column scrolls
+     if needed) and stretches to fill spare space when the message is short. */
+  @media (min-width: 1024px) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+
+    .card {
+      flex: 1;
+    }
+
+    .preview-area {
+      flex: 1;
+      max-height: none;
+      overflow: visible;
+    }
+  }
 }
