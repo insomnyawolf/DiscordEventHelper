@@ -39,7 +39,6 @@ webhook-input {
   .actions button {
     padding: 0.3125rem 0.3125rem;
     font-size: 0.75rem;
-    white-space: nowrap;
   }
 
   .webhook-list {

@@ -81,7 +81,7 @@ timestamp-manager {
   [data-ref="DefaultStylePicker"] label,
   [data-ref="addTimestampBtn"] {
     flex: none;
-    white-space: nowrap;
+    max-width: 100%; /* a longer (e.g. translated) text wraps inside instead of leaving the card */
   }
 
   [data-ref="styleSelect"] {

@@ -59,7 +59,7 @@ webhook-row {
 
   button {
     flex: none;
-    white-space: nowrap;
+    max-width: 100%;
     padding: 0.375rem 0.5rem;
   }
 

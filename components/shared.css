@@ -1,5 +1,9 @@
 [hidden] { display: none !important; }
 
+/* Text that grows (a browser translating the page, a big font) wraps rather than pushing things
+   off the screen; a word too long for its box breaks. */
+button, label, h1, h2 { overflow-wrap: break-word; }
+
 :root {
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --discord-bg: #313338;

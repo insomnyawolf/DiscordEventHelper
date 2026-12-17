@@ -59,7 +59,6 @@ navigation-bar {
     font-weight: 700;
     color: var(--discord-text);
     line-height: 1.25;
-    white-space: nowrap;
   }
 
   .subtitle {
@@ -114,7 +113,8 @@ navigation-bar {
     right: 0;
     top: calc(100% + 0.375rem);
     z-index: 40;
-    min-width: 15rem;
+    min-width: min(15rem, calc(100vw - 1rem));
+    max-width: calc(100vw - 1rem); /* never wider than the window; long (e.g. translated) items wrap */
     padding: 0.375rem;
     background: var(--discord-surface);
     border: 1px solid var(--discord-border);
@@ -153,7 +153,6 @@ navigation-bar {
     gap: 0.375rem;
     padding: 0.125rem 0.625rem;
     border-radius: 9999px;
-    white-space: nowrap;
     font-size: 0.75rem;
     font-weight: 500;
     background: var(--discord-bg);

@@ -27,9 +27,11 @@ timestamp-manager-item {
 
   .slot-actions {
     display: flex;
+    flex-wrap: wrap; /* longer (e.g. translated) button texts wrap instead of leaving the card */
+    justify-content: flex-end;
     align-items: center;
     gap: 0.25rem;
-    flex: none;
+    flex: 0 1 auto;
   }
 
   .slot-actions button {

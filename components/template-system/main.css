@@ -131,7 +131,6 @@ template-system {
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--discord-text);
-    white-space: nowrap;
   }
 
   .checkbox-label input {

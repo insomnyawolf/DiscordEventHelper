@@ -5,7 +5,7 @@ export default class NavigationBar extends Component {
   ComponentReady() {
     const dr = this.DataRef;
     this.#buildExamplesMenu();
-    // Backup/restore are handled in js/main.js, which owns the files.
+    // Backup/restore are handled in js/preset-actions.js, which owns the files.
     dr.exportBtn.addEventListener('click', () => this.Emit('export-presets-request'));
     dr.importBtn.addEventListener('click', () => this.Emit('import-presets-request'));
     // The webhooks live in their own component; js/main.js brings them up.
@@ -33,6 +33,7 @@ export default class NavigationBar extends Component {
     const setOpen = (open) => {
       examplesMenu.hidden = !open;
       examplesBtn.setAttribute('aria-expanded', String(open));
+      if (open) keepOnScreen(examplesMenu);
     };
     examplesBtn.addEventListener('click', () => setOpen(examplesMenu.hidden));
     document.addEventListener('click', (e) => { if (!this.contains(e.target)) setOpen(false); });
@@ -45,4 +46,13 @@ export default class NavigationBar extends Component {
     dr.dot.classList.toggle('ready', hasWebhook);
     dr.text.textContent = hasWebhook ? 'Webhook Ready' : 'No Webhook Set';
   }
+}
+
+/** Slides an open menu sideways so it stays inside the window (its text can grow, e.g. when translated). */
+function keepOnScreen(menu) {
+  menu.style.translate = '';
+  const { left, right } = menu.getBoundingClientRect();
+  const margin = 8;
+  const shift = left < margin ? margin - left : Math.min(0, window.innerWidth - margin - right);
+  if (shift) menu.style.translate = `${shift}px 0`;
 }
