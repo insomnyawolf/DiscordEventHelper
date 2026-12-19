@@ -19,6 +19,15 @@ function fillTags(state, template) {
   return text;
 }
 
+/** The biggest file a webhook accepts (on a server without boosts). */
+export const UPLOAD_LIMIT = 10 * 1024 * 1024;
+
+/** The name an uploaded embed picture is sent under: plain, so `attachment://` can point at it. */
+function uploadName(file) {
+  const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+  return `embed-image.${ext}`;
+}
+
 /** Discord's text limits: the message, the embed's title and text, and everything in the embed together. */
 export const LIMITS = { content: 2000, title: 256, description: 4096, embed: 6000 };
 
@@ -52,7 +61,8 @@ export function limitProblem({ content, embeds: [embed] = [] }) {
  * The JSON body posted to a webhook (and what the preview shows): the main text, plus an embed
  * when one is switched on and has something in it. Empty embed fields are left out.
  * @param {import('./presets.js').PresetContent} state
- * @returns {{ content: string, embeds?: { title?: string, url?: string, description?: string, color: number, image?: { url: string } }[] }}
+ * An uploaded picture (`state.embedFile`) travels in `files` and the embed points at it.
+ * @returns {{ content: string, embeds?: { title?: string, url?: string, description?: string, color: number, image?: { url: string } }[], files?: { name: string, file: File }[] }}
  */
 export function buildWebhookPayload(state) {
   const payload = { content: fillTags(state, state.template) };
@@ -61,7 +71,8 @@ export function buildWebhookPayload(state) {
   const title = (state.embedTitle || '').trim();
   const description = fillTags(state, state.embedDescription);
   const image = (state.embedImage || '').trim();
-  const hasImage = isHttpUrl(image);
+  const upload = state.embedFile ? { name: uploadName(state.embedFile), file: state.embedFile } : null;
+  const hasImage = Boolean(upload) || isHttpUrl(image);
   if (!title && !description.trim() && !hasImage) return payload;
 
   const embed = { color: hexToInt(state.embedColor) ?? DEFAULT_COLOR_INT };
@@ -70,8 +81,9 @@ export function buildWebhookPayload(state) {
   const url = (state.embedUrl || '').trim();
   if (title && isHttpUrl(url)) embed.url = url;
   if (description.trim()) embed.description = description;
-  if (hasImage) embed.image = { url: image };
-  return { ...payload, embeds: [embed] };
+  if (upload) embed.image = { url: `attachment://${upload.name}` };
+  else if (hasImage) embed.image = { url: image };
+  return upload ? { ...payload, embeds: [embed], files: [upload] } : { ...payload, embeds: [embed] };
 }
 
 /**
@@ -95,12 +107,17 @@ function payloadFor(payload, { username, avatarUrl }) {
   return body;
 }
 
-async function postWebhookPayload(webhookUrl, payload) {
-  const res = await fetch(webhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
+async function postWebhookPayload(webhookUrl, { files, ...json }) {
+  // With files the post is a form: the JSON goes in `payload_json`, each file next to it.
+  let body = JSON.stringify(json);
+  let headers = { 'Content-Type': 'application/json' };
+  if (files?.length) {
+    body = new FormData();
+    body.append('payload_json', JSON.stringify({ ...json, attachments: files.map((f, id) => ({ id, filename: f.name })) }));
+    files.forEach((f, i) => body.append(`files[${i}]`, f.file, f.name));
+    headers = {};
+  }
+  const res = await fetch(webhookUrl, { method: 'POST', headers, body });
 
   if (!res.ok) {
     throw new Error('HTTP ' + res.status);

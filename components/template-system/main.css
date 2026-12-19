@@ -94,6 +94,34 @@ template-system {
     color: var(--discord-muted);
   }
 
+  /* Upload instead of a link: the button, then the chosen file's name. */
+  .embed-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .embed-upload button {
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .upload-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  .upload-note {
+    margin: 0;
+    font-size: 11px;
+    color: var(--discord-yellow);
+  }
+
   /* How full the embed is, in Discord's own counting; turns red past a limit. */
   .embed-counts {
     margin: 0;

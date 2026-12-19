@@ -3,7 +3,8 @@ import { toShareable, blankPreset, newPresetId, contentKey, normalizePreset } fr
 import { uniqueName } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
-import { LIMITS } from '../../js/webhook.js';
+import { LIMITS, UPLOAD_LIMIT } from '../../js/webhook.js';
+import { showToast } from '../../js/ui.js';
 
 
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
@@ -11,6 +12,8 @@ import { LIMITS } from '../../js/webhook.js';
 export default class TemplateSystem extends Component {
   #presets = [];
   #statusTimer = 0;
+  /** A picture picked for the embed: kept in memory only, never saved, shared or linked. */
+  #embedFile = null;
 
   ComponentReady() {
     const dr = this.DataRef;
@@ -34,6 +37,20 @@ export default class TemplateSystem extends Component {
       emitChange();
     });
     this.#syncEmbedFields();
+    dr.embedFileBtn.addEventListener('click', () => dr.embedFileInput.click());
+    dr.embedFileInput.addEventListener('change', () => {
+      const file = dr.embedFileInput.files?.[0];
+      dr.embedFileInput.value = ''; // picking the same file again still counts as a change
+      if (!file) return;
+      if (!file.type.startsWith('image/')) return showToast('That file is not a picture.', true);
+      if (file.size > UPLOAD_LIMIT) return showToast(`The picture is too big: webhooks take up to ${UPLOAD_LIMIT / 1024 / 1024} MB.`, true);
+      this.#setEmbedFile(file);
+      emitChange();
+    });
+    dr.embedFileClear.addEventListener('click', () => {
+      this.#setEmbedFile(null);
+      emitChange();
+    });
     dr.embedColorInput.addEventListener('input', () => {
       dr.embedColorHex.textContent = dr.embedColorInput.value.toUpperCase();
       emitChange();
@@ -71,7 +88,20 @@ export default class TemplateSystem extends Component {
       embedColor: dr.embedColorInput.value,
       embedDescription: dr.embedEditor.value,
       embedImage: dr.embedImageInput.value.trim(),
+      embedFile: this.#embedFile,
     };
+  }
+
+  /** Shows the uploaded picture's name (or the link field again when there is none). */
+  #setEmbedFile(file) {
+    const dr = this.DataRef;
+    this.#embedFile = file;
+    dr.embedFileName.textContent = file ? file.name : '';
+    dr.embedFileName.hidden = !file;
+    dr.embedFileClear.hidden = !file;
+    dr.embedFileNote.hidden = !file;
+    dr.embedFileBtn.textContent = file ? '📎 Change' : '📎 Upload picture';
+    dr.embedImageInput.disabled = Boolean(file);
   }
 
   applyData({ template, embedMode, embedTitle, embedUrl, embedColor, embedDescription, embedImage }) {

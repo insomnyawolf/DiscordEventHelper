@@ -53,6 +53,18 @@ export default class LivePreview extends Component {
   }
 
   #embedColor = ''; // '#rrggbb' of the embed being shown, '' when there is none
+  #upload = { file: null, src: '' }; // the uploaded picture being shown, and its local address
+
+  /** What the preview loads for an embed image: an `attachment://` name becomes the picked file itself. */
+  #imageSrc(url, files) {
+    if (!url.startsWith('attachment://')) return url;
+    const file = files?.find(f => `attachment://${f.name}` === url)?.file ?? null;
+    if (file !== this.#upload.file) {
+      if (this.#upload.src) URL.revokeObjectURL(this.#upload.src);
+      this.#upload = { file, src: file ? URL.createObjectURL(file) : '' };
+    }
+    return this.#upload.src;
+  }
 
   /** The avatar is see-through behind a picture; otherwise it takes the embed colour (if any). */
   #paintAvatar() {
@@ -93,7 +105,7 @@ export default class LivePreview extends Component {
       }
       dr.embedDesc.hidden = !embed.description;
       dr.embedDesc.innerHTML = embed.description ? renderDiscordMarkdown(embed.description).html : '';
-      const image = embed.image?.url ?? '';
+      const image = this.#imageSrc(embed.image?.url ?? '', payload.files);
       dr.embedImage.hidden = !image;
       if (image && dr.embedImage.getAttribute('src') !== image) dr.embedImage.src = image;
     }
