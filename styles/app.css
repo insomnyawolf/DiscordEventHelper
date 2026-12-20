@@ -1,8 +1,7 @@
-[hidden] { display: none !important; }
+/* The page-wide styles: colours, a small reset, the page layout and the look every panel shares.
+   Each component's own look lives next to it, in components/<name>/main.css. */
 
-/* Text that grows (a browser translating the page, a big font) wraps rather than pushing things
-   off the screen; a word too long for its box breaks. */
-button, label, h1, h2 { overflow-wrap: break-word; }
+/* ---------- Colours and sizes ---------- */
 
 :root {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -34,32 +33,120 @@ button, label, h1, h2 { overflow-wrap: break-word; }
   :root { --card-pad-x: 0.875rem; }
 }
 
-/* The panels' shared look: card surface, title row and section title. */
-:is(live-preview, template-system, timestamp-manager, webhook-input) {
-  .card {
-    background: var(--discord-surface);
-    border: 1px solid var(--discord-border);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
-  }
+/* ---------- Reset: drop the browser defaults that get in the way ---------- */
 
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 0.875rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--discord-text);
-  }
+*, ::before, ::after {
+  box-sizing: border-box;
+  border: 0 solid;
+  /* Thin, quiet scrollbars everywhere (the columns and the slot list scroll a lot). */
+  scrollbar-width: thin;
+  scrollbar-color: #4a4d55 transparent;
 }
 
-/* Toasts (built in js/ui.js) */
+[hidden] { display: none !important; }
+
+html {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  tab-size: 4;
+  font-family: var(--font-sans);
+}
+
+body, h1, h2, h3, p, pre, figure, blockquote { margin: 0; }
+h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+b, strong { font-weight: bolder; }
+code, pre { font-family: var(--font-mono); font-size: 1em; }
+ol, ul { list-style: none; margin: 0; padding: 0; }
+
+button, input, select, textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+button { background: transparent; border-radius: 6px; cursor: pointer; }
+button:hover { background: #1d4ed8; }
+:disabled { cursor: default; }
+textarea { resize: vertical; }
+[type="search"] { -webkit-appearance: textfield; outline-offset: -2px; }
+::placeholder { opacity: 1; color: #9ca3af; }
+img, svg { display: block; vertical-align: middle; }
+img { max-width: 100%; height: auto; }
+
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
+}
+
+/* Text that grows (a browser translating the page, a big font) wraps rather than pushing things
+   off the screen; a word too long for its box breaks. */
+button, label, h1, h2 { overflow-wrap: break-word; }
+
+::selection { background: var(--discord-blurple); color: #fff; }
+
+/* ---------- The page: top bar, then three columns on wide screens (each scrolls on its own), one below ---------- */
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: #f2f3f5;
+  background-color: var(--discord-input);
+  /* A soft glow behind the workspace instead of a flat fill. */
+  background-image:
+    radial-gradient(1100px 480px at 12% -8%, color-mix(in srgb, var(--discord-blurple) 11%, transparent), transparent 65%),
+    radial-gradient(800px 380px at 100% 0%, color-mix(in srgb, var(--discord-green) 5%, transparent), transparent 65%);
+  background-attachment: fixed;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.column > :is(timestamp-manager, template-system) { flex: 1; min-height: 0; }
+template-system { display: flex; flex-direction: column; }
+
+@media (min-width: 1024px) {
+  body { height: 100dvh; overflow: hidden; }
+  .workspace { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  .column:last-child { overflow-y: auto; }
+}
+
+/* ---------- Toasts (built in js/ui.js) ---------- */
+
+#toastContainer {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 24rem;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  #toastContainer { padding: 0; }
+}
+
 .toast {
   display: flex;
   align-items: center;
@@ -87,18 +174,41 @@ button, label, h1, h2 { overflow-wrap: break-word; }
 
 .toast button:hover { background: rgb(255 255 255 / 0.32); }
 
-/* Thin, quiet scrollbars everywhere (the columns and the slot list scroll a lot). */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #4a4d55 transparent;
+/* ---------- Inline code, as Discord draws it (the top bar, the template hint) ---------- */
+
+.discord-inline-code {
+  background-color: #1e1f22;
+  border: 1px solid #26282c;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
 }
 
-/* A soft glow behind the workspace instead of a flat fill. */
-body {
-  background-image:
-    radial-gradient(1100px 480px at 12% -8%, color-mix(in srgb, var(--discord-blurple) 11%, transparent), transparent 65%),
-    radial-gradient(800px 380px at 100% 0%, color-mix(in srgb, var(--discord-green) 5%, transparent), transparent 65%);
-  background-attachment: fixed;
+/* ---------- The panels' shared look: card surface, title row and section title ---------- */
+
+:is(live-preview, template-system, timestamp-manager, webhook-input) {
+  .card {
+    background: var(--discord-surface);
+    border: 1px solid var(--discord-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--discord-text);
+  }
 }
 
 /* Section titles get a small accent bar (the preview has its live dot, timestamps their arrow). */
@@ -113,16 +223,7 @@ body {
   background: var(--discord-blurple);
 }
 
-button {
-  font: inherit;
-  padding: .5em 1em;
-  border: none;
-  border-radius: 6px;
-  background: #2563eb;
-  color: white;
-  cursor: pointer;
-}
-button:hover { background: #1d4ed8; }
+/* ---------- Controls inside the components: fields, buttons, modals ---------- */
 
 :is(navigation-bar, timezone-picker, tag-editor, webhook-input, webhook-row, live-preview, confirm-modal, save-template, timestamp-manager, timestamp-manager-item, template-system) {
   label {
@@ -137,7 +238,6 @@ button:hover { background: #1d4ed8; }
   textarea {
     margin-top: 0.25rem;
     width: 100%;
-    box-sizing: border-box;
     background: var(--discord-input);
     border: 1px solid var(--discord-border);
     border-radius: 0.5rem;
@@ -200,6 +300,12 @@ button:hover { background: #1d4ed8; }
     border-color: transparent;
   }
 
+  .btn-lg {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
   .subtitle {
     margin: 0.125rem 0 0;
     font-size: 0.75rem;
@@ -236,11 +342,5 @@ button:hover { background: #1d4ed8; }
     display: flex;
     justify-content: flex-end;
     gap: 0.75rem;
-  }
-
-  .btn-lg {
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 500;
   }
 }

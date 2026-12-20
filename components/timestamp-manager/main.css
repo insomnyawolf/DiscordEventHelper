@@ -1,4 +1,41 @@
 timestamp-manager {
+  details {
+    padding: var(--card-pad-y) var(--card-pad-x);
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .arrow {
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+    transition: transform 150ms;
+  }
+
+  details[open] .arrow {
+    transform: rotate(90deg);
+  }
+
+  .section-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #fff;
+  }
+
+  [data-ref="TimestampList"] {
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
   .header {
     flex-wrap: wrap;
     gap: 0.75rem;
@@ -71,6 +108,14 @@ timestamp-manager {
 
   [data-ref="DefaultStylePicker"] {
     display: contents;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  [data-ref="DefaultStylePicker"] label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   details:not([open]) [data-ref="DefaultStylePicker"] > * {
@@ -86,5 +131,8 @@ timestamp-manager {
 
   [data-ref="styleSelect"] {
     width: auto;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
   }
 }

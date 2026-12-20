@@ -1,14 +1,12 @@
-<details class="group bg-discord-surface border border-discord-border rounded-2xl px-[var(--card-pad-x)] py-[var(--card-pad-y)] shadow-[0_8px_20px_-10px_rgb(0_0_0/0.55)]" open>
-  <summary class="flex items-center gap-3 cursor-pointer select-none">
-    <span class="text-discord-muted text-xs transition-transform group-open:rotate-90">▶</span>
-    <span class="section-title text-sm font-bold uppercase tracking-wider text-white">Timestamps</span>
+<details class="card" open>
+  <summary>
+    <span class="arrow">▶</span>
+    <span class="section-title">Timestamps</span>
 
-    <div data-ref="DefaultStylePicker"
-         class="text-xs text-discord-muted">
-      <label class="flex items-center gap-2">
+    <div data-ref="DefaultStylePicker">
+      <label>
         Style:
-        <select data-ref="styleSelect" title="Default style for timestamps without their own"
-          class="bg-discord-input border border-discord-border rounded-md px-2 py-1 text-xs text-white">
+        <select data-ref="styleSelect" title="Default style for timestamps without their own">
           <option value="F">F — Full Date &amp; Time</option>
           <option value="f" selected>f — Short Date &amp; Time</option>
           <option value="t">t — Short Time Only</option>
@@ -25,5 +23,5 @@
     </div>
   </summary>
 
-  <div data-ref="TimestampList" class="mt-4 flex flex-col gap-3"></div>
+  <div data-ref="TimestampList"></div>
 </details>

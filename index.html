@@ -1,52 +1,45 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
-    
-    <head>
-        <meta charset="UTF-8" />
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Discord Event Poster — Organizer Tool</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./styles/tailwind.js"></script>
-    <link rel="stylesheet" type="text/css" href="./styles/discord.css">
-    <link rel="stylesheet" type="text/css" href="./components/shared.css">
+    <link rel="stylesheet" href="./styles/app.css">
 </head>
 
-<body
-    class="bg-discord-bg text-discord-text font-sans min-h-screen lg:h-dvh lg:overflow-hidden flex flex-col selection:bg-discord-blurple selection:text-white">
+<body>
 
     <!-- Toast Notification Container -->
-    <div id="toastContainer" role="status" aria-live="polite"
-        class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <div id="toastContainer" role="status" aria-live="polite"></div>
 
     <!-- Confirmation Modal (Replaces native confirm()) -->
     <confirm-modal></confirm-modal>
-
 
     <!-- Save / Rename Custom Template Modal -->
     <save-template></save-template>
 
     <!-- Hidden File Input for JSON Template Import -->
-    <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+    <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
 
     <!-- Top Navigation Header -->
     <navigation-bar></navigation-bar>
 
     <!-- Main Workspace -->
-    <main class="flex-1 min-h-0 w-full px-4 py-4 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-4 items-stretch">
+    <main class="workspace">
 
         <!-- COLUMN 1: Timestamps -->
-        <div class="lg:col-span-4 flex flex-col min-h-0">
-            <timestamp-manager class="flex-1 min-h-0"></timestamp-manager>
+        <div class="column">
+            <timestamp-manager></timestamp-manager>
         </div>
 
         <!-- COLUMN 2: Template -->
-        <div class="lg:col-span-4 flex flex-col min-h-0">
-            <template-system class="flex-1 min-h-0 flex flex-col"></template-system>
+        <div class="column">
+            <template-system></template-system>
         </div>
 
         <!-- COLUMN 3: Live Discord Preview & Webhooks -->
-        <div class="lg:col-span-4 flex flex-col gap-4 min-h-0 lg:overflow-y-auto">
+        <div class="column">
             <live-preview></live-preview>
             <!-- Last step: one line under the preview on wide screens, opens over it on hover/focus -->
             <webhook-input></webhook-input>

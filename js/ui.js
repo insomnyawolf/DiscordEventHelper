@@ -2,7 +2,7 @@
 
 /**
  * Shows a toast. `action` ({ label, onClick }) adds a button and keeps the toast up a bit longer.
- * Looks live in components/shared.css (.toast).
+ * Looks live in styles/app.css (.toast).
  */
 export function showToast(message, isError = false, action = null) {
   const container = document.getElementById('toastContainer');
