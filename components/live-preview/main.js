@@ -2,7 +2,6 @@ import Component from '../component.js';
 import { limitProblem, LIMITS } from '../../js/webhook.js';
 import { renderDiscordMarkdown, imagesHtml } from '../../js/discord-markdown.js';
 import { copyText } from '../../js/ui.js';
-import { isHttpUrl } from '../../js/util.js';
 
 export default class LivePreview extends Component {
   ComponentReady() {
@@ -43,16 +42,11 @@ export default class LivePreview extends Component {
   setIdentity(identity) {
     const dr = this.DataRef;
     const name = identity?.name || 'Event Organizer';
-    const picture = isHttpUrl(identity?.avatarUrl) ? identity.avatarUrl : '';
     dr.botName.textContent = name;
-    dr.avatarLetter.textContent = identity ? name.charAt(0).toUpperCase() : 'BOT';
-    dr.avatarLetter.hidden = Boolean(picture);
-    dr.avatarImg.hidden = !picture;
-    if (picture && dr.avatarImg.getAttribute('src') !== picture) dr.avatarImg.src = picture;
-    this.#paintAvatar();
+    dr.avatar.Letter = identity ? name.charAt(0).toUpperCase() : 'BOT';
+    dr.avatar.Src = identity?.avatarUrl;
   }
 
-  #embedColor = ''; // '#rrggbb' of the embed being shown, '' when there is none
   #upload = { file: null, src: '' }; // the uploaded picture being shown, and its local address
 
   /** What the preview loads for an embed image: an `attachment://` name becomes the picked file itself. */
@@ -66,12 +60,6 @@ export default class LivePreview extends Component {
     return this.#upload.src;
   }
 
-  /** The avatar is see-through behind a picture; otherwise it takes the embed colour (if any). */
-  #paintAvatar() {
-    const dr = this.DataRef;
-    dr.avatar.style.background = !dr.avatarImg.hidden ? 'transparent' : this.#embedColor;
-  }
-
   /** @param {ReturnType<typeof buildWebhookPayload>} payload exactly what would be posted, fallbacks (color) included */
   updatePreview(payload) {
     const dr = this.DataRef;
@@ -82,14 +70,15 @@ export default class LivePreview extends Component {
     dr.plainContainer.hidden = !payload.content.trim();
     dr.plainContainer.innerHTML = main.html + imagesHtml(main.images);
 
-    this.#embedColor = embed ? `#${embed.color.toString(16).padStart(6, '0')}` : '';
-    this.#paintAvatar();
+    // The avatar's letter circle takes the embed colour (if any).
+    const color = embed ? `#${embed.color.toString(16).padStart(6, '0')}` : '';
+    dr.avatar.style.setProperty('--avatar-bg', color || null);
 
     dr.embedContainer.hidden = !embed;
     if (embed) {
-      dr.embedContainer.style.borderLeftColor = this.#embedColor;
+      dr.embedContainer.style.borderLeftColor = color;
       // With a picture the card is see-through; without one it is tinted with the embed colour.
-      dr.embedContainer.style.background = embed.image ? 'transparent' : `${this.#embedColor}26`;
+      dr.embedContainer.style.background = embed.image ? 'transparent' : `${color}26`;
       dr.embedTitle.hidden = !embed.title;
       dr.embedTitle.replaceChildren();
       if (embed.url) {

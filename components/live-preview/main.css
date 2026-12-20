@@ -69,23 +69,8 @@ live-preview {
   .bot-avatar {
     width: 2.5rem;
     height: 2.5rem;
-    border-radius: 9999px;
-    background: var(--discord-blurple);
-    display: flex;
-    align-items: center;
-    justify-content: center;
     color: var(--discord-text);
-    font-weight: 700;
     font-size: 0.875rem;
-    flex-shrink: 0;
-    user-select: none;
-    overflow: hidden;
-  }
-
-  .bot-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
 
   .msg-body {

@@ -1,3 +1,5 @@
+import { debounce } from './util.js';
+
 export const STORAGE_WEBHOOK_KEY = 'dc_event_poster_webhook_v1';
 export const STORAGE_STATE_KEY = 'dc_event_poster_state_v1';
 
@@ -26,22 +28,56 @@ export function writeJSON(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+/** Same content, compared as JSON. */
+const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 /**
- * Calls handler(value) when another tab changes localStorage[key]. `value` is the parsed new
- * value (null when the key was removed); corrupt entries are ignored.
+ * One localStorage entry this tab saves in the background and other tabs may change.
+ * `save()` schedules a write of `read()` once edits settle (and on the way out of the page); nothing is
+ * written, and no other tab woken, when it is the `same` as what storage already holds.
+ * `onRemote(handler)` hears another tab's change: handler(value, pending), where `value` is the parsed
+ * new value (null when the key was removed; corrupt entries are ignored) and `pending` is true while
+ * an edit made here has not been written yet.
  * @param {string} key
- * @param {(value: any) => void} handler
- * @returns {void}
+ * @param {object} options
+ * @param {() => any} options.read what to store
+ * @param {any} [options.initial] what storage holds now (default: read from it)
+ * @param {(a: any, b: any) => boolean} [options.same] whether two values need no write (default: same JSON)
+ * @param {() => void} [options.onSave] runs after every scheduled save, written or not
+ * @param {number} [options.delay] ms of quiet before saving
  */
-export function onRemoteChange(key, handler) {
+export function createStore(key, { read, initial = readJSON(key), same = sameJSON, onSave, delay = 300 }) {
+  let stored = initial; // what localStorage holds, as far as this tab knows
+  let pending = false;
+  const handlers = [];
+
+  const write = debounce(() => {
+    pending = false;
+    const value = read();
+    if (!same(value, stored)) {
+      writeJSON(key, value);
+      stored = value;
+    }
+    onSave?.();
+  }, delay);
+  window.addEventListener('pagehide', write.flush);
+
   window.addEventListener('storage', (e) => {
     if (e.key !== key) return;
-    let value;
     try {
-      value = e.newValue === null ? null : JSON.parse(e.newValue);
+      stored = e.newValue === null ? null : JSON.parse(e.newValue);
     } catch {
       return; // corrupt entry: ignore
     }
-    handler(value);
+    for (const handler of handlers) handler(stored, pending);
   });
+
+  return {
+    save() {
+      pending = true;
+      write();
+    },
+    /** @param {(value: any, pending: boolean) => void} handler */
+    onRemote(handler) { handlers.push(handler); },
+  };
 }

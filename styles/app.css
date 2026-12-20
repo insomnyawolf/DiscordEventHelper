@@ -194,6 +194,18 @@ body {
   box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.6);
 }
 
+/* A menu opened as a popover: drawn above everything, just under the button it is anchored to
+   (each menu names its button with position-anchor and picks an edge), flipped sideways when it would
+   leave the window. :where keeps it weaker than those per-menu rules. */
+:where(.menu[popover]) {
+  position: fixed;
+  inset: auto;
+  top: anchor(bottom);
+  margin: 6px 0 0;
+  max-width: calc(100vw - 1rem);
+  position-try-fallbacks: flip-inline;
+}
+
 .menu-title {
   padding: 0.25rem 0.625rem 0.375rem;
   font-size: 11px;

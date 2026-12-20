@@ -7,13 +7,21 @@ import { DEFAULT_FORMAT } from "../../js/defaults.js";
 import { cloneSlots } from "../../js/presets.js";
 
 export default class TimestampManager extends Component {
-    /** @type {Slot[]} */
-    Slots = [];
+    /** @returns {Slot[]} the slots, in list order (the list itself is the only record of them) */
+    get Slots() {
+        return /** @type {Slot[]} */ ([...this.DataRef.TimestampList.children]);
+    }
 
     ComponentReady() {
         const dr = this.DataRef;
 
         dr.addTimestampBtn.addEventListener('click', () => this.AddSlot());
+        // What the slots ask of the list they are in.
+        const list = dr.TimestampList;
+        list.addEventListener('slot-edit', () => this.RecomputeAll());
+        list.addEventListener('slot-move', (e) => this.MoveSlot(e.target, e.detail.delta));
+        list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
+        list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
         dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
 
         // Using the select shouldn't open/close the section
@@ -55,16 +63,14 @@ export default class TimestampManager extends Component {
 
     /** Builds a slot at the end of the list (defaults for anything `initialData` lacks); no recompute, no event. */
     #createSlot(initialData = null) {
-        const newId = initialData?.id || this.GetNextSlotId(this.Slots);
-        const lastSlot = this.Slots[this.Slots.length - 1];
+        const slots = this.Slots;
+        const newId = initialData?.id || this.GetNextSlotId(slots);
+        const lastSlot = slots.at(-1);
 
         /** @type {Slot} */
         const item = document.createElement('timestamp-manager-item');
         item.SlotID = newId;
-        item.Manager = this;
-
         this.DataRef.TimestampList.appendChild(item);
-        this.Slots.push(item);
 
         item.Label = initialData?.label || ('Slot ' + newId.toUpperCase());
         item.Style = initialData?.style || '';
@@ -75,7 +81,7 @@ export default class TimestampManager extends Component {
         item.Mode = mode;
 
         if (initialData?.refId) {
-            item.ReferenceSlot = this.Slots.find(s => s.SlotID === initialData.refId);
+            item.ReferenceSlot = slots.find(s => s.SlotID === initialData.refId);
         } else if (mode === 'relative' && lastSlot) {
             item.ReferenceSlot = lastSlot;
         }
@@ -87,9 +93,7 @@ export default class TimestampManager extends Component {
         const taken = new Set(this.Slots.map(s => s.Label.trim()));
         const base = source.Label.trim().replace(/\s*\(\d+\)$/, '') || 'Slot';
         const copy = this.#createSlot({ ...source.toSlotData(), id: undefined, label: uniqueName(base, name => taken.has(name)) });
-        this.Slots.splice(this.Slots.indexOf(copy), 1);
-        this.Slots.splice(this.Slots.indexOf(source) + 1, 0, copy);
-        this.DataRef.TimestampList.replaceChildren(...this.Slots);
+        source.after(copy);
         copy.FillReferenceOptions();
         this.RecomputeAll();
 
@@ -100,8 +104,7 @@ export default class TimestampManager extends Component {
 
     /** @param {Slot} Slot */
     RemoveSlot(Slot) {
-        this.Slots = this.Slots.filter(i => i !== Slot);
-
+        Slot.remove();
         for (const s of this.Slots) {
             if (s.ReferenceSlot === Slot) {
                 s.Mode = 'fixed';
@@ -117,26 +120,22 @@ export default class TimestampManager extends Component {
      * @param {number} delta
      */
     MoveSlot(slot, delta) {
-        const idx = this.Slots.indexOf(slot);
-        const targetIdx = idx + delta;
-        if (idx === -1 || targetIdx < 0 || targetIdx >= this.Slots.length) return;
-
-        [this.Slots[idx], this.Slots[targetIdx]] = [this.Slots[targetIdx], this.Slots[idx]];
-        this.DataRef.TimestampList.replaceChildren(...this.Slots);
+        if (delta < 0) slot.previousElementSibling?.before(slot);
+        else slot.nextElementSibling?.after(slot);
         this.RecomputeAll();
     }
 
     /** Replaces all slots. Loading is silent: no `slots-change` fires, so the caller syncs afterwards. */
     setSlots(slotsData) {
         this.DataRef.TimestampList.replaceChildren();
-        this.Slots = [];
         for (const data of slotsData) {
             this.#createSlot(data);
         }
         // Second pass, now that every slot exists: a slot can be relative to one further down the list.
+        const slots = this.Slots;
         slotsData.forEach((data, i) => {
-            const item = this.Slots[i];
-            if (data.refId) item.ReferenceSlot = this.Slots.find(s => s.SlotID === data.refId);
+            const item = slots[i];
+            if (data.refId) item.ReferenceSlot = slots.find(s => s.SlotID === data.refId);
             item.FillReferenceOptions();
         });
         this.#refresh();
@@ -163,6 +162,7 @@ export default class TimestampManager extends Component {
 
     // Each slot shows its resolved time, and whether another slot has the same label.
     #refresh() {
+        const items = this.Slots;
         const slots = this.getSlots();
         const labelCounts = new Map();
         for (const s of slots) {
@@ -170,8 +170,8 @@ export default class TimestampManager extends Component {
             if (key) labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
         }
         slots.forEach((s, i) => {
-            this.Slots[i].ComputedTime = s.utc || '';
-            this.Slots[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
+            items[i].ComputedTime = s.utc || '';
+            items[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
         });
     }
 }

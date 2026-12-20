@@ -25,7 +25,6 @@ export default class TimestampEntry extends Component {
     SlotID = '';
     #tag = '';
     ReferenceSlot = undefined;
-    Manager = undefined;
 
     get Mode() { return this.DataRef.Mode.value; }
     set Mode(value) {
@@ -62,10 +61,15 @@ export default class TimestampEntry extends Component {
         const { OffsetDays: days, OffsetHours: hours, OffsetMinutes: mins } = this.DataRef;
         const [d, h, m] = [days, hours, mins].map(el => parseInt(el.value, 10));
         if ([d, h, m].every(n => Number.isNaN(n) || n >= 0) && !(h >= 24) && !(m >= 60) && !(d > 999)) return; // nothing to carry (also while a field is being retyped)
-        const total = Math.min(Math.max(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0), 999 * 1440 + 1439);
-        days.value = String(Math.floor(total / 1440));
-        hours.value = String(Math.floor(total % 1440 / 60));
-        mins.value = String(total % 60);
+        this.#writeOffset(Math.min(Math.max(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0), 999 * 1440 + 1439));
+    }
+
+    /** Splits a non-negative number of minutes into the days / hours / minutes fields. */
+    #writeOffset(total) {
+        const dr = this.DataRef;
+        dr.OffsetDays.value = String(Math.floor(total / 1440));
+        dr.OffsetHours.value = String(Math.floor(total % 1440 / 60));
+        dr.OffsetMinutes.value = String(total % 60);
     }
 
     get OffsetMinutes() {
@@ -79,11 +83,8 @@ export default class TimestampEntry extends Component {
     set OffsetMinutes(total) {
         const dr = this.DataRef;
         const num = Number(total) || 0;
-        const abs = Math.abs(num);
         dr.OffsetSignSelect.value = num < 0 ? '-1' : '+1';
-        dr.OffsetDays.value = String(Math.floor(abs / 1440));
-        dr.OffsetHours.value = String(Math.floor(abs % 1440 / 60));
-        dr.OffsetMinutes.value = String(abs % 60);
+        this.#writeOffset(Math.abs(num));
     }
 
     get Style() { return this.DataRef.style.value; }
@@ -101,9 +102,10 @@ export default class TimestampEntry extends Component {
         const { Computed, LocalHint } = this.DataRef;
         const relative = this.Mode === SlotMode.Relative;
 
-        Computed.hidden = !(relative && valid);
-        Computed.textContent = relative && valid ? `→ ${formatWhen(date, 'short')}` : '';
-        Computed.title = relative && valid ? `Resolves to ${formatWhen(date, 'full')}` : '';
+        const show = relative && valid;
+        Computed.hidden = !show;
+        Computed.textContent = show ? `→ ${formatWhen(date, 'short')}` : '';
+        Computed.title = show ? `Resolves to ${formatWhen(date, 'full')}` : '';
 
         const echo = !relative && valid && !isLocalZone();
         LocalHint.hidden = !echo;
@@ -123,11 +125,12 @@ export default class TimestampEntry extends Component {
         const dr = this.DataRef;
 
         dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.#tag }));
-        dr.MoveUp.addEventListener('click', () => this.Manager.MoveSlot(this, -1));
-        dr.MoveDown.addEventListener('click', () => this.Manager.MoveSlot(this, 1));
-        dr.DuplicateSlot.addEventListener('click', () => this.Manager.DuplicateSlot(this));
+        // The list itself belongs to <timestamp-manager>, which answers these.
+        dr.MoveUp.addEventListener('click', () => this.Emit('slot-move', { delta: -1 }));
+        dr.MoveDown.addEventListener('click', () => this.Emit('slot-move', { delta: 1 }));
+        dr.DuplicateSlot.addEventListener('click', () => this.Emit('slot-duplicate'));
         dr.RemoveSlot.addEventListener('click', async () => {
-            if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Remove();
+            if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Emit('slot-remove');
         });
         dr.Mode.addEventListener('change', () => {
             this.Mode = dr.Mode.value;
@@ -168,15 +171,11 @@ export default class TimestampEntry extends Component {
         });
     }
 
-    Remove() {
-        this.Manager.RemoveSlot(this);
-        this.remove();
-    }
-
+    /** Offers every other slot in the list as the one this slot is relative to. */
     FillReferenceOptions() {
         const refSelect = this.DataRef.Reference;
         const currentId = this.ReferenceSlot?.SlotID || refSelect.value;
-        const refs = this.Manager.Slots.filter(i => i !== this);
+        const refs = [...(this.parentElement?.children ?? [])].filter(i => i !== this);
 
         const options = refs.map(ref => {
             const opt = new Option(ref.Label || ref.SlotID, ref.SlotID);
@@ -185,15 +184,8 @@ export default class TimestampEntry extends Component {
         });
 
         refSelect.replaceChildren(...options);
-        if (currentId && refs.some(r => r.SlotID === currentId)) {
-            refSelect.value = currentId;
-            this.ReferenceSlot = refs.find(r => r.SlotID === currentId);
-        } else if (refs.length > 0) {
-            refSelect.selectedIndex = 0;
-            this.ReferenceSlot = refs[0];
-        } else {
-            this.ReferenceSlot = undefined;
-        }
+        this.ReferenceSlot = refs.find(r => r.SlotID === currentId) ?? refs[0];
+        refSelect.value = this.ReferenceSlot?.SlotID ?? '';
     }
 
     toSlotData() {
@@ -209,6 +201,6 @@ export default class TimestampEntry extends Component {
     }
 
     #notifyManager() {
-        this.Manager.RecomputeAll();
+        this.Emit('slot-edit');
     }
 }

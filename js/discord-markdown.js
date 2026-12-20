@@ -1,6 +1,7 @@
 import { formatAsDiscord } from './timestamps.js';
 import { STYLE_LETTERS } from './tags.js';
 import { DEFAULT_FORMAT } from './defaults.js';
+import { isHttpUrl } from './util.js';
 
 // Turns a Discord message into safe HTML, the way Discord shows it: code blocks, headings, small text,
 // quotes, lists, links, spoilers, mentions, timestamps and the usual bold / italic / underline / strike.
@@ -126,7 +127,7 @@ export function renderDiscordMarkdown(text) {
     .trim();
   if (!src) return { html: '', images };
   // A message that is nothing but one picture link shows just the picture; Discord hides the link text.
-  if (/^https?:\/\/\S+$/.test(src) && isImageUrl(src)) return { html: '', images: [src] };
+  if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [src] };
 
   const out = [];
   let kind = null; // what the lines being collected become: 'p' | 'quote' | 'list'

@@ -1,4 +1,3 @@
-import { STORAGE_STATE_KEY, onRemoteChange } from './storage.js';
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 
@@ -8,12 +7,12 @@ import { showToast } from './ui.js';
  * page until one version is chosen; saves that arrive meanwhile are merged once it is answered.
  * @param {object} deps
  * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
+ * @param {ReturnType<typeof import('./storage.js').createStore>} deps.library the stored preset library
  * @param {(preset: import('./presets.js').Preset) => void} deps.applyPreset loads a preset into the editor
  * @param {() => void} deps.sync pushes the editor state to the preview and the library
- * @param {() => void} deps.persist schedules a write to localStorage
  * @returns {void}
  */
-export function syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persist }) {
+export function syncLibraryAcrossTabs({ templateSystem, library, applyPreset, sync }) {
   let resolvingConflict = false;
   let queuedRemote = null;
 
@@ -45,10 +44,10 @@ export function syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persi
           sync();
         }
       } else if (needsWrite) {
-        persist();
+        library.save();
       }
     }
   };
 
-  onRemoteChange(STORAGE_STATE_KEY, (remote) => remote && merge(remote));
+  library.onRemote((remote) => remote && merge(remote));
 }

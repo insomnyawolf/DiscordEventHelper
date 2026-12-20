@@ -2,6 +2,7 @@ import { load } from './define.js';
 
 // Every component folder under components/.
 const COMPONENTS = [
+  'avatar-badge',
   'webhook-row',
   'tag-editor',
   'webhook-input',

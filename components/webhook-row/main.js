@@ -37,6 +37,14 @@ export default class WebhookRow extends Component {
   get Included() { return this.DataRef.includeInput.checked; }
   set Included(val) { this.DataRef.includeInput.checked = val !== false; }
 
+  /** Everything stored about this webhook (see StoredWebhook in webhook-input). */
+  get Data() {
+    return { id: this.Id, name: this.Name, url: this.Url, included: this.Included, username: this.Username, avatarUrl: this.AvatarUrl };
+  }
+  set Data({ id, name, url, included, username, avatarUrl }) {
+    Object.assign(this, { Id: id, Name: name, Url: url, Included: included, Username: username, AvatarUrl: avatarUrl });
+  }
+
   /** True when the last send to this webhook failed (and the URL hasn't been edited since). */
   get Failed() { return this.DataRef.status.dataset.state === 'error'; }
 
@@ -73,10 +81,8 @@ export default class WebhookRow extends Component {
 
     dr.previewName.textContent = name || this.Name || 'Webhook';
     dr.previewName.classList.toggle('default', !name);
-    dr.avatarFallback.textContent = (name || this.Name || '?').charAt(0).toUpperCase();
-    dr.avatarImg.hidden = !validAvatar;
-    dr.avatarFallback.hidden = validAvatar;
-    if (validAvatar && dr.avatarImg.getAttribute('src') !== avatar) dr.avatarImg.src = avatar;
+    dr.avatar.Letter = (name || this.Name || '?').charAt(0).toUpperCase();
+    dr.avatar.Src = avatar;
 
     dr.avatarInput.classList.toggle('invalid', Boolean(avatar) && !validAvatar);
     // Discord answers 400 to these; say so before the send fails.
@@ -94,13 +100,9 @@ export default class WebhookRow extends Component {
         changed();
       });
     }
-    // A picture that cannot load falls back to the letter, so the preview never shows a broken image.
-    dr.avatarImg.addEventListener('error', () => {
-      dr.avatarImg.hidden = true;
-      dr.avatarFallback.hidden = false;
-      dr.avatarInput.classList.add('invalid');
-    });
-    dr.avatarImg.addEventListener('load', () => dr.avatarInput.classList.remove('invalid'));
+    // A picture that cannot load shows as the letter; flag its URL.
+    dr.avatar.addEventListener('avatar-error', () => dr.avatarInput.classList.add('invalid'));
+    dr.avatar.addEventListener('avatar-load', () => dr.avatarInput.classList.remove('invalid'));
     dr.identityBtn.addEventListener('click', () => { this.Expanded = dr.identity.hidden; });
     this.#refreshIdentity();
     this.#markUrl();

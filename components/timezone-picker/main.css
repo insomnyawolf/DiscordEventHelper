@@ -28,16 +28,10 @@ timezone-picker {
     color: var(--discord-orange);
   }
 
-  /* The menu's look is the shared .menu (styles/app.css). */
+  /* The menu's look and placement are the shared .menu (styles/app.css). */
   .tz-menu {
-    /* Under the button; flipped to its other edge when it would leave the window. */
-    position: fixed;
     position-anchor: --tz-button;
-    inset: auto;
-    top: anchor(bottom);
     left: anchor(left);
-    margin: 6px 0 0;
-    position-try-fallbacks: flip-inline;
     width: 17rem;
     font-size: 0.8125rem;
     font-weight: 400;

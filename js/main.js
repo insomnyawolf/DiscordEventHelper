@@ -1,7 +1,6 @@
 import { normalizePreset } from './presets.js';
-import { STORAGE_STATE_KEY, writeJSON, onRemoteChange } from './storage.js';
+import { STORAGE_STATE_KEY, createStore } from './storage.js';
 import { loadSavedState } from './share.js';
-import { debounce } from './util.js';
 import { showToast } from './ui.js';
 import { syncLibraryAcrossTabs } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
@@ -30,17 +29,13 @@ async function init() {
   // things settle, and on the way out). TemplateSystem replaces its preset list whenever anything
   // in it changes, so the same list and selection as in storage means there is nothing to write
   // (and no other tab to wake up).
-  let stored = saved; // what localStorage holds, as far as this tab knows
-  onRemoteChange(STORAGE_STATE_KEY, (remote) => { stored = remote; });
-  const persist = debounce(() => {
-    const library = templateSystem.persistable;
-    if (library.customPresets !== stored?.customPresets || library.selectedPresetId !== stored?.selectedPresetId) {
-      writeJSON(STORAGE_STATE_KEY, { ...library, savedAt: Date.now() });
-      stored = library;
-    }
-    templateSystem.setSaveStatus('saved');
-  }, 300);
-  window.addEventListener('pagehide', persist.flush);
+  const library = createStore(STORAGE_STATE_KEY, {
+    read: () => ({ ...templateSystem.persistable, savedAt: Date.now() }),
+    initial: saved,
+    same: (a, b) => a.customPresets === b?.customPresets && a.selectedPresetId === b?.selectedPresetId,
+    onSave: () => templateSystem.setSaveStatus('saved'),
+  });
+  const persist = library.save;
 
   const sync = () => {
     const state = getCurrentState();
@@ -72,24 +67,24 @@ async function init() {
     }
   }
   if (saved?.linkProblem) showToast(saved.linkProblem, true);
-  navBar.setWebhookStatus(Boolean(webhookInput.value));
-  livePreview.setIdentity(webhookInput.previewIdentity);
+  const showWebhooks = () => {
+    navBar.setWebhookStatus(webhookInput.webhooks.length > 0);
+    livePreview.setIdentity(webhookInput.previewIdentity);
+  };
+  showWebhooks();
   applyPreset(initial);
 
   // Editor + slot events
   document.addEventListener('timezone-change', () => timestampManager.RefreshZone());
   document.addEventListener('show-webhooks-request', () => webhookInput.Reveal());
-  document.addEventListener('webhook-change', (e) => {
-    navBar.setWebhookStatus(Boolean(e.detail.url));
-    livePreview.setIdentity(webhookInput.previewIdentity);
-  });
+  document.addEventListener('webhook-change', showWebhooks);
   document.addEventListener('slots-change', sync);
   // No sync here: the slot announces `slots-change` right after this.
   document.addEventListener('slot-label-change', (e) => templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel));
   document.addEventListener('template-change', sync);
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
-  syncLibraryAcrossTabs({ templateSystem, applyPreset, sync, persist });
+  syncLibraryAcrossTabs({ templateSystem, library, applyPreset, sync });
 
   setupPresetActions({ templateSystem, saveModal, importInput, applyPreset, sync, getState: getCurrentState });
   setupWebhookActions({ webhookInput, getState: getCurrentState });

@@ -16,11 +16,10 @@
         </div>
 
         <div class="nav-actions">
-            <div class="examples">
-                <button data-ref="examplesBtn" type="button" class="btn-secondary" aria-haspopup="true" aria-expanded="false"
-                    title="Add one of the example templates to your presets">Examples ▾</button>
-                <div data-ref="examplesMenu" class="menu" hidden></div>
-            </div>
+            <button data-ref="examplesBtn" type="button" class="btn-secondary" aria-haspopup="true"
+                title="Add one of the example templates to your presets">Examples ▾</button>
+            <!-- A popover: the browser closes it on an outside click or Escape. -->
+            <div data-ref="examplesMenu" class="menu" popover></div>
             <a class="btn-secondary" href="https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks"
                 target="_blank" rel="noopener noreferrer"
                 title="Opens Discord's guide to creating a webhook (new tab)">Webhook Guide ↗</a>

@@ -24,20 +24,13 @@ export default class NavigationBar extends Component {
       item.className = 'menu-item';
       item.textContent = example.name;
       item.addEventListener('click', () => {
-        setOpen(false);
+        examplesMenu.hidePopover();
         this.Emit('example-select', { example });
       });
       return item;
     }));
-
-    const setOpen = (open) => {
-      examplesMenu.hidden = !open;
-      examplesBtn.setAttribute('aria-expanded', String(open));
-      if (open) keepOnScreen(examplesMenu);
-    };
-    examplesBtn.addEventListener('click', () => setOpen(examplesMenu.hidden));
-    document.addEventListener('click', (e) => { if (!this.contains(e.target)) setOpen(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    // The browser opens and closes it (and keeps aria-expanded on the button in step).
+    examplesBtn.popoverTargetElement = examplesMenu;
   }
 
   /** @param {boolean} hasWebhook */
@@ -46,13 +39,4 @@ export default class NavigationBar extends Component {
     dr.dot.classList.toggle('ready', hasWebhook);
     dr.text.textContent = hasWebhook ? 'Webhook Ready' : 'No Webhook Set';
   }
-}
-
-/** Slides an open menu sideways so it stays inside the window (its text can grow, e.g. when translated). */
-function keepOnScreen(menu) {
-  menu.style.translate = '';
-  const { left, right } = menu.getBoundingClientRect();
-  const margin = 8;
-  const shift = left < margin ? margin - left : Math.min(0, window.innerWidth - margin - right);
-  if (shift) menu.style.translate = `${shift}px 0`;
 }

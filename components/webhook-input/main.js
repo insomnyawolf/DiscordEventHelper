@@ -1,6 +1,5 @@
 import Component from '../component.js';
-import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON, onRemoteChange } from '../../js/storage.js';
-import { debounce } from '../../js/util.js';
+import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON, createStore } from '../../js/storage.js';
 import { confirmAction } from '../../js/confirm.js';
 import { showToast, copyText } from '../../js/ui.js';
 
@@ -31,31 +30,18 @@ const normalizeWebhook = (item = {}) => ({
 });
 
 export default class WebhookInput extends Component {
-  #saveAndEmit = () => {};
-  #pendingSave = false; // an edit made here that has not reached localStorage yet
+  #store = null;
   #busy = false; // a send is in flight
 
   ComponentReady() {
     const dr = this.DataRef;
 
-    // Typing fires per keystroke; persist/announce once things settle (and on the way out).
-    this.#saveAndEmit = debounce(() => {
-      this.#pendingSave = false;
-      writeJSON(STORAGE_WEBHOOK_KEY, this.#readRows());
-      this.#emitChange();
-    }, 250);
-    window.addEventListener('pagehide', () => this.#saveAndEmit.flush());
-
-    dr.webhookList.addEventListener('webhook-row-change', () => {
-      this.#updateToolbar();
-      this.#queueSave();
-    });
+    dr.webhookList.addEventListener('webhook-row-change', () => this.#changed());
     dr.webhookList.addEventListener('webhook-row-status', () => this.#updateToolbar());
     dr.webhookList.addEventListener('webhook-row-copy-setup', (e) => this.#copySetup(e.target));
     dr.selectAll.addEventListener('change', () => {
       this.rows.forEach(row => { row.Included = dr.selectAll.checked; });
-      this.#updateToolbar();
-      this.#queueSave();
+      this.#changed();
     });
 
     dr.removeBtn.addEventListener('click', async () => {
@@ -68,8 +54,7 @@ export default class WebhookInput extends Component {
       }
       picked.forEach(row => row.remove());
       if (!this.rows.length) this.#addRow();
-      this.#updateToolbar();
-      this.#queueSave();
+      this.#changed();
     });
 
     // Opened from the nav bar's pill: stays open while focus is inside, closes when it leaves or on Escape.
@@ -82,24 +67,27 @@ export default class WebhookInput extends Component {
       document.activeElement?.blur();
     });
 
-    this.#loadInitial();
+    // Typing fires per keystroke; save and announce once things settle (and on the way out).
+    this.#importSetupLink();
+    this.#store = createStore(STORAGE_WEBHOOK_KEY, {
+      read: () => this.#readRows(),
+      onSave: () => this.#emitChange(),
+      delay: 250,
+    });
+    this.#renderRows(readJSON(STORAGE_WEBHOOK_KEY, []));
 
     // Another tab changed the list: follow it, unless an edit made here is still on its way out.
-    onRemoteChange(STORAGE_WEBHOOK_KEY, (value) => {
+    this.#store.onRemote((value, pending) => {
       const items = value ?? [];
-      if (this.#pendingSave || !Array.isArray(items)) return;
+      if (pending || !Array.isArray(items)) return;
       if (JSON.stringify(items.map(normalizeWebhook)) === JSON.stringify(this.#readRows())) return;
-
-      dr.webhookList.replaceChildren();
-      for (const item of items.length ? items : [{}]) this.#addRow(item);
-      this.#emitChange();
+      this.#renderRows(items);
       showToast('Webhooks updated from another tab');
     });
 
     dr.addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
-      this.#updateToolbar();
-      this.#queueSave();
+      this.#changed();
     });
 
     // The sending itself lives in js/webhook-actions.js.
@@ -115,20 +103,20 @@ export default class WebhookInput extends Component {
       `This link contains the secret URL of the webhook "${row.Name || 'unnamed'}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
     );
     if (!ok) return;
-    const entry = { name: row.Name, url: row.Url, username: row.Username, avatarUrl: row.AvatarUrl };
+    const { name, url, username, avatarUrl } = row.Data;
+    const entry = { name, url, username, avatarUrl };
     const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify([entry]))}`;
     await copyText(link, 'Setup link copied!');
   }
 
-  #queueSave() {
-    this.#pendingSave = true;
-    this.#saveAndEmit();
+  /** An edit made here: refresh the toolbar now, save once things settle. */
+  #changed() {
+    this.#updateToolbar();
+    this.#store.save();
   }
 
   #readRows() {
-    return this.rows.map(row => ({
-      id: row.Id, name: row.Name, url: row.Url, included: row.Included, username: row.Username, avatarUrl: row.AvatarUrl,
-    }));
+    return this.rows.map(row => row.Data);
   }
 
   /** Brings the panel up and puts focus in it (the first webhook's name), e.g. from the nav bar's status pill. */
@@ -181,10 +169,6 @@ export default class WebhookInput extends Component {
     return this.#readRows().filter(w => w.url.length > 0);
   }
 
-  get value() {
-    return this.webhooks[0]?.url || '';
-  }
-
   /** Who the preview should show as posting: the first ticked webhook that has a name or picture of its own, else null. */
   get previewIdentity() {
     const row = this.rows.find(r => r.Included && (r.Username || r.AvatarUrl));
@@ -192,26 +176,17 @@ export default class WebhookInput extends Component {
   }
 
   #addRow(item) {
-    const { id, name, url, included, username, avatarUrl } = normalizeWebhook(item);
     const row = document.createElement('webhook-row');
     this.DataRef.webhookList.appendChild(row);
-    row.Id = id;
-    row.Name = name;
-    row.Url = url;
-    row.Included = included;
-    row.Username = username;
-    row.AvatarUrl = avatarUrl;
-    row.Expanded = !url; // a new entry opens so the URL can be pasted; a filled one stays tidy
+    const data = normalizeWebhook(item);
+    row.Data = data;
+    row.Expanded = !data.url; // a new entry opens so the URL can be pasted; a filled one stays tidy
   }
 
-  #loadInitial() {
-    this.#importSetupLink();
-
-    const items = readJSON(STORAGE_WEBHOOK_KEY, []);
-
-    for (const item of items.length ? items : [{}]) {
-      this.#addRow(item);
-    }
+  /** Replaces the list with these entries (one empty row when there are none) and announces it. */
+  #renderRows(items) {
+    this.DataRef.webhookList.replaceChildren();
+    for (const item of items.length ? items : [{}]) this.#addRow(item);
     this.#emitChange();
   }
 
@@ -234,6 +209,6 @@ export default class WebhookInput extends Component {
 
   #emitChange() {
     this.#updateToolbar();
-    this.Emit('webhook-change', { url: this.value });
+    this.Emit('webhook-change');
   }
 }

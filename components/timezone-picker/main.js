@@ -14,7 +14,17 @@ export default class TimezonePicker extends Component {
   ComponentReady() {
     const { button, menu, search, reset } = this.DataRef;
 
-    button.addEventListener('click', () => this.#setOpen(!menu.matches(':popover-open')));
+    // The browser opens and closes the menu (and keeps aria-expanded on the button in step).
+    button.popoverTargetElement = menu;
+    menu.addEventListener('beforetoggle', (e) => {
+      if (e.newState === 'open') {
+        search.value = '';
+        this.#render();
+      } else if (menu.contains(document.activeElement)) {
+        button.focus(); // do not strand keyboard focus in the closed menu
+      }
+    });
+    menu.addEventListener('toggle', (e) => { if (e.newState === 'open') search.focus(); });
     search.addEventListener('input', () => this.#render());
     search.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') this.#highlight(Math.min(this.#active + 1, this.#shown.length - 1));
@@ -29,8 +39,6 @@ export default class TimezonePicker extends Component {
       const item = e.target.closest('.tz-item');
       if (item) this.#choose(item.dataset.zone);
     });
-    document.addEventListener('click', (e) => { if (!this.contains(e.target)) this.#setOpen(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.#setOpen(false); });
     this.#showZone();
     // Building the zone list takes a moment; do it while the page is idle, not on the first click.
     requestIdleCallback(() => this.#loadZones());
@@ -57,24 +65,8 @@ export default class TimezonePicker extends Component {
   #choose(zone) {
     setZone(zone);
     this.#showZone();
-    this.#setOpen(false);
+    this.DataRef.menu.hidePopover();
     this.Emit('timezone-change', { zone: getZone() });
-  }
-
-  #setOpen(open) {
-    const { button, menu, search } = this.DataRef;
-    if (open === menu.matches(':popover-open')) return;
-    if (!open) {
-      menu.hidePopover();
-      button.setAttribute('aria-expanded', 'false');
-      if (menu.contains(document.activeElement)) button.focus(); // do not strand keyboard focus in the closed menu
-      return;
-    }
-    menu.showPopover();
-    button.setAttribute('aria-expanded', 'true');
-    search.value = '';
-    this.#render();
-    search.focus();
   }
 
   /** Lists the zones that match the search (all of them when it is empty). */

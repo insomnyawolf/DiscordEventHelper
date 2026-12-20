@@ -6,6 +6,10 @@ import { DEFAULT_COLOR } from '../../js/defaults.js';
 import { LIMITS, UPLOAD_LIMIT } from '../../js/webhook.js';
 import { showToast } from '../../js/ui.js';
 
+/** Preset names match case-insensitively, ignoring surrounding spaces. */
+function nameKey(name) {
+  return name.trim().toLowerCase();
+}
 
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
 // are saved straight into the selected one (see `commit`). Examples live in the nav bar.
@@ -228,7 +232,6 @@ export default class TemplateSystem extends Component {
    * updated in place, anything else is added as new (ids re-issued on collision).
    */
   #merge(list) {
-    const key = (name) => name.trim().toLowerCase();
     const custom = [...this.#presets];
     const taken = new Set(custom.map(p => p.id));
     let added = 0;
@@ -237,7 +240,7 @@ export default class TemplateSystem extends Component {
 
     for (const item of list) {
       if (!item || typeof item.name !== 'string' || typeof item.template !== 'string') continue;
-      const index = custom.findIndex(p => key(p.name) === key(item.name));
+      const index = custom.findIndex(p => nameKey(p.name) === nameKey(item.name));
       if (index !== -1) {
         last = custom[index] = { ...item, id: custom[index].id, name: custom[index].name, updatedAt: Date.now() };
         updated++;
@@ -359,8 +362,8 @@ export default class TemplateSystem extends Component {
 
   // Names stay unique (case-insensitive) because imports and edit links match presets by name.
   #uniqueName(name, exceptId) {
-    const taken = new Set(this.#presets.filter(p => p.id !== exceptId).map(p => p.name.trim().toLowerCase()));
-    return uniqueName(name.trim() || 'Untitled', candidate => taken.has(candidate.toLowerCase()));
+    const taken = new Set(this.#presets.filter(p => p.id !== exceptId).map(p => nameKey(p.name)));
+    return uniqueName(name.trim() || 'Untitled', candidate => taken.has(nameKey(candidate)));
   }
 
   // The embed's fields only show while the embed is on.

@@ -103,17 +103,15 @@ navigation-bar {
     min-width: 0;
   }
 
-  .examples {
-    position: relative;
+  [data-ref="examplesBtn"] {
+    anchor-name: --examples-button;
   }
 
+  /* Placement is the shared .menu (styles/app.css); long (e.g. translated) items wrap. */
   .menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 0.375rem);
-    z-index: 40;
+    position-anchor: --examples-button;
+    right: anchor(right);
     min-width: min(15rem, calc(100vw - 1rem));
-    max-width: calc(100vw - 1rem); /* never wider than the window; long (e.g. translated) items wrap */
   }
 
   #webhookStatusPill {
