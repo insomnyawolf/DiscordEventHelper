@@ -81,7 +81,14 @@ export default class TimezonePicker extends Component {
       item.id = `tz-${zone.replace(/\W/g, '-')}`;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', String(zone === getZone()));
-      item.append(zone === LOCAL_ZONE ? `${zone} (yours)` : zone);
+      // A long name may wrap after any "/" (America/North_Dakota/New_Salem), not mid-word.
+      const name = document.createElement('span');
+      zone.split('/').forEach((part, i) => {
+        if (i) name.append('/', document.createElement('wbr'));
+        name.append(part);
+      });
+      if (zone === LOCAL_ZONE) name.append(' (yours)');
+      item.append(name);
       const small = document.createElement('small');
       small.textContent = offset;
       item.append(small);
