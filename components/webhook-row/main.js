@@ -1,13 +1,22 @@
 import Component from '../component.js';
 import { isHttpUrl } from '../../js/util.js';
 
+/** What a Discord webhook URL looks like (discord.com, its canary/ptb builds or the old discordapp.com). */
+const DISCORD_WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+\/?$/;
+
 // One webhook target: selection tick, name, URL, the identity it posts as, and last-send status. Announces itself through events.
 export default class WebhookRow extends Component {
   get Name() { return this.DataRef.nameInput.value.trim(); }
   set Name(val) { this.DataRef.nameInput.value = val ?? ''; this.#refreshIdentity(); }
 
   get Url() { return this.DataRef.urlInput.value.trim(); }
-  set Url(val) { this.DataRef.urlInput.value = val ?? ''; }
+  set Url(val) { this.DataRef.urlInput.value = val ?? ''; this.#markUrl(); }
+
+  /** Flags a URL that is not a Discord webhook. Only a hint: test servers and proxies still send. */
+  #markUrl() {
+    const url = this.Url;
+    this.DataRef.urlInput.classList.toggle('invalid', Boolean(url) && !DISCORD_WEBHOOK.test(url));
+  }
 
   #statusTimer = 0;
   #id = crypto.randomUUID();
@@ -94,8 +103,10 @@ export default class WebhookRow extends Component {
     dr.avatarImg.addEventListener('load', () => dr.avatarInput.classList.remove('invalid'));
     dr.identityBtn.addEventListener('click', () => { this.Expanded = dr.identity.hidden; });
     this.#refreshIdentity();
+    this.#markUrl();
     dr.urlInput.addEventListener('input', () => {
       if (this.Failed) this.SetStatus('');
+      this.#markUrl();
       changed();
     });
 

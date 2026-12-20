@@ -27,6 +27,6 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     border: 1px solid #26282c;
     padding: 1px 5px;
     border-radius: 4px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
     font-size: 0.85em;
 }

@@ -117,10 +117,28 @@ async function postWebhookPayload(webhookUrl, { files, ...json }) {
     files.forEach((f, i) => body.append(`files[${i}]`, f.file, f.name));
     headers = {};
   }
-  const res = await fetch(webhookUrl, { method: 'POST', headers, body });
+  let res;
+  try {
+    res = await fetch(webhookUrl, { method: 'POST', headers, body });
+  } catch {
+    throw new Error('Could not reach Discord: check your connection and the webhook URL.');
+  }
+  if (!res.ok) throw new Error(await failureText(res));
+}
 
-  if (!res.ok) {
-    throw new Error('HTTP ' + res.status);
+/** Why Discord refused a post, in words (Discord's reply carries the details as JSON). */
+async function failureText(res) {
+  const data = await res.json().catch(() => ({}));
+  switch (res.status) {
+    case 400: return `Discord refused the message${data.message ? `: ${data.message}` : '.'}`;
+    case 401:
+    case 403: return 'The webhook URL is wrong (its token does not match).';
+    case 404: return 'This webhook no longer exists (it was deleted, or the URL is wrong).';
+    case 413: return 'The uploaded picture is too big for this server.';
+    case 429: return `Too many posts at once: wait ${Math.ceil(data.retry_after ?? 1)} s and retry.`;
+    default: return res.status >= 500
+      ? `Discord is having problems (error ${res.status}): try again later.`
+      : `Discord answered with error ${res.status}.`;
   }
 }
 
