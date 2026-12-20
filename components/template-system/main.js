@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { toShareable, blankPreset, newPresetId, contentKey, normalizePreset } from '../../js/presets.js';
+import { blankPreset, newPresetId, contentKey, normalizePreset } from '../../js/presets.js';
 import { uniqueName } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
@@ -18,9 +18,11 @@ function nameKey(name) {
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
 // are saved straight into the selected one (see `commit`). Examples live in the nav bar.
 export default class TemplateSystem extends Component {
+  /** @type {import('../../js/presets.js').Preset[]} the library; replaced (never changed in place) on every edit */
   #presets = [];
+  /** @type {number} clears the "✓ Saved" status after a moment */
   #statusTimer = 0;
-  /** A picture picked for the embed: kept in memory only, never saved, shared or linked. */
+  /** @type {File | null} a picture picked for the embed: kept in memory only, never saved, shared or linked */
   #embedFile = null;
 
   ComponentReady() {
@@ -169,8 +171,9 @@ export default class TemplateSystem extends Component {
   commit(data) {
     const index = this.#presets.findIndex(p => p.id === this.selectedId);
     const preset = this.#presets[index];
-    if (contentKey(preset) === contentKey(data)) return;
-    this.#presets = this.#presets.with(index, { ...preset, ...toShareable(data), updatedAt: Date.now() });
+    const content = normalizePreset(data);
+    if (contentKey(preset) === JSON.stringify(content)) return;
+    this.#presets = this.#presets.with(index, { ...preset, ...content, updatedAt: Date.now() });
   }
 
   /** Adds a preset built from `data` (an example, the current editor, nothing = blank) and selects it. */

@@ -10,8 +10,11 @@ import Component from './component.js';
  * override it to answer differently, or not at all.
  */
 export default class Modal extends Component {
+  /** @type {((result: any) => void) | null} answers the question now open; null while closed */
   #resolve = null;
+  /** @type {Promise<any>} the last question asked: the next one opens only once it is answered */
   #queue = Promise.resolve();
+  /** @type {Element | null} what had focus before opening, given it back on close */
   #opener = null;
 
   ComponentReady() {

@@ -103,49 +103,34 @@ export function cloneSlots(slots) {
   });
 }
 
-// Single serialization used by saved presets, preset updates and edit links.
-// `state.slots` is expected to be a fresh copy (timestampManager.getSlots()).
 /**
- * @param {PresetContent} state
- * @returns {PresetContent}
- */
-export function toShareable(state) {
-  return {
-    template: state.template,
-    globalFormat: state.globalFormat,
-    embedMode: state.embedMode,
-    embedTitle: state.embedTitle,
-    embedUrl: state.embedUrl,
-    embedColor: state.embedColor,
-    embedDescription: state.embedDescription,
-    embedImage: state.embedImage,
-    slots: state.slots,
-  };
-}
-
-// What a preset holds, as a comparable string (name and timestamps excluded): lets "did this
-// really change?" be answered without caring about field order or missing optional fields.
-/**
- * @param {PresetContent} preset
- * @returns {string}
- */
-export function contentKey(preset) {
-  return JSON.stringify(normalizePreset(preset));
-}
-
-// The stored shape of a preset's content (optional fields filled in, slots cleaned).
-/**
+ * A preset's content in its stored shape: only the content fields (no id, name or times), optional
+ * ones filled in, slots cleaned and copied.
  * @param {Partial<PresetContent>} preset
  * @returns {PresetContent}
  */
 export function normalizePreset(preset) {
   return {
-    ...toShareable(preset),
+    template: preset.template,
+    globalFormat: preset.globalFormat,
+    embedMode: preset.embedMode,
+    embedTitle: preset.embedTitle,
     embedUrl: preset.embedUrl || '',
+    embedColor: preset.embedColor,
     embedDescription: preset.embedDescription || '',
     embedImage: preset.embedImage || '',
     slots: cloneSlots(preset.slots),
   };
+}
+
+/**
+ * What a preset holds, as a comparable string (name and times excluded): answers "did this really
+ * change?" without caring about field order or missing optional fields.
+ * @param {Partial<PresetContent>} preset
+ * @returns {string}
+ */
+export function contentKey(preset) {
+  return JSON.stringify(normalizePreset(preset));
 }
 
 /** @returns {string} */

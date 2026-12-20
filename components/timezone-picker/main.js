@@ -7,9 +7,16 @@ import { LOCAL_ZONE, getZone, setZone, isLocalZone, listZones, zoneTags, wordMat
  * a bubbling `timezone-change` event; the zone itself lives in js/timezone.js.
  */
 export default class TimezonePicker extends Component {
-  #zones = null; // built when the menu first opens: a formatter per zone is not free
-  #shown = []; // the buttons now in the list
-  #active = -1; // the keyboard-highlighted one
+  /**
+   * Every zone with its button and what it can be searched by. Built once, while idle or on first
+   * open: a formatter per zone is not free.
+   * @type {{ zone: string, item: HTMLButtonElement, haystack: string, abbreviations: string[], offsets: string[] }[] | null}
+   */
+  #zones = null;
+  /** @type {HTMLButtonElement[]} the buttons the search leaves visible */
+  #shown = [];
+  /** @type {number} index in #shown of the keyboard-highlighted one (-1 = none) */
+  #active = -1;
 
   ComponentReady() {
     const { button, menu, search, reset } = this.DataRef;
@@ -34,7 +41,7 @@ export default class TimezonePicker extends Component {
       e.preventDefault();
     });
     reset.addEventListener('click', () => this.#choose(LOCAL_ZONE));
-    // One listener for every option, however often the list is rebuilt.
+    // One listener for every option.
     this.DataRef.list.addEventListener('click', (e) => {
       const item = e.target.closest('.tz-item');
       if (item) this.#choose(item.dataset.zone);
@@ -44,12 +51,15 @@ export default class TimezonePicker extends Component {
     requestIdleCallback(() => this.#loadZones());
   }
 
+  /** Builds the zone list once: a button per zone, kept in the list and hidden when the search excludes it. */
   #loadZones() {
-    this.#zones ??= listZones().map(zone => {
-      const { abbreviations, alias, offsets } = zoneTags(zone);
+    if (this.#zones) return this.#zones;
+    this.#zones = listZones().map(zone => {
+      const { abbreviations, alias, offsets, offset } = zoneTags(zone);
       const haystack = `${zone.replace(/[_/]/g, ' ')} ${zone} ${alias}`.toLowerCase();
-      return { zone, offset: offsetLabel(zone), haystack, abbreviations, offsets };
+      return { zone, item: zoneButton(zone, offset), haystack, abbreviations, offsets };
     });
+    this.DataRef.list.replaceChildren(...this.#zones.map(z => z.item));
     return this.#zones;
   }
 
@@ -66,43 +76,20 @@ export default class TimezonePicker extends Component {
     setZone(zone);
     this.#showZone();
     this.DataRef.menu.hidePopover();
-    this.Emit('timezone-change', { zone: getZone() });
+    this.Emit('timezone-change');
   }
 
   /** Lists the zones that match the search (all of them when it is empty). */
   #render() {
-    const { search, list } = this.DataRef;
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    this.#shown = this.#loadZones().filter(z => words.every(w => wordMatchesZone(w, z))).map(({ zone, offset }) => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'menu-item tz-item';
-      item.dataset.zone = zone;
-      item.id = `tz-${zone.replace(/\W/g, '-')}`;
-      item.setAttribute('role', 'option');
-      item.setAttribute('aria-selected', String(zone === getZone()));
-      // A long name may wrap after any "/" (America/North_Dakota/New_Salem), not mid-word.
-      const name = document.createElement('span');
-      zone.split('/').forEach((part, i) => {
-        if (i) name.append('/', document.createElement('wbr'));
-        name.append(part);
-      });
-      if (zone === LOCAL_ZONE) name.append(' (yours)');
-      item.append(name);
-      const small = document.createElement('small');
-      small.textContent = offset;
-      item.append(small);
-      return item;
-    });
-
-    if (this.#shown.length) {
-      list.replaceChildren(...this.#shown);
-    } else {
-      const none = document.createElement('p');
-      none.className = 'tz-empty';
-      none.textContent = 'No time zone matches.';
-      list.replaceChildren(none);
+    this.#shown[this.#active]?.classList.remove('active'); // the highlight belongs to the old list
+    const words = this.DataRef.search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    this.#shown = [];
+    for (const z of this.#loadZones()) {
+      z.item.hidden = !words.every(w => wordMatchesZone(w, z));
+      z.item.setAttribute('aria-selected', String(z.zone === getZone()));
+      if (!z.item.hidden) this.#shown.push(z.item);
     }
+    this.DataRef.empty.hidden = this.#shown.length > 0;
     this.#active = -1;
     this.#highlight(this.#shown.length ? 0 : -1);
   }
@@ -119,11 +106,27 @@ export default class TimezonePicker extends Component {
 }
 
 /**
- * "GMT+9": the offset a zone has right now.
+ * One option of the list: the zone's name (marked when it is the browser's own) and its offset now.
  * @param {string} zone an IANA time zone
- * @returns {string}
+ * @param {string} offset e.g. "GMT+9"
+ * @returns {HTMLButtonElement}
  */
-function offsetLabel(zone) {
-  return new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
-    .formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value ?? '';
+function zoneButton(zone, offset) {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'menu-item tz-item';
+  item.dataset.zone = zone;
+  item.id = `tz-${zone.replace(/\W/g, '-')}`;
+  item.setAttribute('role', 'option');
+  // A long name may wrap after any "/" (America/North_Dakota/New_Salem), not mid-word.
+  const name = document.createElement('span');
+  zone.split('/').forEach((part, i) => {
+    if (i) name.append('/', document.createElement('wbr'));
+    name.append(part);
+  });
+  if (zone === LOCAL_ZONE) name.append(' (yours)');
+  const small = document.createElement('small');
+  small.textContent = offset;
+  item.append(name, small);
+  return item;
 }

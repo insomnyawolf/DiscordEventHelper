@@ -28,9 +28,11 @@ function formatWhen(date, style, zone = getZone()) {
 }
 
 export default class TimestampEntry extends Component {
-    /** Stable internal key (used by "relative to" links); the label is the template tag. */
+    /** @type {string} stable internal key (used by "relative to" links); the label is the template tag */
     SlotID = '';
+    /** @type {string} the label as last announced, so a rename can tell the old tag from the new */
     #tag = '';
+    /** @type {TimestampEntry | undefined} the slot a relative one counts from */
     ReferenceSlot = undefined;
 
     get Mode() { return this.DataRef.Mode.value; }
@@ -49,6 +51,7 @@ export default class TimestampEntry extends Component {
         this.#tag = this.Label.trim();
     }
 
+    /** @type {string} the fixed instant as an ISO UTC string ('' = not set); the date field only shows it */
     #utc = '';
 
     /** The instant of a fixed slot, as an ISO UTC string (empty when not set). */
@@ -65,8 +68,7 @@ export default class TimestampEntry extends Component {
 
     /** 60 minutes become 1 hour, 24 hours 1 day (and back down when stepping below 0); days stop at 999. */
     #carryOffset() {
-        const { OffsetDays: days, OffsetHours: hours, OffsetMinutes: mins } = this.DataRef;
-        const [d, h, m] = [days, hours, mins].map(el => parseInt(el.value, 10));
+        const [d, h, m] = this.#offsetParts();
         if ([d, h, m].every(n => Number.isNaN(n) || n >= 0) && !(h >= 24) && !(m >= 60) && !(d > 999)) return; // nothing to carry (also while a field is being retyped)
         this.#writeOffset(Math.min(Math.max(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0), 999 * 1440 + 1439));
     }
@@ -79,12 +81,15 @@ export default class TimestampEntry extends Component {
         dr.OffsetMinutes.value = String(total % 60);
     }
 
+    /** The days / hours / minutes fields as numbers (NaN while one is empty or being retyped). */
+    #offsetParts() {
+        const { OffsetDays, OffsetHours, OffsetMinutes } = this.DataRef;
+        return [OffsetDays, OffsetHours, OffsetMinutes].map(el => parseInt(el.value, 10));
+    }
+
     get OffsetMinutes() {
-        const dr = this.DataRef;
-        const sign = Number(dr.OffsetSignSelect.value) < 0 ? -1 : 1;
-        const days = parseInt(dr.OffsetDays.value || '0', 10) || 0;
-        const hrs = parseInt(dr.OffsetHours.value || '0', 10) || 0;
-        const mins = parseInt(dr.OffsetMinutes.value || '0', 10) || 0;
+        const sign = Number(this.DataRef.OffsetSignSelect.value) < 0 ? -1 : 1;
+        const [days, hrs, mins] = this.#offsetParts().map(n => n || 0);
         return sign * ((days * 24 + hrs) * 60 + mins);
     }
     set OffsetMinutes(total) {

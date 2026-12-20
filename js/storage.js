@@ -40,24 +40,27 @@ export function sameJSON(a, b) {
 
 /**
  * One localStorage entry this tab saves in the background and other tabs may change.
- * `save()` schedules a write of `read()` once edits settle (and on the way out of the page); nothing is
- * written, and no other tab woken, when it is the `same` as what storage already holds.
- * `onRemote(handler)` hears another tab's change: handler(value, pending), where `value` is the parsed
- * new value (null when the key was removed; corrupt entries are ignored) and `pending` is true while
- * an edit made here has not been written yet.
+ * `stored` is what storage held when the store was made. `save()` schedules a write of `read()` once
+ * edits settle (and on the way out of the page); nothing is written, and no other tab woken, when it
+ * is the `same` as what storage already holds.
+ * Another tab's change reaches `onRemote(value, pending)` after `accept` has checked and shaped it,
+ * unless it is the `same` as what this tab already has. `pending` is true while an edit made here
+ * has not been written yet.
  * @param {string} key
  * @param {object} options
  * @param {() => any} options.read what to store
- * @param {any} [options.initial] what storage holds now (default: read from it)
- * @param {(a: any, b: any) => boolean} [options.same] whether two values need no write (default: same JSON)
+ * @param {(value: any) => any} [options.accept] shapes a value read from storage (null when the
+ *   key is missing); returns undefined for one to ignore (default: take it as it is)
+ * @param {(a: any, b: any) => boolean} [options.same] whether two values hold the same content
+ *   (default: same JSON)
+ * @param {(value: any, pending: boolean) => void} [options.onRemote] hears another tab's change
  * @param {() => void} [options.onSave] runs after every scheduled save, written or not
  * @param {number} [options.delay] ms of quiet before saving
- * @returns {{ save: () => void, onRemote: (handler: (value: any, pending: boolean) => void) => void }}
+ * @returns {{ stored: any, save: () => void }}
  */
-export function createStore(key, { read, initial = readJSON(key), same = sameJSON, onSave, delay = 300 }) {
-  let stored = initial; // what localStorage holds, as far as this tab knows
+export function createStore(key, { read, accept = value => value, same = sameJSON, onRemote, onSave, delay = 300 }) {
+  let stored = accept(readJSON(key)); // what localStorage holds, as far as this tab knows
   let pending = false;
-  const handlers = [];
 
   const write = debounce(() => {
     pending = false;
@@ -72,20 +75,22 @@ export function createStore(key, { read, initial = readJSON(key), same = sameJSO
 
   window.addEventListener('storage', (e) => {
     if (e.key !== key) return;
+    let value;
     try {
-      stored = e.newValue === null ? null : JSON.parse(e.newValue);
+      value = accept(e.newValue === null ? null : JSON.parse(e.newValue));
     } catch {
       return; // corrupt entry: ignore
     }
-    for (const handler of handlers) handler(stored, pending);
+    if (value === undefined) return;
+    stored = value;
+    if (!same(value, read())) onRemote?.(value, pending);
   });
 
   return {
+    get stored() { return stored; },
     save() {
       pending = true;
       write();
     },
-    /** @param {(value: any, pending: boolean) => void} handler */
-    onRemote(handler) { handlers.push(handler); },
   };
 }

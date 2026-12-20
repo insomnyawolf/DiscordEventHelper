@@ -9,9 +9,11 @@ I wasn't happy with it so i am rewriting it on my own way
 
 And somehow i kinda remade angular from scratch ;-;
 
+Components everywhere \:D/ (internally i'm in pain, i may add a optional build step to pack and minify everything for "production ready" use at some point but the code will always work without it)
 
+I still do need to clean up and fix a lot of bs....
 
-I do really need to clean it up and fix some bs....
+Regex for parsing discord's md will be the bane of my existance at this point i may end writing my own markdown compiler...
 
 ## What it does
 
@@ -37,6 +39,8 @@ Just vanilla JS, no build step: serve the folder with any static server.
 
 * [x] Accesibility improvements
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
+* [ ] Move the nav bar to it's own component
+    * [ ] Rework how the backup and restore is made after this change
 * [x] Merge Export / Easy Edit logic as much as possible
 * [x] Rework Interface to better use the space
 * [x] Move al logic that is part of a component into that component

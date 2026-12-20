@@ -8,7 +8,7 @@
         <button data-ref="copyEditBtn" type="button" class="btn-secondary copy-btn"
             title="Copy a link that reopens the current template for editing">✏️ Copy Edit Link</button>
 
-        <button id="copyMarkdownBtn" data-ref="copyBtn" type="button" class="btn-secondary copy-btn">
+        <button data-ref="copyBtn" type="button" class="btn-secondary copy-btn">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round"
                     d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -23,20 +23,20 @@
     </div>
 
     <div class="preview-area">
-        <div id="renderedPreviewPane" data-ref="renderedPane">
+        <div data-ref="renderedPane">
             <avatar-badge data-ref="avatar" class="bot-avatar"></avatar-badge>
             <div class="msg-body">
                 <div class="msg-meta">
                     <span class="bot-name" data-ref="botName">Event Organizer</span>
                     <span class="app-badge">APP</span>
-                    <span id="previewMsgTime" data-ref="msgTime"></span>
+                    <span data-ref="msgTime"></span>
                 </div>
 
-                <div id="renderedPlainContainer" data-ref="plainContainer"></div>
+                <div data-ref="plainContainer"></div>
 
-                <div id="renderedEmbedContainer" data-ref="embedContainer" hidden>
-                    <div id="renderedEmbedTitle" data-ref="embedTitle" hidden></div>
-                    <div id="renderedEmbedDesc" data-ref="embedDesc" hidden></div>
+                <div data-ref="embedContainer" hidden>
+                    <div data-ref="embedTitle" hidden></div>
+                    <div data-ref="embedDesc" hidden></div>
                     <img data-ref="embedImage" class="md-image embed-image" alt="" referrerpolicy="no-referrer" hidden />
                 </div>
             </div>
@@ -45,13 +45,13 @@
         <div data-ref="rawPane" hidden>
             <div class="raw-header">
                 <span class="raw-label">Exact Message String</span>
-                <span id="charCountBadge" data-ref="charBadge">0 / 2000 chars</span>
+                <span data-ref="charBadge">0 / 2000 chars</span>
             </div>
-            <pre id="rawMarkdownOutput" data-ref="rawOutput"></pre>
+            <pre data-ref="rawOutput"></pre>
         </div>
     </div>
 
-    <div id="validationWarningBox" data-ref="warningBox" hidden>
+    <div data-ref="warningBox" hidden>
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round"
                 d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />

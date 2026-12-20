@@ -60,7 +60,7 @@ live-preview {
     min-height: 300px;
   }
 
-  #renderedPreviewPane {
+  [data-ref="renderedPane"] {
     display: flex;
     align-items: flex-start;
     gap: 0.875rem;
@@ -102,12 +102,12 @@ live-preview {
     letter-spacing: 0.05em;
   }
 
-  #previewMsgTime {
+  [data-ref="msgTime"] {
     font-size: 0.75rem;
     color: var(--discord-faint);
   }
 
-  #renderedPlainContainer {
+  [data-ref="plainContainer"] {
     font-size: 16px;
     color: #dbdee1;
     line-height: 1.375;
@@ -115,7 +115,7 @@ live-preview {
   }
 
   /* Discord's embed: 520px at most, a coloured bar on the left. */
-  #renderedEmbedContainer {
+  [data-ref="embedContainer"] {
     margin-top: 0.375rem;
     background: var(--discord-surface);
     border-radius: 0.25rem;
@@ -124,14 +124,14 @@ live-preview {
     max-width: 520px;
   }
 
-  #renderedEmbedTitle {
+  [data-ref="embedTitle"] {
     font-weight: 600;
     color: var(--discord-text);
     font-size: 16px;
     margin: 0.5rem 0 0.5rem;
   }
 
-  #renderedEmbedDesc {
+  [data-ref="embedDesc"] {
     font-size: 14px;
     color: #dbdee1;
     line-height: 1.375;
@@ -179,11 +179,11 @@ live-preview {
   .md-image { display: block; max-width: min(100%, 550px); max-height: 400px; margin-top: 0.375rem; border-radius: 0.5rem; }
   .embed-image { max-width: 100%; margin-top: 1rem; border-radius: 0.25rem; }
   /* A link to a Discord upload: a paperclip and the file name. */
-  #renderedPreviewPane a.md-attachment { padding: 0 0.25rem; background: rgba(88, 101, 242, 0.3); color: #dee0fc; border-radius: 0.1875rem; }
+  [data-ref="renderedPane"] a.md-attachment { padding: 0 0.25rem; background: rgba(88, 101, 242, 0.3); color: #dee0fc; border-radius: 0.1875rem; }
   /* inline-block: the page's base styles make every svg a block, which broke the line in two. */
   .md-clip { display: inline-block; width: 1em; height: 1em; margin-right: 0.25em; vertical-align: -0.125em; }
-  #renderedPreviewPane a {  color: #00a8fc; text-decoration: none; }
-  #renderedPreviewPane a:hover { text-decoration: underline; }
+  [data-ref="renderedPane"] a {  color: #00a8fc; text-decoration: none; }
+  [data-ref="renderedPane"] a:hover { text-decoration: underline; }
 
   .raw-header {
     display: flex;
@@ -200,11 +200,11 @@ live-preview {
     letter-spacing: 0.05em;
   }
 
-  #charCountBadge {
+  [data-ref="charBadge"] {
     font-family: var(--font-mono);
   }
 
-  #rawMarkdownOutput {
+  [data-ref="rawOutput"] {
     background: var(--discord-bg);
     border: 1px solid var(--discord-border);
     border-radius: 0.5rem;
@@ -217,7 +217,7 @@ live-preview {
     line-height: 1.625;
   }
 
-  #validationWarningBox {
+  [data-ref="warningBox"] {
     padding: 0.625rem var(--card-pad-x);
     background: color-mix(in srgb, var(--discord-yellow) 15%, transparent);
     border-top: 1px solid color-mix(in srgb, var(--discord-yellow) 30%, transparent);
@@ -228,7 +228,7 @@ live-preview {
     gap: 0.5rem;
   }
 
-  #validationWarningBox svg {
+  [data-ref="warningBox"] svg {
     width: 1rem;
     height: 1rem;
     flex-shrink: 0;

@@ -10,13 +10,13 @@ import { showToast } from './ui.js';
  * @param {ReturnType<typeof import('./storage.js').createStore>} deps.library the stored preset library
  * @param {(preset: import('./presets.js').Preset) => void} deps.applyPreset loads a preset into the editor
  * @param {() => void} deps.sync pushes the editor state to the preview and the library
- * @returns {void}
+ * @returns {(remote: object) => Promise<void>} the library store's `onRemote`
  */
-export function syncLibraryAcrossTabs({ templateSystem, library, applyPreset, sync }) {
+export function libraryMerger({ templateSystem, library, applyPreset, sync }) {
   let resolvingConflict = false;
   let queuedRemote = null;
 
-  const merge = async (remote) => {
+  return async function merge(remote) {
     if (resolvingConflict) {
       queuedRemote = remote;
       return;
@@ -48,6 +48,4 @@ export function syncLibraryAcrossTabs({ templateSystem, library, applyPreset, sy
       }
     }
   };
-
-  library.onRemote((remote) => remote && merge(remote));
 }

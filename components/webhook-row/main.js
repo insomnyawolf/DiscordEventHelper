@@ -18,7 +18,9 @@ export default class WebhookRow extends Component {
     this.DataRef.urlInput.classList.toggle('invalid', Boolean(url) && !DISCORD_WEBHOOK.test(url));
   }
 
+  /** @type {number} clears the "✓" sent mark after a moment */
   #statusTimer = 0;
+  /** @type {string} the entry's own id (see StoredWebhook): never the name or URL */
   #id = crypto.randomUUID();
 
   /** Stable identifier of this entry. Not derived from the name or URL, so look-alike webhooks (same name, other server) never get mixed up. */

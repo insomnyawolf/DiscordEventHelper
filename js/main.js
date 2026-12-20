@@ -1,8 +1,8 @@
 import { normalizePreset } from './presets.js';
-import { STORAGE_STATE_KEY, createStore } from './storage.js';
+import { STORAGE_STATE_KEY, createStore, sameJSON } from './storage.js';
 import { loadSavedState } from './share.js';
 import { showToast } from './ui.js';
-import { syncLibraryAcrossTabs } from './cross-tab.js';
+import { libraryMerger } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
 import { setupPresetActions } from './preset-actions.js';
 import { buildWebhookPayload, embedCounts } from './webhook.js';
@@ -33,10 +33,10 @@ async function init() {
   // Every edit goes straight into the selected preset: in memory at once, to localStorage once things settle.
   const library = createStore(STORAGE_STATE_KEY, {
     read: () => ({ ...templateSystem.persistable, savedAt: Date.now() }),
-    initial: saved,
-    // TemplateSystem replaces its preset list whenever anything in it changes, so the same list and
-    // selection as in storage means there is nothing to write.
-    same:(a, b) => a.customPresets === b?.customPresets && a.selectedPresetId === b?.selectedPresetId,
+    accept: value => Array.isArray(value?.customPresets) ? value : undefined,
+    // `savedAt` is when, not what: it alone changing is nothing to write.
+    same: (a, b) => a.selectedPresetId === b?.selectedPresetId && sameJSON(a.customPresets, b?.customPresets),
+    onRemote: (remote) => mergeRemote(remote),
     onSave: () => templateSystem.setSaveStatus('saved'),
   });
 
@@ -71,7 +71,7 @@ async function init() {
   }
   if (saved?.linkProblem) showToast(saved.linkProblem, true);
   const showWebhooks = () => {
-    navBar.setWebhookStatus(webhookInput.webhooks.length > 0);
+    navBar.setWebhookStatus(webhookInput.HasWebhook);
     livePreview.setIdentity(webhookInput.previewIdentity);
   };
   showWebhooks();
@@ -87,7 +87,7 @@ async function init() {
   document.addEventListener('template-change', sync);
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
 
-  syncLibraryAcrossTabs({ templateSystem, library, applyPreset, sync });
+  const mergeRemote = libraryMerger({ templateSystem, library, applyPreset, sync });
 
   setupPresetActions({ templateSystem, saveModal, importInput, applyPreset, sync, getState: getCurrentState });
   setupWebhookActions({ webhookInput, getState: getCurrentState });

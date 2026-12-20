@@ -1,6 +1,7 @@
 import Modal from '../modal.js';
 
 export default class ConfirmModal extends Modal {
+  /** @type {boolean} whether Escape or a click outside may close the question (as a "no") */
   #dismissable = true;
 
   ComponentReady() {

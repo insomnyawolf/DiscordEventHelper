@@ -15,6 +15,7 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
  * attribute is passed through. Native `input` events bubble out of the element as usual.
  */
 export default class TagEditor extends Component {
+  /** @type {string[]} the slot labels that count as known tags (highlighted as valid) */
   #labels = [];
 
   ComponentReady() {

@@ -4,9 +4,11 @@ export default class Component extends HTMLElement {
   /** @type {HTMLTemplateElement | null} set by define.js for each component */
   static template = null;
 
+  /** @type {boolean} the template has been stamped in (it happens once, on first connect) */
   #Rendered = false;
-  /** @type {RefDictionary} */
+  /** @type {RefDictionary} the elements marked data-ref in the template, by name */
   #DataRef = {};
+  /** @type {[string, any][]} properties set before the class was defined, re-applied after rendering */
   #Early;
 
   constructor() {

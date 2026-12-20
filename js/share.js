@@ -1,4 +1,4 @@
-import { toShareable, cloneSlots } from './presets.js';
+import { cloneSlots } from './presets.js';
 import { STORAGE_STATE_KEY, readJSON } from './storage.js';
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
 
@@ -65,15 +65,14 @@ async function decompress(text) {
  * The template in as few characters as possible: one-letter keys, nothing that is empty or the
  * default, and each slot as `[label, mode, a, b, style]` with the trailing defaults cut off:
  * fixed `[label, 0, unixSeconds]`, relative `[label, 1, referenceIndex, offsetMinutes]`.
- * @param {import('./presets.js').PresetContent & { presetName?: string }} state
+ * @param {import('./presets.js').PresetContent & { presetName?: string }} s
  * @returns {object} the packed shape, ready for `compress`
  */
-function pack(state) {
-  const s = toShareable(state);
+function pack(s) {
   const slots = s.slots || [];
   const index = new Map(slots.map((slot, i) => [slot.id, i]));
   const packed = {
-    n: state.presetName || undefined,
+    n: s.presetName || undefined,
     m: s.template || undefined,
     g: s.globalFormat !== DEFAULT_FORMAT ? s.globalFormat : undefined,
     e: s.embedMode ? 1 : undefined,

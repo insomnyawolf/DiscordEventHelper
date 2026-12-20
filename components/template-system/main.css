@@ -45,7 +45,7 @@ template-system {
     color: var(--discord-green);
   }
 
-  #templateSelect {
+  [data-ref="select"] {
     flex: 1;
     min-width: 200px;
     margin-top: 0;
@@ -167,14 +167,14 @@ template-system {
     padding: 0.3125rem 0.5rem;
   }
 
-  #embedColorInput {
+  [data-ref="embedColorInput"] {
     width: 1.5rem;
     height: 1.25rem;
     background: transparent;
     cursor: pointer;
   }
 
-  #embedColorHex {
+  [data-ref="embedColorHex"] {
     font-size: 0.75rem;
     font-family: var(--font-mono);
     color: var(--discord-muted);

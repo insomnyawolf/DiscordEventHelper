@@ -2,6 +2,7 @@ import Component from '../component.js';
 import { limitProblem, LIMITS } from '../../js/webhook.js';
 import { renderDiscordMarkdown, imagesHtml } from '../../js/discord-markdown.js';
 import { copyText } from '../../js/ui.js';
+import { TIME } from '../../js/timestamps.js';
 
 export default class LivePreview extends Component {
   ComponentReady() {
@@ -14,7 +15,7 @@ export default class LivePreview extends Component {
     dr.copyEditBtn.addEventListener('click', () => this.Emit('copy-edit-link'));
 
     // Like Discord's own clock on a fresh message.
-    dr.msgTime.textContent = `Today at ${new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).format(new Date())}`;
+    dr.msgTime.textContent = `Today at ${TIME.format(new Date())}`;
 
     // Spoilers stay hidden until clicked (or activated with the keyboard).
     const reveal = (e) => e.target.closest?.('.md-spoiler')?.classList.toggle('revealed');
@@ -47,7 +48,8 @@ export default class LivePreview extends Component {
     dr.avatar.Src = identity?.avatarUrl;
   }
 
-  #upload = { file: null, src: '' }; // the uploaded picture being shown, and its local address
+  /** @type {{ file: File | null, src: string }} the uploaded picture being shown, and its local (blob:) address */
+  #upload = { file: null, src: '' };
 
   /** What the preview loads for an embed image: an `attachment://` name becomes the picked file itself. */
   #imageSrc(url, files) {

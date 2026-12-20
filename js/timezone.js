@@ -32,7 +32,7 @@ export function setZone(zone) {
 /** @returns {string[]} every zone the browser knows, the browser's own first, UTC included */
 export function listZones() {
   const all = Intl.supportedValuesOf?.('timeZone') ?? [];
-  return [LOCAL_ZONE, ...new Set(['UTC', ...all])].filter((zone, i, list) => list.indexOf(zone) === i);
+  return [...new Set([LOCAL_ZONE, 'UTC', ...all])];
 }
 
 const clocks = new Map();
@@ -146,9 +146,10 @@ function partOf(fmt, date) {
 /**
  * What a zone can be found by besides its name: its abbreviations in both seasons (EST, EDT, CET,
  * CEST…), its current name when the browser lists an old one, and its UTC offsets in both seasons
- * ("+1", "+2", "+5:30", "-6").
+ * ("+1", "+2", "+5:30", "-6"). Also the offset it has right now, as shown ("GMT+9").
  * @param {string} zone
- * @returns {{ abbreviations: string[], alias: string, offsets: string[] }} all lower case
+ * @returns {{ abbreviations: string[], alias: string, offsets: string[], offset: string }} all but
+ *   `offset` lower case
  */
 export function zoneTags(zone) {
   const abbreviations = new Set();
@@ -166,7 +167,7 @@ export function zoneTags(zone) {
     // "GMT+5:30", "GMT-6", or plain "GMT" for offset zero
     offsets.add(partOf(offsetFmt, date).replace(/^GMT/, '').replace('\u2212', '-') || '+0');
   }
-  return { abbreviations: [...abbreviations], alias: RENAMED[zone] ?? '', offsets: [...offsets] };
+  return { abbreviations: [...abbreviations], alias: RENAMED[zone] ?? '', offsets: [...offsets], offset: partOf(offsetFmt, new Date()) };
 }
 
 /**

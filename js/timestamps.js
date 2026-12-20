@@ -33,7 +33,7 @@ export function recomputeRelativeTimestamps(slots = []) {
 
 // How Discord shows each timestamp style, in the viewer's locale. Built once: formatters are costly
 // to make, and the locale does not change while the page is open.
-const TIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+export const TIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
 const DATE_LONG = new Intl.DateTimeFormat([], { dateStyle: 'long' });
 const DATE_FULL = new Intl.DateTimeFormat([], { dateStyle: 'full' });
 const STYLE_FORMATS = {

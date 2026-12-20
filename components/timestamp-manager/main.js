@@ -47,7 +47,7 @@ export default class TimestampManager extends Component {
         this.setSlots(cloneSlots(slots));
     }
 
-    GetNextSlotId(slots) {
+    #nextSlotId(slots) {
         const used = new Set(slots.map(s => s.SlotID));
         let n = slots.length + 1;
         while (used.has('t' + n)) {
@@ -64,7 +64,7 @@ export default class TimestampManager extends Component {
     /** Builds a slot at the end of the list (defaults for anything `initialData` lacks); no recompute, no event. */
     #createSlot(initialData = null) {
         const slots = this.Slots;
-        const newId = initialData?.id || this.GetNextSlotId(slots);
+        const newId = initialData?.id || this.#nextSlotId(slots);
         const lastSlot = slots.at(-1);
 
         /** @type {Slot} */

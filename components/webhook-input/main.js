@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON, createStore, sameJSON } from '../../js/storage.js';
+import { STORAGE_WEBHOOK_KEY, createStore } from '../../js/storage.js';
 import { confirmAction } from '../../js/confirm.js';
 import { showToast, copyText } from '../../js/ui.js';
 
@@ -32,8 +32,10 @@ function normalizeWebhook(item = {}) {
 }
 
 export default class WebhookInput extends Component {
+  /** @type {ReturnType<typeof createStore> | null} the saved webhook list, shared with other tabs */
   #store = null;
-  #busy = false; // a send is in flight
+  /** @type {boolean} a send is in flight */
+  #busy = false;
 
   ComponentReady() {
     const dr = this.DataRef;
@@ -69,23 +71,22 @@ export default class WebhookInput extends Component {
       document.activeElement?.blur();
     });
 
-    this.#importSetupLink();
     // Typing fires per keystroke; the list is saved and announced once things settle.
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {
       read: () => this.#readRows(),
+      accept: value => value === null ? [] : Array.isArray(value) ? value.map(normalizeWebhook) : undefined,
+      // Another tab changed the list: follow it, unless an edit made here is still on its way out.
+      onRemote: (items, pending) => {
+        if (pending) return;
+        this.#renderRows(items);
+        showToast('Webhooks updated from another tab');
+      },
       onSave: () => this.#emitChange(),
       delay: 250,
     });
-    this.#renderRows(readJSON(STORAGE_WEBHOOK_KEY, []));
-
-    // Another tab changed the list: follow it, unless an edit made here is still on its way out.
-    this.#store.onRemote((value, pending) => {
-      const items = value ?? [];
-      if (pending || !Array.isArray(items)) return;
-      if (sameJSON(items.map(normalizeWebhook), this.#readRows())) return;
-      this.#renderRows(items);
-      showToast('Webhooks updated from another tab');
-    });
+    const imported = this.#importSetupLink(this.#store.stored ?? []);
+    this.#renderRows(imported ?? this.#store.stored ?? []);
+    if (imported) this.#store.save();
 
     dr.addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
@@ -167,8 +168,9 @@ export default class WebhookInput extends Component {
     dr.selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
   }
 
-  get webhooks() {
-    return this.#readRows().filter(w => w.url.length > 0);
+  /** True when at least one webhook has a URL. */
+  get HasWebhook() {
+    return this.#readRows().some(w => w.url.length > 0);
   }
 
   /** Who the preview should show as posting: the first ticked webhook that has a name or picture of its own, else null. */
@@ -192,21 +194,24 @@ export default class WebhookInput extends Component {
     this.#emitChange();
   }
 
-  /** Opening a #webhooks= link adds its webhooks (new URLs only) to the ones already stored. */
-  #importSetupLink() {
+  /**
+   * Opening a #webhooks= link adds its webhooks (new URLs only) to the stored ones.
+   * @param {StoredWebhook[]} stored
+   * @returns {StoredWebhook[] | null} the combined list, or null when there was no (readable) link
+   */
+  #importSetupLink(stored) {
     const hash = window.location.hash || '';
-    if (!hash.startsWith('#webhooks=')) return;
+    if (!hash.startsWith('#webhooks=')) return null;
+    history.replaceState(null, '', window.location.pathname + window.location.search);
     try {
       const incoming = JSON.parse(decodeURIComponent(hash.slice('#webhooks='.length)));
-      const stored = readJSON(STORAGE_WEBHOOK_KEY, []);
       const known = new Set(stored.map(w => w.url));
       const added = incoming.filter(w => typeof w?.url === 'string' && w.url.trim() && !known.has(w.url.trim()))
-        .map(w => normalizeWebhook(w)); // new ids: an imported webhook is a new entry here
-      writeJSON(STORAGE_WEBHOOK_KEY, [...stored, ...added]);
+        .map(w => normalizeWebhook({ ...w, id: '' })); // new ids: an imported webhook is a new entry here
+      return [...stored, ...added];
     } catch {
-      // malformed link: ignore it
+      return null; // malformed link: ignore it
     }
-    history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 
   #emitChange() {
