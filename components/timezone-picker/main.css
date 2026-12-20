@@ -10,13 +10,9 @@ timezone-picker {
   .tz-button {
     anchor-name: --tz-button;
     padding: 0 0.25rem;
-    border: 0;
     border-radius: 0.25rem;
-    background: transparent;
-    font: inherit;
     color: var(--discord-text);
     font-weight: 500;
-    cursor: pointer;
   }
 
   .tz-button::after {
@@ -32,6 +28,7 @@ timezone-picker {
     color: var(--discord-orange);
   }
 
+  /* The menu's look is the shared .menu (styles/app.css). */
   .tz-menu {
     /* Under the button; flipped to its other edge when it would leave the window. */
     position: fixed;
@@ -42,24 +39,8 @@ timezone-picker {
     margin: 6px 0 0;
     position-try-fallbacks: flip-inline;
     width: 17rem;
-    padding: 0.375rem;
-    color: var(--discord-text);
-    background: var(--discord-surface);
-    border: 1px solid var(--discord-border);
-    border-radius: 0.75rem;
-    box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.6);
     font-size: 0.8125rem;
     font-weight: 400;
-    white-space: normal;
-  }
-
-  .tz-title {
-    margin: 0;
-    padding: 0.25rem 0.625rem 0.375rem;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--discord-faint);
   }
 
   .tz-menu input {
@@ -73,24 +54,11 @@ timezone-picker {
     margin-bottom: 0.25rem;
   }
 
+  /* A zone and its offset, at both ends of the line. */
   .tz-item {
     display: flex;
     justify-content: space-between;
     gap: 0.75rem;
-    width: 100%;
-    padding: 0.5rem 0.625rem;
-    border: 0;
-    border-radius: 0.5rem;
-    background: transparent;
-    text-align: left;
-    font-size: 0.8125rem;
-    color: var(--discord-text);
-    cursor: pointer;
-  }
-
-  .tz-item:hover,
-  .tz-item.active {
-    background: var(--discord-elevated);
   }
 
   .tz-item:disabled {
@@ -108,7 +76,6 @@ timezone-picker {
   }
 
   .tz-empty {
-    margin: 0;
     padding: 0.5rem 0.625rem;
     color: var(--discord-muted);
   }

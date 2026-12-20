@@ -42,7 +42,6 @@ live-preview {
     border-radius: 0.375rem;
     font-size: 0.75rem;
     font-weight: 600;
-    background: transparent;
     color: var(--discord-muted);
   }
 
@@ -187,7 +186,6 @@ live-preview {
     font-family: var(--font-mono);
     font-size: 0.875em;
   }
-  #renderedEmbedContainer .md-code { background: var(--discord-input); }
   .md-timestamp { padding: 0 0.125rem; background: rgba(255, 255, 255, 0.1); border-radius: 0.1875rem; }
   .md-mention { padding: 0 0.125rem; background: rgba(88, 101, 242, 0.3); color: #c9cdfb; border-radius: 0.1875rem; font-weight: 500; }
   .md-spoiler { background: var(--discord-input); color: transparent; border-radius: 0.1875rem; cursor: pointer; }
@@ -249,24 +247,6 @@ live-preview {
     width: 1rem;
     height: 1rem;
     flex-shrink: 0;
-  }
-
-  .copy-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    padding: 0.375rem 0.625rem;
-    border-radius: 0.375rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    background: var(--discord-elevated);
-    color: var(--discord-text);
-    border: 1px solid var(--discord-border);
-  }
-
-  .copy-btn:hover {
-    background: var(--discord-border);
   }
 
   .copy-btn svg {

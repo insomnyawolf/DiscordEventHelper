@@ -84,7 +84,7 @@ export default class TimezonePicker extends Component {
     this.#shown = this.#loadZones().filter(z => words.every(w => wordMatchesZone(w, z))).map(({ zone, offset }) => {
       const item = document.createElement('button');
       item.type = 'button';
-      item.className = 'tz-item';
+      item.className = 'menu-item tz-item';
       item.dataset.zone = zone;
       item.id = `tz-${zone.replace(/\W/g, '-')}`;
       item.setAttribute('role', 'option');

@@ -33,7 +33,6 @@ tag-editor {
     position: absolute;
     top: 0;
     left: 0;
-    box-sizing: border-box;
     border: 1px solid transparent;
     overflow: hidden;
     pointer-events: none;

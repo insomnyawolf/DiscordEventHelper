@@ -27,14 +27,6 @@ webhook-input {
     gap: 0.125rem;
   }
 
-  .title-row input {
-    flex: none;
-    width: 1rem;
-    height: 1rem;
-    margin: 0;
-    accent-color: var(--discord-blurple);
-  }
-
   /* Tighter buttons so title and toolbar fit on one line. */
   .actions button {
     padding: 0.3125rem 0.3125rem;
@@ -47,9 +39,6 @@ webhook-input {
     gap: 0.5rem;
   }
 
-  /* Wide layout: a one-line strip pinned to the bottom of the preview column. On hover or focus
-     the card grows upward over the preview (it takes no layout space, so nothing jumps) and
-     shrinks back shortly after the pointer leaves (and keyboard focus is gone). */
   /* Wide layout: the header is a strip pinned under the preview, in the normal flow (so the
      preview ends above it with its rounded corners and nothing is covered while it is closed).
      On hover or keyboard focus the rows appear as a panel growing upward from the strip, over the

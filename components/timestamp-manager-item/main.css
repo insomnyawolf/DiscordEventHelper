@@ -39,18 +39,6 @@ timestamp-manager-item {
     font-size: 0.75rem;
   }
 
-  .btn-move {
-    border-radius: 0.375rem;
-    font-weight: 600;
-    background: var(--discord-elevated);
-    color: var(--discord-text);
-    border: 1px solid var(--discord-border);
-  }
-
-  .btn-move:hover {
-    background: var(--discord-border);
-  }
-
   /* Compact controls: no labels above, hints live in the tooltips. */
   .slot-card input,
   .slot-card select {
