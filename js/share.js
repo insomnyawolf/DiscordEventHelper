@@ -7,6 +7,12 @@ import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
 const LINK_VERSION = 1;
 const LINK_PATTERN = /^#v(\d+)=(.*)$/;
 
+/**
+ * Runs bytes through a (de)compression stream.
+ * @param {Uint8Array} bytes
+ * @param {CompressionStream | DecompressionStream} stream
+ * @returns {Promise<ArrayBuffer>}
+ */
 async function pipeThrough(bytes, stream) {
   const writer = stream.writable.getWriter();
   writer.write(bytes);
@@ -14,6 +20,11 @@ async function pipeThrough(bytes, stream) {
   return new Response(stream.readable).arrayBuffer();
 }
 
+/**
+ * Bytes as base64url: URL-safe characters and no padding, so they can sit in a link as they are.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
 function toBase64Url(bytes) {
   // In slices: spreading a large array into fromCharCode overflows the call stack.
   let bin = '';
@@ -21,15 +32,30 @@ function toBase64Url(bytes) {
   return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
+/**
+ * The bytes back from `toBase64Url`'s text.
+ * @param {string} text
+ * @returns {Uint8Array}
+ */
 function fromBase64Url(text) {
   return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
 }
 
+/**
+ * A value as short link-safe text: JSON, deflated, then base64url.
+ * @param {any} obj anything JSON can hold
+ * @returns {Promise<string>}
+ */
 async function compress(obj) {
   const buf = await pipeThrough(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream('deflate-raw'));
   return toBase64Url(new Uint8Array(buf));
 }
 
+/**
+ * The value back from `compress`'s text. Rejects when the text is damaged.
+ * @param {string} text
+ * @returns {Promise<any>}
+ */
 async function decompress(text) {
   const buf = await pipeThrough(fromBase64Url(text), new DecompressionStream('deflate-raw'));
   return JSON.parse(new TextDecoder().decode(buf));
@@ -40,6 +66,7 @@ async function decompress(text) {
  * default, and each slot as `[label, mode, a, b, style]` with the trailing defaults cut off:
  * fixed `[label, 0, unixSeconds]`, relative `[label, 1, referenceIndex, offsetMinutes]`.
  * @param {import('./presets.js').PresetContent & { presetName?: string }} state
+ * @returns {object} the packed shape, ready for `compress`
  */
 function pack(state) {
   const s = toShareable(state);
@@ -67,7 +94,11 @@ function pack(state) {
   return packed; // undefined keys vanish in JSON
 }
 
-/** The other way round: a full template (plus its name) from `pack`'s shape. */
+/**
+ * The other way round: a full template (plus its name) from `pack`'s shape.
+ * @param {Record<string, any>} p what `pack` made
+ * @returns {import('./presets.js').PresetContent & { name: string }}
+ */
 function unpack(p) {
   const id = (i) => `t${i + 1}`;
   return {

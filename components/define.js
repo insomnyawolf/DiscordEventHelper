@@ -6,6 +6,11 @@ const root = new URL('./', import.meta.url);   // components/
 const pending = new CSSStyleSheet();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, pending];
 
+/**
+ * Keeps a tag invisible until its class is defined, so it never flashes unstyled.
+ * @param {string} name the tag name
+ * @returns {() => void} shows the tag again
+ */
 function hideUntilDefined(name) {
   const selector = `${name}:not(:defined)`;
   pending.insertRule(`${selector} { visibility: hidden; }`);
@@ -16,10 +21,29 @@ function hideUntilDefined(name) {
 }
 
 // --- Helpers --------------------------------------------------------------
-const text = (url) => fetch(url).then(r => (r.ok ? r.text() : null));
-const exists = async (url) => (await fetch(url, { method: 'HEAD' })).ok;
+/**
+ * A file's text, or null when it cannot be fetched (an optional file that is missing).
+ * @param {URL} url
+ * @returns {Promise<string | null>}
+ */
+function text(url) {
+  return fetch(url).then(r => (r.ok ? r.text() : null));
+}
 
-// Optional main.css → added to the page (global, so prefix selectors with the tag)
+/**
+ * Whether a file is there, without downloading it.
+ * @param {URL} url
+ * @returns {Promise<boolean>}
+ */
+async function exists(url) {
+  return (await fetch(url, { method: 'HEAD' })).ok;
+}
+
+/**
+ * Optional main.css → added to the page (global, so prefix selectors with the tag).
+ * @param {URL} url
+ * @returns {Promise<void>}
+ */
 async function loadStyle(url) {
   const css = await text(url);
   if (css === null) return;
@@ -28,7 +52,11 @@ async function loadStyle(url) {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }
 
-// Optional main.js → its exported class, or a plain element
+/**
+ * Optional main.js → its exported class, or a plain element. A main.js that exists but fails to load rejects.
+ * @param {URL} url
+ * @returns {Promise<CustomElementConstructor>} the class, or HTMLElement when there is no main.js
+ */
 async function loadClass(url) {
   try {
     const m = await import(url.href);
@@ -47,12 +75,25 @@ async function loadClass(url) {
  * (in any order: Component copes with children created before their class is defined).
  * Resolves once all have been tried; one that fails says why in the console and stays undefined.
  * @param {string[]} names folder names under components/
+ * @returns {Promise<void[]>}
  */
 export function load(names) {
   return Promise.all(names.map(name => prepare(name).then(register)));
 }
 
-/** @param {string} name */
+/**
+ * @typedef {object} ComponentJob a component ready to register
+ * @property {string} name
+ * @property {typeof Component} Class
+ * @property {HTMLTemplateElement} template
+ * @property {() => void} unhide
+ */
+
+/**
+ * Fetches one component's files and checks them. A failure is reported in the console.
+ * @param {string} name the folder (and tag) name
+ * @returns {Promise<ComponentJob | null>} null when it failed
+ */
 async function prepare(name) {
   const unhide = hideUntilDefined(name);
   try {
@@ -86,6 +127,11 @@ async function prepare(name) {
   }
 }
 
+/**
+ * Defines the tag and shows it. A failure is reported in the console.
+ * @param {ComponentJob | null} job from `prepare` (null: it already failed)
+ * @returns {void}
+ */
 function register(job) {
   if (!job) return;
   try {

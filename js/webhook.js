@@ -22,7 +22,11 @@ function fillTags(state, template) {
 /** The biggest file a webhook accepts (on a server without boosts). */
 export const UPLOAD_LIMIT = 10 * 1024 * 1024;
 
-/** The name an uploaded embed picture is sent under: plain, so `attachment://` can point at it. */
+/**
+ * The name an uploaded embed picture is sent under: plain, so `attachment://` can point at it.
+ * @param {File} file
+ * @returns {string} e.g. 'embed-image.jpg'
+ */
 function uploadName(file) {
   const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
   return `embed-image.${ext}`;
@@ -107,6 +111,13 @@ function payloadFor(payload, { username, avatarUrl }) {
   return body;
 }
 
+/**
+ * Posts one message to one webhook. Rejects with a message fit to show when it fails.
+ * @param {string} webhookUrl
+ * @param {object} payload the message as Discord takes it, plus `files` to upload next to it
+ * @param {{ name: string, file: File }[]} [payload.files]
+ * @returns {Promise<void>}
+ */
 async function postWebhookPayload(webhookUrl, { files, ...json }) {
   // With files the post is a form: the JSON goes in `payload_json`, each file next to it.
   let body = JSON.stringify(json);
@@ -126,7 +137,11 @@ async function postWebhookPayload(webhookUrl, { files, ...json }) {
   if (!res.ok) throw new Error(await failureText(res));
 }
 
-/** Why Discord refused a post, in words (Discord's reply carries the details as JSON). */
+/**
+ * Why Discord refused a post, in words (Discord's reply carries the details as JSON).
+ * @param {Response} res a reply that is not ok
+ * @returns {Promise<string>}
+ */
 async function failureText(res) {
   const data = await res.json().catch(() => ({}));
   switch (res.status) {

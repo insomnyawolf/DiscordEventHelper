@@ -7,16 +7,27 @@ import { isHttpUrl } from './util.js';
 // quotes, lists, links, spoilers, mentions, timestamps and the usual bold / italic / underline / strike.
 // Everything the user typed is escaped first; only the tags built here ever reach the page.
 
-const escapeHtml = (str) => str
-  .replaceAll('&', '&amp;')
-  .replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;')
-  .replaceAll('"', '&quot;');
+/**
+ * Text made safe to put in HTML, inside an element or a quoted attribute.
+ * @param {string} str
+ * @returns {string}
+ */
+function escapeHtml(str) {
+  return str
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
 
 // The picture formats Discord previews and a browser can draw.
 const IMAGE_PATH = /\.(?:png|apng|jpe?g|gif|webp|avif|bmp)$/i;
 
-/** Whether a link points at a picture: judged by the path alone, so "?ex=…&hm=…" and "#…" do not matter. */
+/**
+ * Whether a link points at a picture: judged by the path alone, so "?ex=…&hm=…" and "#…" do not matter.
+ * @param {string} url
+ * @returns {boolean}
+ */
 function isImageUrl(url) {
   try {
     return IMAGE_PATH.test(new URL(url).pathname);
@@ -25,12 +36,25 @@ function isImageUrl(url) {
   }
 }
 
-const link = (url, labelHtml, cls = '') =>
-  `<a${cls ? ` class="${cls}"` : ''} href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow">${labelHtml}</a>`;
+/**
+ * A link that opens in a new tab, as Discord's do.
+ * @param {string} url the address (escaped here)
+ * @param {string} labelHtml what the link shows, already safe HTML
+ * @param {string} [cls] class for the <a>
+ * @returns {string} HTML
+ */
+function link(url, labelHtml, cls = '') {
+  return `<a${cls ? ` class="${cls}"` : ''} href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow">${labelHtml}</a>`;
+}
 
 const PAPERCLIP = '<svg class="md-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
 
-/** The file name of a link to a Discord upload (".../attachments/<id>/<id>/image.png?ex=…"), which Discord shows as a paperclip and the name, not the URL. */
+/**
+ * The file name of a link to a Discord upload (".../attachments/<id>/<id>/image.png?ex=…"), which
+ * Discord shows as a paperclip and the name, not the URL.
+ * @param {string} url
+ * @returns {string} the file name, or '' when the link is not a Discord upload
+ */
 function attachmentName(url) {
   try {
     const { hostname, pathname } = new URL(url);
@@ -42,7 +66,11 @@ function attachmentName(url) {
   }
 }
 
-/** Pieces of finished HTML parked behind placeholders, so later steps cannot format or escape them again. */
+/**
+ * Pieces of finished HTML parked behind placeholders, so later steps cannot format or escape them again.
+ * @returns {{ put: (html: string) => string, restore: (text: string) => string }} `put` parks HTML and
+ *   returns its placeholder; `restore` puts every parked piece back
+ */
 function stash() {
   const parked = [];
   return {
@@ -54,6 +82,9 @@ function stash() {
 /**
  * One run of text (no block syntax): escapes, links, mentions, timestamps, then emphasis.
  * `images` collects image links; null (inside a link label) turns off automatic links.
+ * @param {string} raw the text as typed
+ * @param {string[] | null} images image links found are pushed here
+ * @returns {string} HTML
  */
 function inline(raw, images) {
   const { put, restore } = stash();
@@ -94,7 +125,12 @@ function inline(raw, images) {
   return restore(s);
 }
 
-/** Nested <ul>/<ol> from list lines: each item has a depth (two spaces of indent = one level), a list type and its own number. */
+/**
+ * Nested <ul>/<ol> from list lines: each item has a depth (two spaces of indent = one level), a list
+ * type and its own number.
+ * @param {{ depth: number, tag: 'ul' | 'ol', start?: string, html: string }[]} items the list lines, in order
+ * @returns {string} HTML
+ */
 function listHtml(items) {
   const open = []; // the lists currently open, innermost last
   let html = '';
@@ -167,7 +203,11 @@ export function renderDiscordMarkdown(text) {
   return { html: out.join(''), images };
 }
 
-/** The image previews Discord shows under a plain message. */
+/**
+ * The image previews Discord shows under a plain message.
+ * @param {string[]} urls picture links, in order
+ * @returns {string} HTML
+ */
 export function imagesHtml(urls) {
   return urls.map(url => `<img class="md-image" src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer">`).join('');
 }

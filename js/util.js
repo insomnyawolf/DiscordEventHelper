@@ -35,10 +35,20 @@ export function uniqueName(base, isTaken) {
   return name;
 }
 
-/** True for an http(s) link with no spaces. */
-export const isHttpUrl = (text) => /^https?:\/\/\S+$/i.test(text ?? '');
+/**
+ * True for an http(s) link with no spaces.
+ * @param {string | null | undefined} text
+ * @returns {boolean}
+ */
+export function isHttpUrl(text) {
+  return /^https?:\/\/\S+$/i.test(text ?? '');
+}
 
-/** '#5865f2' -> 0x5865f2; null when it is not a hex colour. */
+/**
+ * '#5865f2' -> 0x5865f2; null when it is not a hex colour.
+ * @param {string | null | undefined} hex with or without the '#'
+ * @returns {number | null}
+ */
 export function hexToInt(hex) {
   const n = parseInt(String(hex ?? '').replace('#', ''), 16);
   return Number.isNaN(n) ? null : n;

@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON, createStore } from '../../js/storage.js';
+import { STORAGE_WEBHOOK_KEY, readJSON, writeJSON, createStore, sameJSON } from '../../js/storage.js';
 import { confirmAction } from '../../js/confirm.js';
 import { showToast, copyText } from '../../js/ui.js';
 
@@ -20,14 +20,16 @@ import { showToast, copyText } from '../../js/ui.js';
  * @param {Partial<StoredWebhook>} [item]
  * @returns {StoredWebhook}
  */
-const normalizeWebhook = (item = {}) => ({
-  id: item.id || crypto.randomUUID(),
-  name: String(item.name ?? ''),
-  url: String(item.url ?? '').trim(),
-  included: item.included !== false,
-  username: String(item.username ?? ''),
-  avatarUrl: String(item.avatarUrl ?? ''),
-});
+function normalizeWebhook(item = {}) {
+  return {
+    id: item.id || crypto.randomUUID(),
+    name: String(item.name ?? ''),
+    url: String(item.url ?? '').trim(),
+    included: item.included !== false,
+    username: String(item.username ?? ''),
+    avatarUrl: String(item.avatarUrl ?? ''),
+  };
+}
 
 export default class WebhookInput extends Component {
   #store = null;
@@ -67,8 +69,8 @@ export default class WebhookInput extends Component {
       document.activeElement?.blur();
     });
 
-    // Typing fires per keystroke; save and announce once things settle (and on the way out).
     this.#importSetupLink();
+    // Typing fires per keystroke; the list is saved and announced once things settle.
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {
       read: () => this.#readRows(),
       onSave: () => this.#emitChange(),
@@ -80,7 +82,7 @@ export default class WebhookInput extends Component {
     this.#store.onRemote((value, pending) => {
       const items = value ?? [];
       if (pending || !Array.isArray(items)) return;
-      if (JSON.stringify(items.map(normalizeWebhook)) === JSON.stringify(this.#readRows())) return;
+      if (sameJSON(items.map(normalizeWebhook), this.#readRows())) return;
       this.#renderRows(items);
       showToast('Webhooks updated from another tab');
     });

@@ -118,7 +118,11 @@ export default class TimezonePicker extends Component {
   }
 }
 
-/** "GMT+9": the offset a zone has right now. */
+/**
+ * "GMT+9": the offset a zone has right now.
+ * @param {string} zone an IANA time zone
+ * @returns {string}
+ */
 function offsetLabel(zone) {
   return new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
     .formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value ?? '';

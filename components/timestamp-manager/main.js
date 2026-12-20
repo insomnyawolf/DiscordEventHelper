@@ -105,11 +105,11 @@ export default class TimestampManager extends Component {
     /** @param {Slot} Slot */
     RemoveSlot(Slot) {
         Slot.remove();
+        // Only slots that pointed at it need fixing; the others refill their "relative to" list when it next gets focus.
         for (const s of this.Slots) {
-            if (s.ReferenceSlot === Slot) {
-                s.Mode = 'fixed';
-                s.ReferenceSlot = undefined;
-            }
+            if (s.ReferenceSlot !== Slot) continue;
+            s.Mode = 'fixed';
+            s.ReferenceSlot = undefined;
             s.FillReferenceOptions();
         }
         this.RecomputeAll();

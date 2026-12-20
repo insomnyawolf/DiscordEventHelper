@@ -8,6 +8,11 @@ import { setupPresetActions } from './preset-actions.js';
 import { buildWebhookPayload, embedCounts } from './webhook.js';
 import { componentsReady } from '../components/main.js';
 
+/**
+ * Starts the page: waits for the components and the saved state, loads the preset, then wires the
+ * components together.
+ * @returns {Promise<void>}
+ */
 async function init() {
   const [, saved] = await Promise.all([componentsReady, loadSavedState()]);
 
@@ -25,17 +30,15 @@ async function init() {
     ...timestampManager.state,
   });
 
-  // Every edit goes straight into the selected preset (in memory at once, to localStorage once
-  // things settle, and on the way out). TemplateSystem replaces its preset list whenever anything
-  // in it changes, so the same list and selection as in storage means there is nothing to write
-  // (and no other tab to wake up).
+  // Every edit goes straight into the selected preset: in memory at once, to localStorage once things settle.
   const library = createStore(STORAGE_STATE_KEY, {
     read: () => ({ ...templateSystem.persistable, savedAt: Date.now() }),
     initial: saved,
-    same: (a, b) => a.customPresets === b?.customPresets && a.selectedPresetId === b?.selectedPresetId,
+    // TemplateSystem replaces its preset list whenever anything in it changes, so the same list and
+    // selection as in storage means there is nothing to write.
+    same:(a, b) => a.customPresets === b?.customPresets && a.selectedPresetId === b?.selectedPresetId,
     onSave: () => templateSystem.setSaveStatus('saved'),
   });
-  const persist = library.save;
 
   const sync = () => {
     const state = getCurrentState();
@@ -45,7 +48,7 @@ async function init() {
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');
-    persist();
+    library.save();
   };
 
   // Loading is silent (no change events fire while the editor is half-updated), so it ends with

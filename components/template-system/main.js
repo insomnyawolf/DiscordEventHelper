@@ -6,7 +6,11 @@ import { DEFAULT_COLOR } from '../../js/defaults.js';
 import { LIMITS, UPLOAD_LIMIT } from '../../js/webhook.js';
 import { showToast } from '../../js/ui.js';
 
-/** Preset names match case-insensitively, ignoring surrounding spaces. */
+/**
+ * What preset names are compared by: case-insensitive, surrounding spaces ignored.
+ * @param {string} name
+ * @returns {string}
+ */
 function nameKey(name) {
   return name.trim().toLowerCase();
 }

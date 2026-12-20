@@ -3,6 +3,10 @@
 /**
  * Shows a toast. `action` ({ label, onClick }) adds a button and keeps the toast up a bit longer.
  * Looks live in styles/app.css (.toast).
+ * @param {string} message
+ * @param {boolean} [isError] shown in the error colour
+ * @param {{ label: string, onClick: () => void } | null} [action]
+ * @returns {void}
  */
 export function showToast(message, isError = false, action = null) {
   const container = document.getElementById('toastContainer');

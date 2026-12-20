@@ -64,7 +64,13 @@ export default class Component extends HTMLElement {
   }
 }
 
-// Emulated <slot>: move the element's original children into place
+/**
+ * Emulated <slot>: moves the element's original children into place. A <slot name="x"> takes the
+ * children with slot="x", an unnamed one the rest; a slot nobody fills keeps its own content.
+ * @param {DocumentFragment} fragment the component's freshly cloned template
+ * @param {ChildNode[]} children the element's children from before it rendered
+ * @returns {void}
+ */
 function FillSlots(fragment, children) {
   for (const slot of fragment.querySelectorAll('slot')) {
     const name = slot.getAttribute('name');

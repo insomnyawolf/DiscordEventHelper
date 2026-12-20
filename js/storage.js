@@ -28,8 +28,15 @@ export function writeJSON(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-/** Same content, compared as JSON. */
-const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Same content, compared as JSON.
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+export function sameJSON(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 /**
  * One localStorage entry this tab saves in the background and other tabs may change.
@@ -45,6 +52,7 @@ const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * @param {(a: any, b: any) => boolean} [options.same] whether two values need no write (default: same JSON)
  * @param {() => void} [options.onSave] runs after every scheduled save, written or not
  * @param {number} [options.delay] ms of quiet before saving
+ * @returns {{ save: () => void, onRemote: (handler: (value: any, pending: boolean) => void) => void }}
  */
 export function createStore(key, { read, initial = readJSON(key), same = sameJSON, onSave, delay = 300 }) {
   let stored = initial; // what localStorage holds, as far as this tab knows

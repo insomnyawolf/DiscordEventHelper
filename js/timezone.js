@@ -37,7 +37,12 @@ export function listZones() {
 
 const clocks = new Map();
 
-// The wall clock of `zone` at `ms`, read as if it were UTC (so the difference to `ms` is the zone's offset).
+/**
+ * The wall clock of `zone` at `ms`, read as if it were UTC (so the difference to `ms` is the zone's offset).
+ * @param {number} ms milliseconds since the epoch
+ * @param {string} zone an IANA time zone
+ * @returns {number} milliseconds since the epoch, whole seconds
+ */
 function wallClockAsUtc(ms, zone) {
   let fmt = clocks.get(zone);
   if (!fmt) {
@@ -51,7 +56,15 @@ function wallClockAsUtc(ms, zone) {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
-const offsetAt = (ms, zone) => wallClockAsUtc(ms, zone) - Math.floor(ms / 1000) * 1000;
+/**
+ * How far `zone`'s clock is ahead of UTC at the instant `ms`.
+ * @param {number} ms milliseconds since the epoch
+ * @param {string} zone an IANA time zone
+ * @returns {number} the offset in milliseconds (negative west of Greenwich)
+ */
+function offsetAt(ms, zone) {
+  return wallClockAsUtc(ms, zone) - Math.floor(ms / 1000) * 1000;
+}
 
 /**
  * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of `zone`.
@@ -120,7 +133,15 @@ const COMMON_ABBREVIATIONS = {
   'Pacific/Auckland': ['nzst', 'nzdt'], 'Pacific/Honolulu': ['hst'],
 };
 
-const partOf = (fmt, date) => fmt.formatToParts(date).find(p => p.type === 'timeZoneName')?.value ?? '';
+/**
+ * The zone-name part ("CET", "GMT+9"…) of a date formatted with `fmt`.
+ * @param {Intl.DateTimeFormat} fmt a formatter that includes timeZoneName
+ * @param {Date} date
+ * @returns {string} '' when there is none
+ */
+function partOf(fmt, date) {
+  return fmt.formatToParts(date).find(p => p.type === 'timeZoneName')?.value ?? '';
+}
 
 /**
  * What a zone can be found by besides its name: its abbreviations in both seasons (EST, EDT, CET,

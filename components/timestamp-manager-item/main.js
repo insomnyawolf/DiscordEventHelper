@@ -12,13 +12,20 @@ const WHEN = {
     full: { dateStyle: 'full', timeStyle: 'long' },
 };
 
-/** A date the way a person reads it, on the clock of `zone` (the one dates are typed in, by default). */
-const formatters = new Map();
-const formatWhen = (date, style, zone = getZone()) => {
+const formatters = new Map(); // one formatter per style and zone, built on first use
+
+/**
+ * A date the way a person reads it, on the clock of `zone` (the one dates are typed in, by default).
+ * @param {Date} date
+ * @param {keyof typeof WHEN} style 'short' | 'full'
+ * @param {string} [zone] an IANA time zone
+ * @returns {string}
+ */
+function formatWhen(date, style, zone = getZone()) {
     const key = `${style}|${zone}`;
     if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat([], { ...WHEN[style], timeZone: zone }));
     return formatters.get(key).format(date);
-};
+}
 
 export default class TimestampEntry extends Component {
     /** Stable internal key (used by "relative to" links); the label is the template tag. */
@@ -135,7 +142,7 @@ export default class TimestampEntry extends Component {
         dr.Mode.addEventListener('change', () => {
             this.Mode = dr.Mode.value;
             this.FillReferenceOptions();
-            this.#notifyManager();
+            this.#edited();
         });
 
         // The label is the tag used in the template; renaming it rewrites the template's tags.
@@ -146,20 +153,20 @@ export default class TimestampEntry extends Component {
                 this.Emit('slot-label-change', { oldLabel: this.#tag, newLabel: next });
                 this.#tag = next;
             }
-            this.#notifyManager();
+            this.#edited();
         });
 
         dr.DateTimeInput.addEventListener('input', () => {
             this.#utc = inputToUtc(dr.DateTimeInput.value);
-            this.#notifyManager();
+            this.#edited();
         });
-        dr.style.addEventListener('change', () => this.#notifyManager());
-        dr.OffsetSignSelect.addEventListener('change', () => this.#notifyManager());
+        dr.style.addEventListener('change', () => this.#edited());
+        dr.OffsetSignSelect.addEventListener('change', () => this.#edited());
         // The fields run one step past their range (min -1, max 24 / 60) so the spinner can carry over.
         for (const input of [dr.OffsetDays, dr.OffsetHours, dr.OffsetMinutes]) {
             input.addEventListener('input', () => {
                 this.#carryOffset();
-                this.#notifyManager();
+                this.#edited();
             });
         }
 
@@ -167,7 +174,7 @@ export default class TimestampEntry extends Component {
         dr.Reference.addEventListener('change', () => {
             const selectedOpt = dr.Reference.selectedOptions[0];
             this.ReferenceSlot = selectedOpt ? selectedOpt.refValue : undefined;
-            this.#notifyManager();
+            this.#edited();
         });
     }
 
@@ -200,7 +207,7 @@ export default class TimestampEntry extends Component {
         };
     }
 
-    #notifyManager() {
+    #edited() {
         this.Emit('slot-edit');
     }
 }

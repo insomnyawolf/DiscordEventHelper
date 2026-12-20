@@ -13,6 +13,9 @@ avatar-badge {
   /* Behind a picture the circle is see-through; the colour only shows behind the letter. */
   &:has(img:not([hidden])) { background: transparent; }
 
+  /* The letter only shows while there is no picture. */
+  &:has(img:not([hidden])) span { display: none; }
+
   img {
     width: 100%;
     height: 100%;

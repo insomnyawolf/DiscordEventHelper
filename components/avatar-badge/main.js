@@ -12,22 +12,20 @@ export default class AvatarBadge extends Component {
 
   /** The picture's address; anything but an http(s) URL shows the letter instead. */
   set Src(url) {
-    const { img, letter } = this.DataRef;
+    const { img } = this.DataRef;
     const src = isHttpUrl(url) ? url : '';
     if (src === (img.getAttribute('src') ?? '')) return; // same picture: keep its state (a failed one stays a letter)
     img.hidden = !src;
-    letter.hidden = Boolean(src);
     if (src) img.src = src;
     else img.removeAttribute('src');
   }
 
   ComponentReady() {
-    const { img, letter } = this.DataRef;
+    const { img } = this.DataRef;
     // A picture that cannot load falls back to the letter, so a broken image never shows.
     img.addEventListener('error', () => {
       if (!img.getAttribute('src')) return;
       img.hidden = true;
-      letter.hidden = false;
       this.Emit('avatar-error');
     });
     img.addEventListener('load', () => this.Emit('avatar-load'));
