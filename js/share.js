@@ -1,5 +1,11 @@
-import { toShareable } from './presets.js';
+import { toShareable, cloneSlots } from './presets.js';
 import { STORAGE_STATE_KEY, readJSON } from './storage.js';
+import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
+
+// Edit links: `#v<version>=<data>`. The data is the template in a compact shape (see `pack`),
+// deflated, then base64url. The fragment never leaves the browser. A new shape gets a new version.
+const LINK_VERSION = 1;
+const LINK_PATTERN = /^#v(\d+)=(.*)$/;
 
 async function pipeThrough(bytes, stream) {
   const writer = stream.writable.getWriter();
@@ -8,50 +14,112 @@ async function pipeThrough(bytes, stream) {
   return new Response(stream.readable).arrayBuffer();
 }
 
-async function compressState(obj) {
-  const bytes = new TextEncoder().encode(JSON.stringify(obj));
-  const buf = await pipeThrough(bytes, new CompressionStream('deflate-raw'));
-  const bin = String.fromCharCode(...new Uint8Array(buf));
+function toBase64Url(bytes) {
+  // In slices: spreading a large array into fromCharCode overflows the call stack.
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-async function decompressState(b64) {
-  const bin = atob(b64.replaceAll('-', '+').replaceAll('_', '/'));
-  const buf = await pipeThrough(Uint8Array.from(bin, c => c.charCodeAt(0)), new DecompressionStream('deflate-raw'));
+function fromBase64Url(text) {
+  return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+}
+
+async function compress(obj) {
+  const buf = await pipeThrough(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream('deflate-raw'));
+  return toBase64Url(new Uint8Array(buf));
+}
+
+async function decompress(text) {
+  const buf = await pipeThrough(fromBase64Url(text), new DecompressionStream('deflate-raw'));
   return JSON.parse(new TextDecoder().decode(buf));
+}
+
+/**
+ * The template in as few characters as possible: one-letter keys, nothing that is empty or the
+ * default, and each slot as `[label, mode, a, b, style]` with the trailing defaults cut off:
+ * fixed `[label, 0, unixSeconds]`, relative `[label, 1, referenceIndex, offsetMinutes]`.
+ * @param {import('./presets.js').PresetContent & { presetName?: string }} state
+ */
+function pack(state) {
+  const s = toShareable(state);
+  const slots = s.slots || [];
+  const index = new Map(slots.map((slot, i) => [slot.id, i]));
+  const packed = {
+    n: state.presetName || undefined,
+    m: s.template || undefined,
+    g: s.globalFormat !== DEFAULT_FORMAT ? s.globalFormat : undefined,
+    e: s.embedMode ? 1 : undefined,
+    T: s.embedTitle || undefined,
+    U: s.embedUrl || undefined,
+    c: s.embedColor && s.embedColor.toLowerCase() !== DEFAULT_COLOR ? s.embedColor : undefined,
+    D: s.embedDescription || undefined,
+    I: s.embedImage || undefined,
+    s: slots.length ? slots.map(slot => {
+      const relative = slot.mode === 'relative';
+      const row = relative
+        ? [slot.label, 1, index.get(slot.refId) ?? -1, slot.offsetMinutes || 0, slot.style || '']
+        : [slot.label, 0, slot.utc ? Math.round(Date.parse(slot.utc) / 1000) : 0, 0, slot.style || ''];
+      while (row.length > 1 && !row.at(-1)) row.pop();
+      return row;
+    }) : undefined,
+  };
+  return packed; // undefined keys vanish in JSON
+}
+
+/** The other way round: a full template (plus its name) from `pack`'s shape. */
+function unpack(p) {
+  const id = (i) => `t${i + 1}`;
+  return {
+    name: p.n || '',
+    template: p.m || '',
+    globalFormat: p.g || DEFAULT_FORMAT,
+    embedMode: Boolean(p.e),
+    embedTitle: p.T || '',
+    embedUrl: p.U || '',
+    embedColor: p.c || DEFAULT_COLOR,
+    embedDescription: p.D || '',
+    embedImage: p.I || '',
+    slots: cloneSlots((p.s || []).map(([label, mode = 0, a = 0, b = 0, style = ''], i) => (mode === 1
+      ? { id: id(i), label, mode: 'relative', refId: a >= 0 ? id(a) : '', offsetMinutes: b, style }
+      : { id: id(i), label, mode: 'fixed', utc: a ? new Date(a * 1000).toISOString() : '', style }))),
+  };
 }
 
 /**
  * The preset name travels with the link so the receiver can merge into / create that preset.
  * @param {import('./presets.js').PresetContent & { presetName?: string }} state
- * @returns {Promise<string>} a link ending in `#t=<compressed template>`
+ * @returns {Promise<string>} a link ending in `#v1=<compressed template>`
  */
 export async function buildTemplateEditUrl(state) {
-  const compressed = await compressState({ ...toShareable(state), name: state.presetName || '' });
-  return `${window.location.origin}${window.location.pathname}#t=${compressed}`;
+  return `${window.location.origin}${window.location.pathname}#v${LINK_VERSION}=${await compress(pack(state))}`;
 }
 
 /**
- * State from a share link (#t=) or, failing that, from localStorage.
+ * State from an edit link (#v1=) or, failing that, from localStorage.
  * A link carries one template, so the receiver's own preset library is kept alongside it.
+ * A link that can't be read comes back as `linkProblem` (with the stored library).
  * @returns {Promise<any | null>} the stored library (plus the link's template and `sharedName`), or null
  */
 export async function loadSavedState() {
-  const hash = window.location.hash || '';
-  if (hash.startsWith('#t=')) {
-    try {
-      const shared = await decompressState(hash.slice(3));
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      const stored = readJSON(STORAGE_STATE_KEY);
-      return {
-        ...shared,
-        sharedName: typeof shared.name === 'string' ? shared.name.trim() : '',
-        customPresets: stored?.customPresets || [],
-        selectedPresetId: stored?.selectedPresetId,
-      };
-    } catch {
-      // ignore invalid share hash
-    }
+  const stored = readJSON(STORAGE_STATE_KEY);
+  const match = LINK_PATTERN.exec(window.location.hash || '');
+  if (!match) return stored;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+
+  const version = Number(match[1]);
+  if (version !== LINK_VERSION) {
+    return { ...stored, linkProblem: `This edit link is from a ${version > LINK_VERSION ? 'newer' : 'different'} version of the page, so it can't be opened here.` };
   }
-  return readJSON(STORAGE_STATE_KEY);
+  try {
+    const { name, ...shared } = unpack(await decompress(match[2]));
+    return {
+      ...shared,
+      sharedName: name.trim(),
+      customPresets: stored?.customPresets || [],
+      selectedPresetId: stored?.selectedPresetId,
+    };
+  } catch {
+    return { ...stored, linkProblem: 'This edit link is damaged or incomplete (it may have been cut off when copied).' };
+  }
 }

@@ -71,6 +71,7 @@ async function init() {
       showToast(`${shared.isNew ? 'Added' : 'Updated'} preset "${shared.preset.name}" from link`);
     }
   }
+  if (saved?.linkProblem) showToast(saved.linkProblem, true);
   navBar.setWebhookStatus(Boolean(webhookInput.value));
   livePreview.setIdentity(webhookInput.previewIdentity);
   applyPreset(initial);
