@@ -2,9 +2,8 @@ import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
 import { recomputeRelativeTimestamps } from "../../js/timestamps.js";
 import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
-import { uniqueName } from "../../js/util.js";
+import { uniqueName, moveSibling } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
-import { cloneSlots } from "../../js/presets.js";
 
 export default class TimestampManager extends Component {
     /** @returns {Slot[]} the slots, in list order (the list itself is the only record of them) */
@@ -49,7 +48,7 @@ export default class TimestampManager extends Component {
     /** Loads a preset's default style and (a copy of) its slots. */
     applyData({ globalFormat, slots }) {
         this.globalFormat = globalFormat;
-        this.setSlots(cloneSlots(slots));
+        this.setSlots(slots);
     }
 
     #nextSlotId(slots) {
@@ -112,10 +111,9 @@ export default class TimestampManager extends Component {
      * zone dates are typed in, so a daylight saving change in between doesn't move an event by an hour.
      * A month from the 31st lands on the month's last day (Jan 31 + 1 month = Feb 28/29).
      * @param {number} amount
-     * @param {'days' | 'months'} [unit]
+     * @param {'days' | 'months'} unit
      */
-    ShiftAll(amount, unit = 'days') {
-        if (!amount) return;
+    ShiftAll(amount, unit) {
         for (const slot of this.Slots) {
             if (slot.Mode !== 'fixed' || !slot.Utc) continue;
             const [date, time] = utcToInput(slot.Utc).split('T');
@@ -152,8 +150,7 @@ export default class TimestampManager extends Component {
      * @param {number} delta
      */
     MoveSlot(slot, delta) {
-        if (delta < 0) slot.previousElementSibling?.before(slot);
-        else slot.nextElementSibling?.after(slot);
+        moveSibling(slot, delta);
         this.RecomputeAll();
     }
 

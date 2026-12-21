@@ -24,7 +24,7 @@ export function readJSON(key, fallback = null) {
  * @param {any} value
  * @returns {void}
  */
-export function writeJSON(key, value) {
+function writeJSON(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 

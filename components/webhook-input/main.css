@@ -1,10 +1,6 @@
 webhook-input {
   display: block;
 
-  .card {
-    padding: var(--card-pad-y) var(--card-pad-x);
-  }
-
   .header {
     flex-wrap: wrap;
     gap: 0.5rem;

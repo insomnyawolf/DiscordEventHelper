@@ -7,7 +7,7 @@ function escapeRegExp(str) {
 }
 
 // The timestamp styles Discord knows; a tag with any other style letter is left as written.
-export const STYLE_LETTERS = 'tTdDfFR';
+const STYLE_LETTERS = 'tTdDfFR';
 
 // Discord's own inline syntax as regex sources, shared by the preview's parser and the editor's highlighting
 // so both always agree on what counts. Capture groups: timestamp (seconds, style), emoji (name), everyone (who).

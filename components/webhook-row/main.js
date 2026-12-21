@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { isHttpUrl } from '../../js/util.js';
+import { isHttpUrl, debounce } from '../../js/util.js';
 
 /** What a Discord webhook URL looks like (discord.com, its canary/ptb builds or the old discordapp.com). */
 const DISCORD_WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+\/?$/;
@@ -28,7 +28,7 @@ export default class WebhookRow extends Component {
   }
 
   /** @type {number} delays the webhook check while the URL is being typed */
-  #checkTimer = 0;
+  #checkSoon = debounce(() => this.#checkWebhook(), 600);
   /** @type {number} bumped for each check, so an older answer never overwrites a newer one */
   #checkId = 0;
   /** @type {string} the webhook's own name in Discord, once checked */
@@ -167,8 +167,7 @@ export default class WebhookRow extends Component {
     dr.urlInput.addEventListener('input', () => {
       if (this.Failed) this.SetStatus('');
       this.#markUrl();
-      clearTimeout(this.#checkTimer);
-      this.#checkTimer = setTimeout(() => this.#checkWebhook(), 600);
+      this.#checkSoon();
       changed();
     });
 

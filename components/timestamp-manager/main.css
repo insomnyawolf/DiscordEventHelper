@@ -1,8 +1,4 @@
 timestamp-manager {
-  details {
-    padding: var(--card-pad-y) var(--card-pad-x);
-  }
-
   /* The title row. The style picker and the Add button are separate items of it (their wrapper
      steps aside), so each one drops to a new line on its own when it doesn't fit, staying on the right. */
   summary {

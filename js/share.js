@@ -1,6 +1,17 @@
-import { cloneSlots, cloneEmbeds, PING_KINDS } from './presets.js';
+import { normalizePreset, PING_KINDS } from './presets.js';
 import { STORAGE_STATE_KEY, readJSON } from './storage.js';
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
+import { utcToUnix } from './timezone.js';
+
+/**
+ * Drops trailing empty cells (keeping the first) so links stay short.
+ * @param {any[]} row
+ * @returns {any[]}
+ */
+function trimTrailing(row) {
+  while (row.length > 1 && !row.at(-1)) row.pop();
+  return row;
+}
 
 // Edit links: `#v<version>=<data>`. The data is the template in a compact shape (see `pack`),
 // deflated, then base64url. The fragment never leaves the browser. A new shape gets a new version.
@@ -73,28 +84,22 @@ async function decompress(text) {
 function pack(s) {
   const slots = s.slots || [];
   const index = new Map(slots.map((slot, i) => [slot.id, i]));
-  const packed = {
+  return { // undefined keys vanish in JSON
     n: s.presetName || undefined,
     m: s.template || undefined,
     g: s.globalFormat !== DEFAULT_FORMAT ? s.globalFormat : undefined,
-    E: s.embeds?.length ? s.embeds.map(e => {
-      const row = [e.title || '', e.description || '', e.color && e.color.toLowerCase() !== DEFAULT_COLOR ? e.color : '', e.image || '', e.url || ''];
-      while (row.length > 1 && !row.at(-1)) row.pop();
-      return row;
-    }) : undefined,
+    E: s.embeds?.length ? s.embeds.map(e => trimTrailing(
+      [e.title || '', e.description || '', e.color && e.color.toLowerCase() !== DEFAULT_COLOR ? e.color : '', e.image || '', e.url || ''])) : undefined,
     q: s.silent ? 1 : undefined,
     h: s.hidePreviews ? 1 : undefined,
     p: s.pings && s.pings.length < PING_KINDS.length ? s.pings.map(k => k[0]).join('') : undefined,
     s: slots.length ? slots.map(slot => {
       const relative = slot.mode === 'relative';
-      const row = relative
+      return trimTrailing(relative
         ? [slot.label, 1, index.get(slot.refId) ?? -1, slot.offsetMinutes || 0, slot.style || '']
-        : [slot.label, 0, slot.utc ? Math.round(Date.parse(slot.utc) / 1000) : 0, 0, slot.style || ''];
-      while (row.length > 1 && !row.at(-1)) row.pop();
-      return row;
+        : [slot.label, 0, utcToUnix(slot.utc) ?? 0, 0, slot.style || '']);
     }) : undefined,
   };
-  return packed; // undefined keys vanish in JSON
 }
 
 /**
@@ -106,15 +111,17 @@ function unpack(p) {
   const id = (i) => `t${i + 1}`;
   return {
     name: p.n || '',
-    template: p.m || '',
-    globalFormat: p.g || DEFAULT_FORMAT,
-    embeds: cloneEmbeds((p.E || []).map(([title, description, color, image, url]) => ({ title, description, color, image, url }))),
-    silent: Boolean(p.q),
-    hidePreviews: Boolean(p.h),
-    pings: p.p === undefined ? [...PING_KINDS] : PING_KINDS.filter(k => p.p.includes(k[0])),
-    slots: cloneSlots((p.s || []).map(([label, mode = 0, a = 0, b = 0, style = ''], i) => (mode === 1
-      ? { id: id(i), label, mode: 'relative', refId: a >= 0 ? id(a) : '', offsetMinutes: b, style }
-      : { id: id(i), label, mode: 'fixed', utc: a ? new Date(a * 1000).toISOString() : '', style }))),
+    ...normalizePreset({
+      template: p.m,
+      globalFormat: p.g,
+      embeds: (p.E || []).map(([title, description, color, image, url]) => ({ title, description, color, image, url })),
+      silent: p.q,
+      hidePreviews: p.h,
+      pings: p.p === undefined ? undefined : PING_KINDS.filter(k => p.p.includes(k[0])),
+      slots: (p.s || []).map(([label, mode = 0, a = 0, b = 0, style = ''], i) => (mode === 1
+        ? { id: id(i), label, mode: 'relative', refId: a >= 0 ? id(a) : '', offsetMinutes: b, style }
+        : { id: id(i), label, mode: 'fixed', utc: a ? new Date(a * 1000).toISOString() : '', style })),
+    }),
   };
 }
 

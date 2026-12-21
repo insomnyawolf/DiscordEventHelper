@@ -209,29 +209,27 @@ export function cloneEmbeds(embeds) {
  * @returns {SlotData[]}
  */
 export function cloneSlots(slots) {
-  return (slots || []).map(function (slot, index) {
-    return {
-      id: slot.id || 't' + (index + 1),
-      label: slot.label || 'Time ' + (index + 1),
+  return (slots || []).map((slot, index) => ({
+      id: slot.id || `t${index + 1}`,
+      label: slot.label || `Time ${index + 1}`,
       mode: slot.mode === 'relative' ? 'relative' : 'fixed',
       style: slot.style || '',
       utc: slot.utc || '',
       refId: slot.refId || '',
-      offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0
-    };
-  });
+      offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0,
+  }));
 }
 
 /**
- * A preset's content in its stored shape: only the content fields (no id, name or times), optional
- * ones filled in, slots cleaned and copied.
+ * A preset's content in its stored shape: only the content fields (no id, name or times), every
+ * missing one set to its default, embeds and slots cleaned and copied. The one place defaults live.
  * @param {Partial<PresetContent>} preset
  * @returns {PresetContent}
  */
 export function normalizePreset(preset) {
   return {
-    template: preset.template,
-    globalFormat: preset.globalFormat,
+    template: preset.template || '',
+    globalFormat: preset.globalFormat || DEFAULT_FORMAT,
     embeds: cloneEmbeds(preset.embeds),
     silent: Boolean(preset.silent),
     hidePreviews: Boolean(preset.hidePreviews),
@@ -257,20 +255,8 @@ export function newPresetId() {
 
 /**
  * An empty preset: no text, no timestamps. It is what a fresh install starts with.
- * @param {string} [name]
  * @returns {Preset}
  */
-export function blankPreset(name = 'Untitled') {
-  return {
-    id: newPresetId(),
-    name,
-    template: '',
-    globalFormat: DEFAULT_FORMAT,
-    embeds: [],
-    silent: false,
-    hidePreviews: false,
-    pings: [...PING_KINDS],
-    slots: [],
-    updatedAt: Date.now(),
-  };
+export function blankPreset() {
+  return { id: newPresetId(), name: 'Untitled', ...normalizePreset({}), updatedAt: Date.now() };
 }

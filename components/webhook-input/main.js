@@ -74,7 +74,7 @@ export default class WebhookInput extends Component {
 
     // Typing fires per keystroke; the list is saved and announced once things settle.
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {
-      read: () => this.#readRows(),
+      read: () => this.rows.map(row => row.Data),
       accept: value => value === null ? [] : Array.isArray(value) ? value.map(normalizeWebhook) : undefined,
       // Another tab changed the list: follow it, unless an edit made here is still on its way out.
       onRemote: (items, pending) => {
@@ -117,10 +117,6 @@ export default class WebhookInput extends Component {
   #changed() {
     this.#updateToolbar();
     this.#store.save();
-  }
-
-  #readRows() {
-    return this.rows.map(row => row.Data);
   }
 
   /** Brings the panel up and puts focus in it (the first webhook's name), e.g. from the nav bar's status pill. */
@@ -171,7 +167,7 @@ export default class WebhookInput extends Component {
 
   /** True when at least one webhook has a URL. */
   get HasWebhook() {
-    return this.#readRows().some(w => w.url.length > 0);
+    return this.rows.some(row => row.Url);
   }
 
   /** Who the preview should show as posting: the first ticked webhook with a name or picture (its override, else its own in Discord), else null. */

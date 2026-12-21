@@ -40,10 +40,12 @@ async function init() {
     onSave: () => templateSystem.setSaveStatus('saved'),
   });
 
+  let lastSources = [];
   const sync = () => {
     const state = getCurrentState();
     const payload = buildWebhookPayload(state);
     livePreview.updatePreview(payload);
+    lastSources = payload.sources ?? [];
     templateSystem.showEmbedCounts(embedCounts(payload), payload.sources);
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
@@ -54,8 +56,9 @@ async function init() {
   // Loading is silent (no change events fire while the editor is half-updated), so it ends with
   // one explicit sync.
   const applyPreset = (preset) => {
-    templateSystem.applyData(preset);
-    timestampManager.applyData(preset);
+    const content = normalizePreset(preset);
+    templateSystem.applyData(content);
+    timestampManager.applyData(content);
     sync();
   };
 
@@ -88,7 +91,7 @@ async function init() {
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
   // The preview names its embed by place among the sent ones; `sources` says which embed that is.
   document.addEventListener('preview-embed-select', (e) => {
-    const source = buildWebhookPayload(getCurrentState()).sources?.[e.detail.index];
+    const source = lastSources[e.detail.index];
     if (source !== undefined) templateSystem.SelectEmbed(source, { focus: true });
   });
 

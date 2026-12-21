@@ -226,12 +226,6 @@ live-preview {
     color: var(--discord-muted);
   }
 
-  .raw-label {
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
   [data-ref="charBadge"] {
     font-family: var(--font-mono);
   }

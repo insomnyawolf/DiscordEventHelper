@@ -215,6 +215,18 @@ input[type="checkbox"] {
   }
 }
 
+/* The editing panels pad their card; the preview lays out its own header and body edge to edge. */
+:is(template-system, timestamp-manager, webhook-input) .card {
+  padding: var(--card-pad-y) var(--card-pad-x);
+}
+
+/* Small caps-style labels (a field label, the raw message's title). */
+.caps {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 /* Section titles get a small accent bar (the preview has its live dot, timestamps their arrow). */
 :is(webhook-input, template-system) h2::before {
   content: '';

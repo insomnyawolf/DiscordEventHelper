@@ -1,6 +1,6 @@
 import Component from '../component.js';
-import { blankPreset, newPresetId, contentKey, normalizePreset, MAX_EMBEDS, PING_KINDS } from '../../js/presets.js';
-import { uniqueName } from '../../js/util.js';
+import { blankPreset, newPresetId, contentKey, normalizePreset, MAX_EMBEDS } from '../../js/presets.js';
+import { uniqueName, moveSibling } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { LIMITS } from '../../js/webhook.js';
 
@@ -57,8 +57,7 @@ export default class TemplateSystem extends Component {
     });
     dr.embedList.addEventListener('embed-move', (e) => {
       const item = e.target;
-      if (e.detail.delta < 0) item.previousElementSibling?.before(item);
-      else item.nextElementSibling?.after(item);
+      moveSibling(item, e.detail.delta);
       this.#refreshEmbeds();
       emitChange();
     });
@@ -191,11 +190,12 @@ export default class TemplateSystem extends Component {
     dr.embedPanel.hidden = !items.length;
   }
 
-  applyData({ template, embeds = [], silent, hidePreviews, pings = PING_KINDS }) {
+  /** @param {import('../../js/presets.js').PresetContent} content a normalized preset (see normalizePreset) */
+  applyData({ template, embeds, silent, hidePreviews, pings }) {
     const dr = this.DataRef;
-    dr.editor.value = template || '';
-    dr.silentInput.checked = Boolean(silent);
-    dr.hidePreviewsInput.checked = Boolean(hidePreviews);
+    dr.editor.value = template;
+    dr.silentInput.checked = silent;
+    dr.hidePreviewsInput.checked = hidePreviews;
     for (const input of this.#pingInputs()) input.checked = pings.includes(input.dataset.kind);
     // Embeds already on the page are reused in order, so an uploaded picture stays with its embed when the same preset is loaded again.
     const items = this.#embedItems;

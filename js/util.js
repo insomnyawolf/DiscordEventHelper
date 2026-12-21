@@ -5,6 +5,16 @@
  * @param {number} ms
  * @returns {F & { flush: () => void }}
  */
+/**
+ * Moves an element one place up (delta < 0) or down among its siblings.
+ * @param {Element} el
+ * @param {number} delta
+ */
+export function moveSibling(el, delta) {
+  if (delta < 0) el.previousElementSibling?.before(el);
+  else el.nextElementSibling?.after(el);
+}
+
 export function debounce(fn, ms) {
   let timer = null;
   let args = null;
