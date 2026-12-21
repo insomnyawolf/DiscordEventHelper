@@ -1,4 +1,4 @@
-import { buildWebhookPayload, postToTargets, findPings, limitProblem, LIMITS, FLAGS } from './webhook.js';
+import { buildWebhookPayload, postToTargets, findPings, limitProblem, LIMITS } from './webhook.js';
 import { buildTemplateEditUrl } from './share.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 import { confirmAction } from './confirm.js';
@@ -19,17 +19,6 @@ const PAYLOADS = {
 async function buildEditLinkPayload(state) {
   const url = await buildTemplateEditUrl(state);
   return { content: '', embeds: [{ title: 'Edit Template', description: `[Open it in the editor](${url})`, color: DEFAULT_COLOR_INT }] };
-}
-
-/**
- * A note for the confirm dialog when some times have already passed (say, a preset reused without moving its dates).
- * @param {import('./presets.js').SlotData[]} slots resolved slots
- * @returns {string} empty when every time is still ahead
- */
-function pastWarning(slots) {
-  const now = Date.now();
-  const past = slots.filter(s => s.utc && Date.parse(s.utc) < now).map(s => s.label);
-  return past.length ? `\n\n⏰ Already in the past: ${past.join(', ')}.` : '';
 }
 
 /**
@@ -91,12 +80,9 @@ export function setupWebhookActions({ webhookInput, getState }) {
     const names = rows.map(row => row.DisplayName || 'unnamed').join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
     const pings = kind === 'message' ? findPings(payload) : [];
-    const silently = payload.flags & FLAGS.SUPPRESS_NOTIFICATIONS ? ' (silently: no push or desktop notification)' : '';
-    const warning = (pings.length ? `\n\n⚠️ This message will mention: ${pings.join(', ')}${silently}. Make sure that is intended.` : '')
-      + (kind === 'message' ? pastWarning(getState().slots) : '');
     const ok = await confirmAction(
       retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,
-      `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?${warning}`,
+      `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?`,
       pings.length ? { confirm: 'Send and notify' } : undefined,
     );
     if (ok) send(rows, kind, payload);

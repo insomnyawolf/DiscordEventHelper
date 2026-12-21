@@ -9,7 +9,10 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
  * don't. Mentions that notify people (<@user>, <@&role>, @everyone, @here) are tinted orange; channels, custom emoji and typed <t:...> timestamps green. It is a normal textarea underneath (typing, selection and undo are native) with a
  * transparent overlay on top, so a failing overlay can never get in the way of typing.
  *
- * With the `compact` attribute it is a small three-line box instead of filling the space it is given.
+ * With the `message` attribute, links inside ||spoilers|| are tinted yellow (in a message they put every embed
+ * behind a spoiler too).
+ *
+ * With the `compact` attribute it is a nine-line box instead of filling the space it is given.
  *
  * API: `value`, `Labels` (the known tag names), `insertAtCursor(text)`. The `placeholder`
  * attribute is passed through. Native `input` events bubble out of the element as usual.
@@ -21,7 +24,7 @@ export default class TagEditor extends Component {
   ComponentReady() {
     const { textarea } = this.DataRef;
     if (this.hasAttribute('placeholder')) textarea.placeholder = this.getAttribute('placeholder');
-    if (this.hasAttribute('compact')) textarea.rows = 3; // a small box that does not take the column's free space
+    if (this.hasAttribute('compact')) textarea.rows = 9; // a small box that does not take the column's free space
 
     textarea.addEventListener('input', () => {
       this.#fit();
@@ -58,7 +61,7 @@ export default class TagEditor extends Component {
   #paint() {
     const { textarea, overlay } = this.DataRef;
     const value = textarea.value;
-    overlay.replaceChildren(...splitTemplate(value, this.#labels).map(({ text, kind }) => {
+    overlay.replaceChildren(...splitTemplate(value, this.#labels, { spoilerLinks: this.hasAttribute('message') }).map(({ text, kind }) => {
       if (kind === 'text') return document.createTextNode(text);
       const mark = document.createElement('mark');
       mark.className = kind;

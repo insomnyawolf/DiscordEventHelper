@@ -38,7 +38,7 @@ timestamp-manager {
   /* Wrap rather than shrink: a squeezed select would show nothing but its arrow. */
   [data-ref="DefaultStylePicker"] label,
   [data-ref="shiftSelect"],
-  [data-ref="addTimestampBtn"] {
+  .add-row {
     flex: none;
     max-width: 100%; /* a longer (e.g. translated) text wraps inside instead of leaving the card */
   }
@@ -91,5 +91,25 @@ timestamp-manager {
       overflow-y: auto;
       padding-right: 0.25rem;
     }
+  }
+
+  /* The past-times note and the Add button: one item, so they always share a line. It takes the rest of
+     its line: the note on the left, the button on the right. */
+  .add-row {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    button { flex: none; margin-left: auto; } /* the note wraps its words first */
+  }
+
+  .past-note {
+    margin: 0;
+    cursor: default;
+    font-size: 0.75rem;
+    color: var(--discord-yellow);
+
+    &[hidden] { display: none; }
   }
 }

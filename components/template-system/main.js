@@ -228,6 +228,13 @@ export default class TemplateSystem extends Component {
   }
 
   /** The slot labels that count as known tags in the editors; call whenever the slots change. */
+  /** @param {string[]} warnings shown under the message editor, one per line (see messageWarnings) */
+  showWarnings(warnings) {
+    const list = this.DataRef.warnings;
+    list.replaceChildren(...warnings.map(text => Object.assign(document.createElement('li'), { textContent: `⚠️ ${text}` })));
+    list.hidden = !warnings.length;
+  }
+
   setTagLabels(labels) {
     this.#labels = labels;
     for (const editor of this.#editors) editor.Labels = labels;

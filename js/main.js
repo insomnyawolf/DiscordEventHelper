@@ -5,7 +5,7 @@ import { showToast } from './ui.js';
 import { libraryMerger } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
 import { setupPresetActions } from './preset-actions.js';
-import { buildWebhookPayload, embedCounts } from './webhook.js';
+import { buildWebhookPayload, embedCounts, messageWarnings } from './webhook.js';
 import { componentsReady } from '../components/main.js';
 
 /**
@@ -47,6 +47,7 @@ async function init() {
     livePreview.updatePreview(payload);
     lastSources = payload.sources ?? [];
     templateSystem.showEmbedCounts(embedCounts(payload), payload.sources);
+    templateSystem.showWarnings(messageWarnings(payload));
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');

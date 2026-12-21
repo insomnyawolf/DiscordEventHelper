@@ -20,11 +20,13 @@ export const DISCORD_SYNTAX = {
   everyone: '(?<![\\w@])@(everyone|here)\\b', // @everyone or @here, not inside a word or an email address
 };
 
-// What splitTemplate highlights: {tags}, mentions that ping, and Discord syntax that pings no one.
+// What splitTemplate highlights: {tags}, mentions that ping, Discord syntax that pings no one, and links
+// (only those inside a ||spoiler|| are marked).
 const TEMPLATE_PIECES = new RegExp(
   `(?<tag>\\{[^{}\\n]+\\})` +
   `|(?<mention>${[DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|')})` +
-  `|(?<ref>${[DISCORD_SYNTAX.channel, DISCORD_SYNTAX.emoji, DISCORD_SYNTAX.timestamp].join('|')})`,
+  `|(?<ref>${[DISCORD_SYNTAX.channel, DISCORD_SYNTAX.emoji, DISCORD_SYNTAX.timestamp].join('|')})` +
+  '|(?<link>https?://[^\\s<>|]+)',
   'g');
 
 /**
@@ -53,18 +55,29 @@ export function renameSlotTag(text, oldId, newId) {
  * 'ok' (a `{tag}` naming a known label, optionally with a valid :style), 'bad' (any other `{tag}`)
  * 'mention' (`<@123>`, `<@!123>`, `<@&123>`, `@everyone` or `@here`: it pings people when sent) or 'ref'
  * (a channel `<#123>`, custom emoji `<:name:123>` / `<a:name:123>` or typed timestamp `<t:1767225600:R>`:
- * Discord syntax that pings no one).
+ * Discord syntax that pings no one) or 'spoiler-link' (a link inside `||...||`: in a message, Discord then
+ * hides every embed behind a spoiler too; only with `spoilerLinks`, other links stay 'text').
  * @param {string} text
  * @param {string[]} labels the known slot labels
- * @returns {{ text: string, kind: 'text' | 'ok' | 'bad' | 'mention' | 'ref' }[]}
+ * @param {{ spoilerLinks?: boolean }} [options]
+ * @returns {{ text: string, kind: 'text' | 'ok' | 'bad' | 'mention' | 'ref' | 'spoiler-link' }[]}
  */
-export function splitTemplate(text, labels) {
+export function splitTemplate(text, labels, { spoilerLinks = false } = {}) {
   const known = new Set(labels.filter(Boolean));
   const parts = [];
   let last = 0;
   for (const match of text.matchAll(TEMPLATE_PIECES)) {
+    if (match.groups.link) {
+      // Inside a spoiler when an odd number of || come before it (a close enough reading of Discord's rule).
+      const inSpoiler = spoilerLinks && (text.slice(0, match.index).split('||').length - 1) % 2 === 1;
+      if (!inSpoiler) continue; // stays part of the surrounding text
+    }
     if (match.index > last) parts.push({ text: text.slice(last, match.index), kind: 'text' });
     last = match.index + match[0].length;
+    if (match.groups.link) {
+      parts.push({ text: match[0], kind: 'spoiler-link' });
+      continue;
+    }
     if (!match.groups.tag) {
       parts.push({ text: match[0], kind: match.groups.mention ? 'mention' : 'ref' });
       continue;

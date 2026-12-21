@@ -27,12 +27,16 @@
         <option value="days:-15">-15 days</option>
         <option value="months:-1">-1 month</option>
       </select>
-      <button data-ref="addTimestampBtn" type="button" class="btn-secondary" title="Add a timestamp slot">
-        <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-        </svg>
-        Add Timestamp Slot
-      </button>
+      <!-- Times that have already passed (say, a preset reused without moving its dates); shares the Add button's line. -->
+      <div class="add-row">
+        <p data-ref="pastNote" class="past-note" aria-live="polite" hidden></p>
+        <button data-ref="addTimestampBtn" type="button" class="btn-secondary" title="Add a timestamp slot">
+          <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          Add Timestamp Slot
+        </button>
+      </div>
     </div>
   </summary>
 

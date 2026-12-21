@@ -88,6 +88,11 @@ embed-item {
     color: var(--discord-muted);
   }
 
+  .embed-note {
+    font-size: 11px;
+    color: var(--discord-faint);
+  }
+
   .upload-note {
     font-size: 11px;
     color: var(--discord-yellow);

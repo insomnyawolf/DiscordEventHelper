@@ -46,6 +46,8 @@ export default class TimestampManager extends Component {
     }
 
     ComponentReady() {
+        // Times pass while the page is open: check once a minute which are behind us.
+        setInterval(() => this.#refresh(), 60 * 1000);
         const dr = this.DataRef;
 
         dr.addTimestampBtn.addEventListener('click', () => this.AddSlot());
@@ -237,7 +239,7 @@ export default class TimestampManager extends Component {
         this.Emit('slots-change');
     }
 
-    // Each slot shows its resolved time, and whether another slot has the same label.
+    // Each slot shows its resolved time and whether another slot has the same label; the panel lists times already past.
     #refresh() {
         const items = this.Slots;
         const slots = this.getSlots();
@@ -250,5 +252,9 @@ export default class TimestampManager extends Component {
             items[i].ComputedTime = s.utc || '';
             items[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
         });
+        const now = Date.now();
+        const past = slots.filter(s => s.utc && Date.parse(s.utc) < now).map(s => s.label);
+        this.DataRef.pastNote.textContent = past.length ? `Already in the past: ${past.join(', ')}.` : '';
+        this.DataRef.pastNote.hidden = !past.length;
     }
 }

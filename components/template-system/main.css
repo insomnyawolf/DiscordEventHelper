@@ -166,10 +166,14 @@ template-system {
     color: var(--discord-red);
   }
 
-  .embed-note {
-    flex-basis: 100%;
-    font-size: 11px;
-    color: var(--discord-faint);
+  .editor-warnings {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.75rem;
+    color: var(--discord-yellow);
+
+    &[hidden] { display: none; }
   }
 
   .embed-panel {
@@ -209,9 +213,9 @@ template-system {
       transition: opacity 150ms ease 300ms, visibility 0s linear 450ms;
     }
 
-    /* More room to write while it is open: it grows with the window, never below 8rem nor past 18rem. */
+    /* More room to write while it is open: it grows with the window, never below 12.5rem nor past 22.5rem. */
     .embed-panel tag-editor[compact] textarea {
-      height: clamp(8rem, 24vh, 18rem);
+      height: clamp(12.5rem, 32vh, 22.5rem);
     }
 
     .embed-section:hover .embed-panel,

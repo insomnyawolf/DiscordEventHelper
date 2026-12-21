@@ -68,7 +68,13 @@ tag-editor {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-green) 50%, transparent);
   }
 
-  /* compact: three lines, no growing. */
+  /* A link inside a ||spoiler|| in the message: Discord then hides every embed behind a spoiler too. */
+  .tag-overlay mark.spoiler-link {
+    background: color-mix(in srgb, var(--discord-yellow) 25%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-yellow) 60%, transparent);
+  }
+
+  /* compact: nine lines, no growing. */
   &[compact] {
     flex: none;
     min-height: 0;

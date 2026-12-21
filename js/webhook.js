@@ -3,6 +3,7 @@ import { tagPattern, DISCORD_SYNTAX } from './tags.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 import { isHttpUrl, hexToInt } from './util.js';
 import { PING_KINDS } from './presets.js';
+import { renderDiscordMarkdown } from './discord-markdown.js';
 
 /**
  * A text with its slot tags resolved to Discord timestamps.
@@ -218,4 +219,24 @@ export function findPings({ content = '', allowed_mentions: allowed }) {
   if (!kinds.length) return [];
   const pattern = new RegExp(kinds.map(kind => PINGS[kind]).join('|'), 'g');
   return [...new Set(content.match(pattern) ?? [])];
+}
+
+/**
+ * What sending would do that is easy to miss, as sentences: who gets pinged, and embeds a spoilered link hides.
+ * Shown under the message editor.
+ * @param {ReturnType<typeof buildWebhookPayload>} payload
+ * @returns {string[]} empty when there is nothing to point out
+ */
+export function messageWarnings(payload) {
+  const warnings = [];
+  const pings = findPings(payload);
+  if (pings.length) {
+    const silently = payload.flags & FLAGS.SUPPRESS_NOTIFICATIONS ? ' (silently: no push or desktop notification)' : '';
+    warnings.push(`This message will mention: ${pings.join(', ')}${silently}.`);
+  }
+  const embedsShown = payload.embeds?.length && !(payload.flags & FLAGS.SUPPRESS_EMBEDS);
+  if (embedsShown && renderDiscordMarkdown(payload.content ?? '').spoilerLink) {
+    warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
+  }
+  return warnings;
 }
