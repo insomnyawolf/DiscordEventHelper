@@ -17,14 +17,15 @@
       <select data-ref="shiftSelect" aria-label="Move every fixed time"
         title="Move every fixed time (relative ones follow), keeping the same clock time in your time zone">
         <option value="" selected>Move all...</option>
-        <option value="1d">+1 day</option>
-        <option value="7d">+1 week</option>
-        <option value="15d">+15 days</option>
-        <option value="1m">+1 month</option>
-        <option value="-1d">-1 day</option>
-        <option value="-7d">-1 week</option>
-        <option value="-15d">-15 days</option>
-        <option value="-1m">-1 month</option>
+        <option value="today" title="The earliest fixed date becomes today; the others keep their distance from it">To today</option>
+        <option value="days:1">+1 day</option>
+        <option value="days:7">+1 week</option>
+        <option value="days:15">+15 days</option>
+        <option value="months:1">+1 month</option>
+        <option value="days:-1">-1 day</option>
+        <option value="days:-7">-1 week</option>
+        <option value="days:-15">-15 days</option>
+        <option value="months:-1">-1 month</option>
       </select>
       <button data-ref="addTimestampBtn" type="button" class="btn-secondary" title="Add a timestamp slot">
         <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">

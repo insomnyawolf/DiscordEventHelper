@@ -5,6 +5,40 @@ import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName, moveSibling } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
 
+// Calendar dates as "YYYY-MM-DD" strings, worked out in UTC so no time zone or daylight saving gets in the way.
+// hours * minutes * seconds * milliseconds
+const DAY_MS = 24 * 60 * 60 * 1000; 
+
+/**
+ * @param {string} date "YYYY-MM-DD"
+ * @param {number} days may be negative
+ * @returns {string} "YYYY-MM-DD"
+ */
+function addDays(date, days) {
+    return new Date(Date.parse(`${date}T00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The same day of the month, `months` later; a day the target month lacks becomes its last day (Jan 31 + 1 = Feb 28/29).
+ * @param {string} date "YYYY-MM-DD"
+ * @param {number} months may be negative
+ * @returns {string} "YYYY-MM-DD"
+ */
+function addMonths(date, months) {
+    const [year, month, day] = date.split('-').map(Number);
+    const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
+/**
+ * @param {string} from "YYYY-MM-DD"
+ * @param {string} to "YYYY-MM-DD"
+ * @returns {number} whole days from `from` to `to`
+ */
+function daysBetween(from, to) {
+    return Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / DAY_MS);
+}
+
 export default class TimestampManager extends Component {
     /** @returns {Slot[]} the slots, in list order (the list itself is the only record of them) */
     get Slots() {
@@ -22,10 +56,15 @@ export default class TimestampManager extends Component {
         list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
         list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
         dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
+        // Options are "today" or "<unit>:<amount>", e.g. "days:7" or "months:-1".
         dr.shiftSelect.addEventListener('change', () => {
-            const [, amount, unit] = /^(-?\d+)([dm])$/.exec(dr.shiftSelect.value) ?? [];
-            if (amount) this.ShiftAll(Number(amount), unit === 'm' ? 'months' : 'days');
+            const choice = dr.shiftSelect.value;
             dr.shiftSelect.value = '';
+            if (choice === 'today') this.ShiftToToday();
+            else if (choice) {
+                const [unit, amount] = choice.split(':');
+                this.ShiftAll(Number(amount), /** @type {'days' | 'months'} */ (unit));
+            }
         });
 
         // Using the select shouldn't open/close the section
@@ -106,30 +145,39 @@ export default class TimestampManager extends Component {
         copy.DataRef.label.select();
     }
 
+    /** Slots with a date of their own (fixed and set); relative ones follow them. */
+    get #datedSlots() {
+        return this.Slots.filter(slot => slot.Mode === 'fixed' && slot.Utc);
+    }
+
     /**
-     * Moves every fixed slot by whole days or months; relative slots follow. The clock time stays the same in the
-     * zone dates are typed in, so a daylight saving change in between doesn't move an event by an hour.
-     * A month from the 31st lands on the month's last day (Jan 31 + 1 month = Feb 28/29).
-     * @param {number} amount
+     * Gives every dated slot a new calendar date, keeping its clock time in the zone dates are typed in
+     * (so a daylight saving change in between doesn't move an event by an hour).
+     * @param {(date: string) => string} newDate "YYYY-MM-DD" to "YYYY-MM-DD"
+     */
+    #moveDates(newDate) {
+        for (const slot of this.#datedSlots) {
+            const [date, time] = utcToInput(slot.Utc).split('T');
+            slot.Utc = inputToUtc(`${newDate(date)}T${time}`);
+        }
+        this.RecomputeAll();
+    }
+
+    /**
+     * Moves every dated slot by whole days or months.
+     * @param {number} amount may be negative
      * @param {'days' | 'months'} unit
      */
     ShiftAll(amount, unit) {
-        for (const slot of this.Slots) {
-            if (slot.Mode !== 'fixed' || !slot.Utc) continue;
-            const [date, time] = utcToInput(slot.Utc).split('T');
-            const day = new Date(date + 'T00:00Z');
-            if (unit === 'months') {
-                const dayOfMonth = day.getUTCDate();
-                day.setUTCDate(1);
-                day.setUTCMonth(day.getUTCMonth() + amount);
-                const lastDay = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate();
-                day.setUTCDate(Math.min(dayOfMonth, lastDay));
-            } else {
-                day.setUTCDate(day.getUTCDate() + amount);
-            }
-            slot.Utc = inputToUtc(`${day.toISOString().slice(0, 10)}T${time}`);
-        }
-        this.RecomputeAll();
+        this.#moveDates(date => unit === 'months' ? addMonths(date, amount) : addDays(date, amount));
+    }
+
+    /** Moves every dated slot by the same number of days so the earliest lands on today; the gaps between them stay. */
+    ShiftToToday() {
+        const dates = this.#datedSlots.map(slot => utcToInput(slot.Utc).slice(0, 10)).sort();
+        if (!dates.length) return;
+        const days = daysBetween(dates[0], utcToInput(nowUtc()).slice(0, 10));
+        if (days) this.ShiftAll(days, 'days');
     }
 
     /** @param {Slot} Slot */
