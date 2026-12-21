@@ -1,32 +1,46 @@
 # DiscordEventHelper
 
-Tried to do a silly tool as an internal utility
-
-
-Ai did something that worked
-
-I wasn't happy with it so i am rewriting it on my own way
-
-And somehow i kinda remade angular from scratch ;-;
-
-Components everywhere \:D/ (internally i'm in pain, i may add a optional build step to pack and minify everything for "production ready" use at some point but the code will always work without it)
-
-I still do need to clean up and fix a lot of bs....
-
-Regex for parsing discord's md will be the bane of my existance at this point i may end writing my own markdown compiler...
-↑
-Well this change helps a bit but still i wonder if a full compiler with a tokenizer and AST would be better......
+A small web page to write Discord event announcements with timestamps that show in everyone's own time zone, preview them the way Discord will, and post them through webhooks. It runs fully in your browser.
 
 ## What it does
 
 Write your Discord event message once, add timestamp slots, and post it to your webhooks.
 
-* Slots become Discord timestamps, so everyone sees their own time
+### Timestamps
+
+* Slots become Discord timestamps (`<t:…>`), so everyone sees the time in their own time zone
+* Fixed slots, or slots relative to another one (e.g. "doors open 15 minutes before the start"), so moving one time moves the rest
+* Insert a slot as a `{tag}` with one click; every Discord display style, as a default or per slot or per tag (`{Start:R}`)
 * Pick the time zone you type dates in (everything is saved as UTC)
-* Live preview, embeds and post-as name/avatar per webhook
-* Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored)
-* Share with edit links or back up your presets
+
+### Writing
+
+* Live preview that follows Discord's markdown: headings, small text, lists, quotes, code blocks, spoilers, links, mentions, custom emoji and timestamps
+* Raw Markdown view and Copy Markdown, to paste the message anywhere
+* The editor tints known and unknown `{tags}` and every mention, with mentions that ping people in orange
+* Character counters for Discord's limits, checked again before sending
+* Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored), and blurred when they are inside a `||spoiler||`
+* Optional embed next to the message: title (with a link), colour, text and a picture from a link or uploaded from your computer
+
+### Posting
+
+* Post to several webhooks at once, each with its own name and avatar
+* A confirm step that lists who a message will ping before it goes out
+* Failed webhooks are marked and can be retried on their own
+* Share a webhook with another organizer through a private setup link
+
+### Presets and sharing
+
+* Presets saved as you type, with new, duplicate, rename and delete
+* Edit links that reopen a template for editing: copy one, or post it to a webhook
+* Back up and restore all your presets as a JSON file
+* Changes sync between open tabs
+* Examples to start from, plus an "Everything (Test)" one that uses every feature at once for testing
+
+### Privacy
+
 * No backend, no tracking, everything stays in your browser
+* Works on phones too (more or less)
 
 Webhook URLs are secrets, don't share them (or their setup links) with people you don't trust.
 
@@ -51,8 +65,11 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Better example templates
 * [x] Allow deleting the built in templates
 * [x] Timezones ;-;
-* [ ] More embed parts: footer, author, thumbnail and fields
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
+* [ ] More embed parts: footer, author, thumbnail and fields
+* [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
+* [ ] Spoiler option for uploaded pictures (Discord treats a file named `SPOILER_…` as a spoiler)
+* [ ] Code highlighting for code blocks with a language in the preview
 
 ## Ai disclaimer
 
@@ -67,9 +84,32 @@ Getting this project to a point where i am really happy with it will take time b
 * [ ] Ctrl+Enter to send: it would still need the confirm dialog, so it saves very little
 * [ ] Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
 * [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week), this is usefull but how much compared to what it requieres?
+* [ ] Posting on forum channels (i don't hate myself enough yet)
+* [ ] Fine ping control (if really really really really needed, but for now there's the popup)
 
 ## Other
 
 Any suggestions and complains will be considered so feel free to open PR or issues with them
 
 Responsive design is the basne of my existance, sorry for the spaguetti
+
+## Lore and rambling
+
+Tried to do a silly tool as an internal utility
+
+
+Ai did something that worked
+
+I wasn't happy with it so i am rewriting it on my own way
+
+And somehow i kinda remade angular from scratch ;-;
+
+Components everywhere \:D/ (internally i'm in pain, i may add a optional build step to pack and minify everything for "production ready" use at some point but the code will always work without it)
+
+I still do need to clean up and fix a lot of bs....
+
+Regex for parsing discord's md will be the bane of my existance at this point i may end writing my own markdown compiler...
+↑
+Well this change helps a bit but still i wonder if a full compiler with a tokenizer and AST would be better......
+
+I swear i'm going insane
