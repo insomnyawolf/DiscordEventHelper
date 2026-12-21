@@ -7,75 +7,59 @@ const SAMPLE_SPOILER_PICTURE = new URL('../res/sample2.jpg', import.meta.url).hr
 // Starting points offered from the nav bar's Examples menu; choosing one copies it into the user's own presets.
 export const EXAMPLES = [
   {
-    id: 'weekly-event',
-    name: 'Weekly Group Event',
+    id: 'announcement',
+    name: 'Event Announcement',
     template:
-      '📅 **Weekly Group Event**\n' +
-      'Check-in: {Check-in}\n' +
-      'Start: {Start} ({Start:R})\n\n' +
-      'React below if you are joining!',
-    globalFormat: 'F',
+      '# 🎲 Community Game Night\n' +
+      'Join us for a relaxed evening of games, chat and good company!\n' +
+      '\n' +
+      '**📅 When:** {Start:F} ({Start:R})\n' +
+      '**🚪 Doors open:** {Doors:t}\n' +
+      '**🏁 Wraps up around:** {End:t}\n' +
+      '\n' +
+      '**What to bring**\n' +
+      '- A good mood\n' +
+      '- Snacks and something to drink\n' +
+      '- A microphone if you have one (not required)\n' +
+      '\n' +
+      '> Can\'t make it? Let us know below so we can plan the teams.\n' +
+      '-# Times show in your own time zone.',
+    globalFormat: DEFAULT_FORMAT,
     embedMode: false,
-    embedTitle: 'Weekly Group Event',
+    embedTitle: '',
     embedColor: DEFAULT_COLOR,
     embedDescription: '',
     embedImage: '',
     slots: [
-      { id: 't1', label: 'Check-in', mode: 'fixed' },
-      { id: 't2', label: 'Start', mode: 'relative', refId: 't1', offsetMinutes: 30 }
+      { id: 't1', label: 'Start', mode: 'fixed' },
+      { id: 't2', label: 'Doors', mode: 'relative', refId: 't1', offsetMinutes: -15 },
+      { id: 't3', label: 'End', mode: 'relative', refId: 't1', offsetMinutes: 180 }
     ]
   },
   {
-    id: 'starting-soon',
-    name: 'Starting Soon Reminder',
-    template:
-      '⚡ **Starting Soon!**\n' +
-      'We kick off {Kickoff:R} at {Kickoff:t}.',
+    id: 'embed-event',
+    name: 'Event with Embed',
+    // The message line is where mentions go (they only ping from the message); the embed holds the details.
+    template: '⚔️ **Raid Night starts {Start:R}!** Details below.',
     globalFormat: DEFAULT_FORMAT,
-    embedMode: false,
-    embedTitle: 'Starting Soon',
-    embedColor: '#57f287',
-    embedDescription: '',
-    embedImage: '',
-    slots: [
-      { id: 't1', label: 'Kickoff', mode: 'fixed' }
-    ]
-  },
-  {
-    id: 'raid-night',
-    name: 'Raid Night (Embed)',
-    template: '**Raid night is on!** Gather {Gather:R}.',
-    globalFormat: 'F',
     embedMode: true,
     embedTitle: 'Raid Night',
     embedColor: '#ed4245',
     embedDescription:
-      'Gather: {Gather:t} ({Gather:R})\n' +
-      'Pull: {Pull:t}\n' +
-      'Wrap-up: {Wrap-up:t}\n\n' +
-      '✅ Accept · ❌ Decline · ❔ Tentative',
+      '**📅 Start:** {Start:F}\n' +
+      '**🧭 Gather:** {Gather:t} · **🏁 Ends:** {End:t}\n' +
+      '\n' +
+      '**Before you join**\n' +
+      '- Repair your gear and bring consumables\n' +
+      '- Be in voice chat by {Gather:t}\n' +
+      '- New to this raid? Read the guide first\n' +
+      '\n' +
+      'React ✅ to join, ❌ if you can\'t, ❔ if you\'re not sure.',
     embedImage: '',
     slots: [
-      { id: 't1', label: 'Gather', mode: 'fixed' },
-      { id: 't2', label: 'Pull', mode: 'relative', refId: 't1', offsetMinutes: 15 },
-      { id: 't3', label: 'Wrap-up', mode: 'relative', refId: 't1', offsetMinutes: 180 }
-    ]
-  },
-  {
-    id: 'registration-deadline',
-    name: 'Registration Deadline',
-    template: '📝 **Registrations close {Deadline:R}**',
-    globalFormat: DEFAULT_FORMAT,
-    embedMode: true,
-    embedTitle: 'Registration Open',
-    embedColor: '#faa61a',
-    embedDescription:
-      'Deadline: {Deadline:F}\n' +
-      'Event starts: {Event:F}',
-    embedImage: '',
-    slots: [
-      { id: 't1', label: 'Deadline', mode: 'fixed' },
-      { id: 't2', label: 'Event', mode: 'relative', refId: 't1', offsetMinutes: 1440 }
+      { id: 't1', label: 'Start', mode: 'fixed' },
+      { id: 't2', label: 'Gather', mode: 'relative', refId: 't1', offsetMinutes: -15 },
+      { id: 't3', label: 'End', mode: 'relative', refId: 't1', offsetMinutes: 180 }
     ]
   },
   {
