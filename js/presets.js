@@ -47,7 +47,7 @@ export const EXAMPLES = [
     embedColor: '#ed4245',
     embedDescription:
       '**📅 Start:** {Start:F}\n' +
-      '**🧭 Gather:** {Gather:t} · **🏁 Ends:** {End:t}\n' +
+      '**🧭 Gather:** {Gather:t} | **🏁 Ends:** {End:t}\n' +
       '\n' +
       '**Before you join**\n' +
       '- Repair your gear and bring consumables\n' +
@@ -87,8 +87,8 @@ export const EXAMPLES = [
       `A picture: ${SAMPLE_PICTURE}\n` +
       `A spoilered picture: ||${SAMPLE_SPOILER_PICTURE}||\n` +
       '\n' +
-      'Every style: {Start:t} · {Start:T} · {Start:d} · {Start:D} · {Start:f} · {Start:F} · {Start:R}\n' +
-      'Default style: {Start} · Slot with its own style: {Doors} · Chained: {End} · Before: {Warmup}\n' +
+      'Every style: {Start:t} | {Start:T} | {Start:d} | {Start:D} | {Start:f} | {Start:F} | {Start:R}\n' +
+      'Default style: {Start} | Slot with its own style: {Doors} | Chained: {End} | Before: {Warmup}\n' +
       'Unknown tag (shows red in the editor): {Nope}\n' +
       '\n' +
       '- Bullet\n' +
@@ -126,12 +126,12 @@ export const EXAMPLES = [
       '> Quote in an embed\n' +
       '- List item\n' +
       '  - Nested\n' +
-      '[Masked link](https://example.com) · <@&123456789012345678>\n' +
+      '[Masked link](https://example.com) | <@&123456789012345678>\n' +
       'Starts {Start:F} ({Start:R}), ends {End:t}\n' +
       'Typed timestamp, no slot needed: <t:1767225600:F> (<t:1767225600:R>)\n' +
       '\n' +
       '-# Edge cases (in the embed, as the message is near Discord\'s 2000 characters): the next lines stay plain text unless they say otherwise\n' +
-      '#no space · #### four hashes\n' +
+      '#no space | #### four hashes\n' +
       '-#no space\n' +
       '>no space\n' +
       '>>>no space\n' +
@@ -141,9 +141,9 @@ export const EXAMPLES = [
       'More escapes: \\_ \\~ \\| \\` \\@everyone (no ping)\n' +
       'Not italic, spaces just inside: * spaced stars *\n' +
       '`code with ||no spoiler|| and <@123> and **no bold**`\n' +
-      'Link edges: [masked with a title](https://example.com/titled "the title") · ' +
-      '(see https://example.com/page) · https://example.com/a.jpg. · ||[hidden masked link](https://example.com/secret)||\n' +
-      'Mixed: __underline with _italic_ inside__ · ~~strike with ||spoiler|| inside~~ · 🎉 **bold 🎉 emoji** 🎉\n' +
+      'Link edges: [masked with a title](https://example.com/titled "the title") | ' +
+      '(see https://example.com/page) | https://example.com/a.jpg. | ||[hidden masked link](https://example.com/secret)||\n' +
+      'Mixed: __underline with _italic_ inside__ | ~~strike with ||spoiler|| inside~~ | 🎉 **bold 🎉 emoji** 🎉\n' +
       '||A spoiler that spans\ntwo lines||\n' +
       'Three blank lines follow:\n' +
       '\n\n\n' +

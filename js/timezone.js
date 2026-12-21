@@ -134,7 +134,7 @@ const COMMON_ABBREVIATIONS = {
 };
 
 /**
- * The zone-name part ("CET", "GMT+9"…) of a date formatted with `fmt`.
+ * The zone-name part ("CET", "GMT+9"...) of a date formatted with `fmt`.
  * @param {Intl.DateTimeFormat} fmt a formatter that includes timeZoneName
  * @param {Date} date
  * @returns {string} '' when there is none
@@ -145,7 +145,7 @@ function partOf(fmt, date) {
 
 /**
  * What a zone can be found by besides its name: its abbreviations in both seasons (EST, EDT, CET,
- * CEST…), its current name when the browser lists an old one, and its UTC offsets in both seasons
+ * CEST...), its current name when the browser lists an old one, and its UTC offsets in both seasons
  * ("+1", "+2", "+5:30", "-6"). Also the offset it has right now, as shown ("GMT+9").
  * @param {string} zone
  * @returns {{ abbreviations: string[], alias: string, offsets: string[], offset: string }} all but

@@ -1,7 +1,7 @@
 import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
 import { recomputeRelativeTimestamps } from "../../js/timestamps.js";
-import { nowUtc } from "../../js/timezone.js";
+import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
 import { cloneSlots } from "../../js/presets.js";
@@ -23,6 +23,11 @@ export default class TimestampManager extends Component {
         list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
         list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
         dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
+        dr.shiftSelect.addEventListener('change', () => {
+            const [, amount, unit] = /^(-?\d+)([dm])$/.exec(dr.shiftSelect.value) ?? [];
+            if (amount) this.ShiftAll(Number(amount), unit === 'm' ? 'months' : 'days');
+            dr.shiftSelect.value = '';
+        });
 
         // Using the select shouldn't open/close the section
         dr.DefaultStylePicker.addEventListener('click', e => e.preventDefault());
@@ -100,6 +105,33 @@ export default class TimestampManager extends Component {
         copy.scrollIntoView({ block: 'nearest' });
         copy.DataRef.label.focus();
         copy.DataRef.label.select();
+    }
+
+    /**
+     * Moves every fixed slot by whole days or months; relative slots follow. The clock time stays the same in the
+     * zone dates are typed in, so a daylight saving change in between doesn't move an event by an hour.
+     * A month from the 31st lands on the month's last day (Jan 31 + 1 month = Feb 28/29).
+     * @param {number} amount
+     * @param {'days' | 'months'} [unit]
+     */
+    ShiftAll(amount, unit = 'days') {
+        if (!amount) return;
+        for (const slot of this.Slots) {
+            if (slot.Mode !== 'fixed' || !slot.Utc) continue;
+            const [date, time] = utcToInput(slot.Utc).split('T');
+            const day = new Date(date + 'T00:00Z');
+            if (unit === 'months') {
+                const dayOfMonth = day.getUTCDate();
+                day.setUTCDate(1);
+                day.setUTCMonth(day.getUTCMonth() + amount);
+                const lastDay = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate();
+                day.setUTCDate(Math.min(dayOfMonth, lastDay));
+            } else {
+                day.setUTCDate(day.getUTCDate() + amount);
+            }
+            slot.Utc = inputToUtc(`${day.toISOString().slice(0, 10)}T${time}`);
+        }
+        this.RecomputeAll();
     }
 
     /** @param {Slot} Slot */

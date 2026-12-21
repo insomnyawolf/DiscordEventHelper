@@ -105,7 +105,7 @@ export default class LivePreview extends Component {
     const embedText = embed ? [embed.title, embed.url, embed.description, embed.image?.url].filter(Boolean).join('\n') : '';
     dr.rawOutput.textContent = embed ? `${payload.content}${payload.content ? '\n\n' : ''}[Embed]\n${embedText}` : payload.content;
     dr.charBadge.textContent = `${payload.content.length} / ${LIMITS.content} chars` +
-      (embed ? ` · embed ${(embed.description?.length ?? 0)} / ${LIMITS.description}` : '');
+      (embed ? ` | embed ${(embed.description?.length ?? 0)} / ${LIMITS.description}` : '');
 
     const problem = limitProblem(payload);
     dr.warningBox.hidden = !problem;

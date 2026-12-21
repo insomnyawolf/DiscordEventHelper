@@ -116,7 +116,7 @@ export default class TimestampEntry extends Component {
 
         const show = relative && valid;
         Computed.hidden = !show;
-        Computed.textContent = show ? `→ ${formatWhen(date, 'short')}` : '';
+        Computed.textContent = show ? `-> ${formatWhen(date, 'short')}` : '';
         Computed.title = show ? `Resolves to ${formatWhen(date, 'full')}` : '';
 
         const echo = !relative && valid && !isLocalZone();

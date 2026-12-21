@@ -41,6 +41,7 @@ timestamp-manager {
 
   /* Wrap rather than shrink: a squeezed select would show nothing but its arrow. */
   [data-ref="DefaultStylePicker"] label,
+  [data-ref="shiftSelect"],
   [data-ref="addTimestampBtn"] {
     flex: none;
     max-width: 100%; /* a longer (e.g. translated) text wraps inside instead of leaving the card */
@@ -52,7 +53,8 @@ timestamp-manager {
     gap: 0.5rem;
   }
 
-  [data-ref="styleSelect"] {
+  [data-ref="styleSelect"],
+  [data-ref="shiftSelect"] {
     width: auto;
     margin-top: 0;
     padding: 0.25rem 0.5rem;

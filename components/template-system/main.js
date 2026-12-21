@@ -137,7 +137,7 @@ export default class TemplateSystem extends Component {
   /** Shows how full the embed is: `counts` from embedCounts() of the payload that would be sent. */
   showEmbedCounts({ title, description, total }) {
     const el = this.DataRef.embedCounts;
-    el.textContent = `Title ${title} / ${LIMITS.title} · Text ${description} / ${LIMITS.description} · Total ${total} / ${LIMITS.embed}`;
+    el.textContent = `Title ${title} / ${LIMITS.title} | Text ${description} / ${LIMITS.description} | Total ${total} / ${LIMITS.embed}`;
     el.classList.toggle('over', title > LIMITS.title || description > LIMITS.description || total > LIMITS.embed);
   }
 
@@ -225,7 +225,7 @@ export default class TemplateSystem extends Component {
     if (state === 'saving' && dr.saveStatus.dataset.state === 'saving') return; // already says so
     clearTimeout(this.#statusTimer);
     dr.saveStatus.dataset.state = state;
-    dr.saveStatus.textContent = state === 'saving' ? 'Saving…' : '✓ Saved';
+    dr.saveStatus.textContent = state === 'saving' ? 'Saving...' : '✓ Saved';
     if (state === 'saved') {
       this.#statusTimer = setTimeout(() => {
         dr.saveStatus.dataset.state = '';

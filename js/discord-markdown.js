@@ -26,7 +26,7 @@ function escapeHtml(str) {
 const IMAGE_PATH = /\.(?:png|apng|jpe?g|gif|webp|avif|bmp)$/i;
 
 /**
- * Whether a link points at a picture: judged by the path alone, so "?ex=…&hm=…" and "#…" do not matter.
+ * Whether a link points at a picture: judged by the path alone, so "?ex=...&hm=..." and "#..." do not matter.
  * @param {string} url
  * @returns {boolean}
  */
@@ -52,7 +52,7 @@ function link(url, labelHtml, cls = '') {
 const PAPERCLIP = '<svg class="md-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
 
 /**
- * The file name of a link to a Discord upload (".../attachments/<id>/<id>/image.png?ex=…"), which
+ * The file name of a link to a Discord upload (".../attachments/<id>/<id>/image.png?ex=..."), which
  * Discord shows as a paperclip and the name, not the URL.
  * @param {string} url
  * @returns {string} the file name, or '' when the link is not a Discord upload
@@ -144,7 +144,7 @@ const BODY = String.raw`(?:\\[\s\S]|[^\\])+?`;
  * @type {Rule[]}
  */
 const INLINE_RULES = [
-  // \* \_ \~ …: an escaped markdown character, shown as itself (\* shows a plain *)
+  // \* \_ \~ ...: an escaped markdown character, shown as itself (\* shows a plain *)
   [/\\([\\*_~|`<>#[\]()@:-])/y, (m) => escapeHtml(m[1])],
   // ```lang\ncode```: a code block that starts mid-line (one at the start of a line is a block rule)
   [new RegExp(CODE_FENCE, 'y'), (m) => codeBlockHtml(m[1])],
@@ -163,12 +163,12 @@ const INLINE_RULES = [
   [new RegExp(DISCORD_SYNTAX.emoji, 'y'), (m) => `<span class="md-emoji">:${escapeHtml(m[1])}:</span>`],
   // @everyone or @here, not inside a word or an email address
   [new RegExp(DISCORD_SYNTAX.everyone, 'y'), (m) => `<span class="md-mention">@${m[1]}</span>`],
-  // <https://…>: a link without a preview
+  // <https://...>: a link without a preview
   [/<(https?:\/\/[^>\s]+)>/y, (m) => link(m[1], escapeHtml(m[1])), linksOn],
-  // [label](https://… "optional title"): a masked link; the label can be formatted but holds no links
+  // [label](https://... "optional title"): a masked link; the label can be formatted but holds no links
   [/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/y, (m, st) =>
     link(m[2], inline(m[1], { ...st, links: false })), linksOn],
-  // https://…: a bare link, up to the next space (picture links are also previewed under the message)
+  // https://...: a bare link, up to the next space (picture links are also previewed under the message)
   [/https?:\/\/[^\s<>]+/y, (m, st) => autoLink(m[0], st), linksOn],
   // **bold** (***both*** is bold around *italic*)
   [new RegExp(`\\*\\*(${BODY})\\*\\*(?!\\*)`, 'y'), (m, st) => `<strong>${inline(m[1], st)}</strong>`],

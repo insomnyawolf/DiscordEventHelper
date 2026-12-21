@@ -40,7 +40,7 @@ async function exists(url) {
 }
 
 /**
- * Optional main.css → added to the page (global, so prefix selectors with the tag).
+ * Optional main.css -> added to the page (global, so prefix selectors with the tag).
  * @param {URL} url
  * @returns {Promise<void>}
  */
@@ -53,7 +53,7 @@ async function loadStyle(url) {
 }
 
 /**
- * Optional main.js → its exported class, or a plain element. A main.js that exists but fails to load rejects.
+ * Optional main.js -> its exported class, or a plain element. A main.js that exists but fails to load rejects.
  * @param {URL} url
  * @returns {Promise<CustomElementConstructor>} the class, or HTMLElement when there is no main.js
  */
@@ -64,8 +64,8 @@ async function loadClass(url) {
     if (!Base) throw new Error('main.js must export a class');
     return Base;
   } catch (err) {
-    if (await exists(url)) throw err;   // real bug in main.js → report it
-    return HTMLElement;                 // no main.js → plain component
+    if (await exists(url)) throw err;   // real bug in main.js -> report it
+    return HTMLElement;                 // no main.js -> plain component
   }
 }
 
@@ -114,7 +114,7 @@ async function prepare(name) {
     const template = document.createElement('template');
     template.innerHTML = html;
 
-    // No main.js → use a fresh subclass so each component gets its own static template
+    // No main.js -> use a fresh subclass so each component gets its own static template
     const Class = Base === HTMLElement ? class extends Component { } : Base;
     if (!(Class.prototype instanceof Component)) {
       throw new Error('main.js must export a class that extends Component');

@@ -7,13 +7,25 @@
       <label>
         Style:
         <select data-ref="styleSelect" title="Default style for timestamps without their own">
-          <option value="F">F — Full Date &amp; Time</option>
-          <option value="f" selected>f — Short Date &amp; Time</option>
-          <option value="t">t — Short Time Only</option>
-          <option value="d">d — Short Date Only</option>
-          <option value="R">R — Relative Countdown</option>
+          <option value="F">F - Full Date &amp; Time</option>
+          <option value="f" selected>f - Short Date &amp; Time</option>
+          <option value="t">t - Short Time Only</option>
+          <option value="d">d - Short Date Only</option>
+          <option value="R">R - Relative Countdown</option>
         </select>
       </label>
+      <select data-ref="shiftSelect" aria-label="Move every fixed time"
+        title="Move every fixed time (relative ones follow), keeping the same clock time in your time zone">
+        <option value="" selected>Move all...</option>
+        <option value="1d">+1 day</option>
+        <option value="7d">+1 week</option>
+        <option value="15d">+15 days</option>
+        <option value="1m">+1 month</option>
+        <option value="-1d">-1 day</option>
+        <option value="-7d">-1 week</option>
+        <option value="-15d">-15 days</option>
+        <option value="-1m">-1 month</option>
+      </select>
       <button data-ref="addTimestampBtn" type="button" class="btn-secondary" title="Add a timestamp slot">
         <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />

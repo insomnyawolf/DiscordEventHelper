@@ -64,8 +64,11 @@ export default class WebhookRow extends Component {
     if (id !== this.#checkId) return;
     this.#refreshIdentity();
     this.Emit('webhook-row-identity');
-    if (message) this.SetStatus('error', message);
-    else if (this.Failed) this.SetStatus('');
+    // Only the error line: the webhook hasn't failed a send, so the toolbar keeps offering Send rather than Retry.
+    if (this.Failed) return;
+    const { errorLine } = this.DataRef;
+    errorLine.hidden = !message;
+    errorLine.textContent = message;
   }
 
   /** @type {number} clears the "✓" sent mark after a moment */
@@ -106,7 +109,7 @@ export default class WebhookRow extends Component {
     const el = this.DataRef.status;
     el.dataset.state = state;
     el.hidden = !state;
-    el.textContent = { sending: '…', ok: '✓', error: '✗' }[state] ?? '';
+    el.textContent = { sending: '...', ok: '✓', error: '✗' }[state] ?? '';
     el.title = message;
     el.setAttribute('aria-label', { sending: 'Sending', ok: 'Sent', error: 'Failed' }[state] ?? '');
     const { errorLine } = this.DataRef;
@@ -133,7 +136,7 @@ export default class WebhookRow extends Component {
 
     const fallback = this.#discordName || this.Name;
     dr.nameInput.placeholder = this.#discordName || 'Name';
-    dr.usernameInput.placeholder = `Optional: post as… (empty = ${this.#discordName ? `“${this.#discordName}”` : "the webhook's own name"})`;
+    dr.usernameInput.placeholder = `Optional: post as... (empty = ${this.#discordName ? `"${this.#discordName}"` : "the webhook's own name"})`;
     dr.previewName.textContent = name || fallback || 'Webhook';
     dr.previewName.classList.toggle('default', !name);
     dr.avatar.Letter = (name || fallback || '?').charAt(0).toUpperCase();

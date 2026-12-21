@@ -22,6 +22,17 @@ async function buildEditLinkPayload(state) {
 }
 
 /**
+ * A note for the confirm dialog when some times have already passed (say, a preset reused without moving its dates).
+ * @param {import('./presets.js').SlotData[]} slots resolved slots
+ * @returns {string} empty when every time is still ahead
+ */
+function pastWarning(slots) {
+  const now = Date.now();
+  const past = slots.filter(s => s.utc && Date.parse(s.utc) < now).map(s => s.label);
+  return past.length ? `\n\n⏰ Already in the past: ${past.join(', ')}.` : '';
+}
+
+/**
  * Wires everything that sends to, or shares for, the webhooks: the toolbar's Send / Retry Failed / Send Link
  * (`webhook-send`, which carries the kind of payload) and Copy Edit Link (`copy-edit-link`).
  * `getState` supplies the current editor state.
@@ -80,7 +91,8 @@ export function setupWebhookActions({ webhookInput, getState }) {
     const names = rows.map(row => row.DisplayName || 'unnamed').join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
     const pings = kind === 'message' ? findPings(payload) : [];
-    const warning = pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '';
+    const warning = (pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '')
+      + (kind === 'message' ? pastWarning(getState().slots) : '');
     const ok = await confirmAction(
       retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,
       `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?${warning}`,
