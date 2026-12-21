@@ -44,7 +44,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
       if (failed.length) {
         showToast(`Failed to send (${failed.length}/${rows.length}): ${failed[0].message}`, true);
       } else {
-        const where = rows.length === 1 ? (rows[0].Name || 'webhook') : `${rows.length} webhook(s)`;
+        const where = rows.length === 1 ? (rows[0].DisplayName || 'webhook') : `${rows.length} webhook(s)`;
         showToast(`${label} sent to ${where}!`);
       }
     } catch (err) {
@@ -77,7 +77,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
       return;
     }
     const retry = rows.some(row => row.Failed);
-    const names = rows.map(row => row.Name || 'unnamed').join(', ');
+    const names = rows.map(row => row.DisplayName || 'unnamed').join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
     const pings = kind === 'message' ? findPings(payload) : [];
     const warning = pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '';

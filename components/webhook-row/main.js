@@ -9,13 +9,63 @@ export default class WebhookRow extends Component {
   get Name() { return this.DataRef.nameInput.value.trim(); }
   set Name(val) { this.DataRef.nameInput.value = val ?? ''; this.#refreshIdentity(); }
 
+  /** The name to show for this entry: the one typed, else the webhook's own name in Discord. */
+  get DisplayName() { return this.Name || this.#discordName; }
+
+  /** The name posts will show: the "post as" override, else the webhook's own name in Discord (empty until checked). */
+  get PostName() { return this.Username || this.#discordName; }
+
+  /** The picture posts will show: the avatar override, else the webhook's own picture in Discord (empty if none). */
+  get PostAvatar() { return this.AvatarUrl || this.#discordAvatar; }
+
   get Url() { return this.DataRef.urlInput.value.trim(); }
-  set Url(val) { this.DataRef.urlInput.value = val ?? ''; this.#markUrl(); }
+  set Url(val) { this.DataRef.urlInput.value = val ?? ''; this.#markUrl(); this.#checkWebhook(); }
 
   /** Flags a URL that is not a Discord webhook. Only a hint: test servers and proxies still send. */
   #markUrl() {
     const url = this.Url;
     this.DataRef.urlInput.classList.toggle('invalid', Boolean(url) && !DISCORD_WEBHOOK.test(url));
+  }
+
+  /** @type {number} delays the webhook check while the URL is being typed */
+  #checkTimer = 0;
+  /** @type {number} bumped for each check, so an older answer never overwrites a newer one */
+  #checkId = 0;
+  /** @type {string} the webhook's own name in Discord, once checked */
+  #discordName = '';
+  /** @type {string} the webhook's own picture in Discord (from its CDN), once checked; empty if it has none */
+  #discordAvatar = '';
+
+  /**
+   * Asks Discord about the webhook (a GET on its URL needs no login): its own name becomes the
+   * placeholder and preview name, and a deleted or mistyped webhook shows an error line.
+   */
+  async #checkWebhook() {
+    const id = ++this.#checkId;
+    const url = this.Url;
+    this.#discordName = '';
+    this.#discordAvatar = '';
+    this.#refreshIdentity();
+    if (!DISCORD_WEBHOOK.test(url)) return;
+    let message = '';
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const hook = await res.json();
+        if (id !== this.#checkId) return;
+        this.#discordName = hook.name ?? '';
+        this.#discordAvatar = hook.avatar ? `https://cdn.discordapp.com/avatars/${hook.id}/${hook.avatar}.png?size=64` : '';
+      }
+      else if (res.status === 404 || res.status === 401) message = 'Discord does not know this webhook: it was deleted or the URL is wrong.';
+      else if (res.status !== 429) message = `Could not check this webhook (HTTP ${res.status}).`;
+    } catch {
+      return; // offline or blocked: say nothing, sending will report it
+    }
+    if (id !== this.#checkId) return;
+    this.#refreshIdentity();
+    this.Emit('webhook-row-identity');
+    if (message) this.SetStatus('error', message);
+    else if (this.Failed) this.SetStatus('');
   }
 
   /** @type {number} clears the "✓" sent mark after a moment */
@@ -81,10 +131,13 @@ export default class WebhookRow extends Component {
     const avatar = this.AvatarUrl;
     const validAvatar = isHttpUrl(avatar);
 
-    dr.previewName.textContent = name || this.Name || 'Webhook';
+    const fallback = this.#discordName || this.Name;
+    dr.nameInput.placeholder = this.#discordName || 'Name';
+    dr.usernameInput.placeholder = `Optional: post as… (empty = ${this.#discordName ? `“${this.#discordName}”` : "the webhook's own name"})`;
+    dr.previewName.textContent = name || fallback || 'Webhook';
     dr.previewName.classList.toggle('default', !name);
-    dr.avatar.Letter = (name || this.Name || '?').charAt(0).toUpperCase();
-    dr.avatar.Src = avatar;
+    dr.avatar.Letter = (name || fallback || '?').charAt(0).toUpperCase();
+    dr.avatar.Src = avatar || this.#discordAvatar;
 
     dr.avatarInput.classList.toggle('invalid', Boolean(avatar) && !validAvatar);
     // Discord answers 400 to these; say so before the send fails.
@@ -103,7 +156,7 @@ export default class WebhookRow extends Component {
       });
     }
     // A picture that cannot load shows as the letter; flag its URL.
-    dr.avatar.addEventListener('avatar-error', () => dr.avatarInput.classList.add('invalid'));
+    dr.avatar.addEventListener('avatar-error', () => { if (this.AvatarUrl) dr.avatarInput.classList.add('invalid'); });
     dr.avatar.addEventListener('avatar-load', () => dr.avatarInput.classList.remove('invalid'));
     dr.identityBtn.addEventListener('click', () => { this.Expanded = dr.identity.hidden; });
     this.#refreshIdentity();
@@ -111,6 +164,8 @@ export default class WebhookRow extends Component {
     dr.urlInput.addEventListener('input', () => {
       if (this.Failed) this.SetStatus('');
       this.#markUrl();
+      clearTimeout(this.#checkTimer);
+      this.#checkTimer = setTimeout(() => this.#checkWebhook(), 600);
       changed();
     });
 

@@ -41,6 +41,7 @@ export default class WebhookInput extends Component {
     const dr = this.DataRef;
 
     dr.webhookList.addEventListener('webhook-row-change', () => this.#changed());
+    dr.webhookList.addEventListener('webhook-row-identity', () => this.Emit('webhook-change'));
     dr.webhookList.addEventListener('webhook-row-status', () => this.#updateToolbar());
     dr.webhookList.addEventListener('webhook-row-copy-setup', (e) => this.#copySetup(e.target));
     dr.selectAll.addEventListener('change', () => {
@@ -53,7 +54,7 @@ export default class WebhookInput extends Component {
       // Empty rows have nothing to lose, so they go without asking.
       const filled = picked.filter(row => row.Name || row.Url);
       if (filled.length) {
-        const names = filled.map(row => row.Name || 'unnamed').join(', ');
+        const names = filled.map(row => row.DisplayName || 'unnamed').join(', ');
         if (!await confirmAction('Remove Webhooks', `Remove ${filled.length} webhook(s) (${names}) from this browser?`)) return;
       }
       picked.forEach(row => row.remove());
@@ -103,7 +104,7 @@ export default class WebhookInput extends Component {
     if (!row.Url) return showToast('Enter this webhook\'s URL first.', true);
     const ok = await confirmAction(
       'Copy Setup Link',
-      `This link contains the secret URL of the webhook "${row.Name || 'unnamed'}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
+      `This link contains the secret URL of the webhook "${row.DisplayName || 'unnamed'}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
     );
     if (!ok) return;
     const { name, url, username, avatarUrl } = row.Data;
@@ -173,10 +174,10 @@ export default class WebhookInput extends Component {
     return this.#readRows().some(w => w.url.length > 0);
   }
 
-  /** Who the preview should show as posting: the first ticked webhook that has a name or picture of its own, else null. */
+  /** Who the preview should show as posting: the first ticked webhook with a name or picture (its override, else its own in Discord), else null. */
   get previewIdentity() {
-    const row = this.rows.find(r => r.Included && (r.Username || r.AvatarUrl));
-    return row ? { name: row.Username, avatarUrl: row.AvatarUrl } : null;
+    const row = this.rows.find(r => r.Included && (r.PostName || r.PostAvatar));
+    return row ? { name: row.PostName, avatarUrl: row.PostAvatar } : null;
   }
 
   #addRow(item) {
