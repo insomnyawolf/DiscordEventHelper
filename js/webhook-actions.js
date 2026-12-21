@@ -1,13 +1,25 @@
-import { buildWebhookPayload, postToTargets, findPings, limitProblem } from './webhook.js';
+import { buildWebhookPayload, postToTargets, findPings, limitProblem, LIMITS } from './webhook.js';
 import { buildTemplateEditUrl } from './share.js';
+import { DEFAULT_COLOR_INT } from './defaults.js';
 import { confirmAction } from './confirm.js';
 import { showToast, copyText } from './ui.js';
 
 // What can be posted to a webhook: what to call it in toasts, and how to build the payload.
 const PAYLOADS = {
   message: { label: 'Message', build: buildWebhookPayload },
-  link: { label: 'Edit link', build: async (state) => ({ content: `[Edit Template](${await buildTemplateEditUrl(state)})` }) },
+  link: { label: 'Edit link', build: buildEditLinkPayload },
 };
+
+/**
+ * The edit link as a post. It goes in an embed's text, which holds 4096 characters against the message's
+ * 2000, so long templates still fit; always the embed, so there is one shape to think about.
+ * @param {import('./presets.js').PresetContent & { presetName?: string }} state
+ * @returns {Promise<{ content: string, embeds: { title: string, description: string, color: number }[] }>}
+ */
+async function buildEditLinkPayload(state) {
+  const url = await buildTemplateEditUrl(state);
+  return { content: '', embeds: [{ title: 'Edit Template', description: `[Open it in the editor](${url})`, color: DEFAULT_COLOR_INT }] };
+}
 
 /**
  * Wires everything that sends to, or shares for, the webhooks: the toolbar's Send / Retry Failed / Send Link
@@ -19,12 +31,11 @@ const PAYLOADS = {
  * @returns {void}
  */
 export function setupWebhookActions({ webhookInput, getState }) {
-  async function send(rows, kind) {
+  async function send(rows, kind, payload) {
     if (webhookInput.Busy) return; // a send is already in flight
-    const { label, build } = PAYLOADS[kind];
+    const { label } = PAYLOADS[kind];
     webhookInput.Busy = true;
     try {
-      const payload = await build(getState());
       rows.forEach(row => row.SetStatus('sending'));
       const errors = await postToTargets(rows.map(row => ({ url: row.Url, username: row.Username, avatarUrl: row.AvatarUrl })), payload);
       rows.forEach((row, i) => row.SetStatus(errors[i] ? 'error' : 'ok', errors[i]?.message ?? ''));
@@ -51,30 +62,31 @@ export function setupWebhookActions({ webhookInput, getState }) {
       showToast('Select at least one webhook with a URL.', true);
       return;
     }
-    const message = kind === 'message' ? buildWebhookPayload(getState()) : null;
-    if (message) {
-      // Discord refuses a message with neither text nor embed, with a vague error.
-      if (!message.embeds && !message.content.trim()) {
-        showToast('Nothing to send: the message is empty.', true);
-        return;
-      }
-      const tooLong = limitProblem(message);
-      if (tooLong) {
-        showToast(`${tooLong} Shorten it before sending.`, true);
-        return;
-      }
+    // Built before asking, so what gets confirmed is what gets sent.
+    const payload = await PAYLOADS[kind].build(getState());
+    // Discord refuses a message with neither text nor embed, with a vague error.
+    if (!payload.embeds && !payload.content.trim()) {
+      showToast('Nothing to send: the message is empty.', true);
+      return;
+    }
+    const tooLong = limitProblem(payload);
+    if (tooLong) {
+      showToast(kind === 'link'
+        ? `The edit link is too long to post (Discord allows ${LIMITS.description} characters). Use Copy Edit Link and share it another way.`
+        : `${tooLong} Shorten it before sending.`, true);
+      return;
     }
     const retry = rows.some(row => row.Failed);
     const names = rows.map(row => row.Name || 'unnamed').join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
-    const pings = message ? findPings(message) : [];
+    const pings = kind === 'message' ? findPings(payload) : [];
     const warning = pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '';
     const ok = await confirmAction(
       retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,
       `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?${warning}`,
       pings.length ? { confirm: 'Send and notify' } : undefined,
     );
-    if (ok) send(rows, kind);
+    if (ok) send(rows, kind, payload);
   });
 
   document.addEventListener('copy-edit-link', () => copyText(buildTemplateEditUrl(getState()), 'Edit link copied to clipboard!'));

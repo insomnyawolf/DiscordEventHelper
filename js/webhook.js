@@ -1,5 +1,5 @@
 import { formatDiscordTag } from './timestamps.js';
-import { tagPattern } from './tags.js';
+import { tagPattern, DISCORD_SYNTAX } from './tags.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 import { isHttpUrl, hexToInt } from './util.js';
 
@@ -169,6 +169,9 @@ export async function postToTargets(targets, payload) {
   return results.map(r => (r.status === 'fulfilled' ? null : r.reason));
 }
 
+// Mentions that notify someone: the same patterns the preview and the editor use.
+const PINGS = new RegExp([DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|'), 'g');
+
 /**
  * What a message would notify when posted: everyone, a role, or named people. Only the message
  * text pings; embeds never do, so they are not looked at.
@@ -176,5 +179,5 @@ export async function postToTargets(targets, payload) {
  * @returns {string[]} the distinct mentions found, e.g. ['@everyone', '<@&123>']
  */
 export function findPings({ content = '' }) {
-  return [...new Set(content.match(/@everyone|@here|<@[&!]?\d+>/g) ?? [])];
+  return [...new Set(content.match(PINGS) ?? [])];
 }
