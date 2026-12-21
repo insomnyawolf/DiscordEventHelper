@@ -53,3 +53,12 @@ export function hexToInt(hex) {
   const n = parseInt(String(hex ?? '').replace('#', ''), 16);
   return Number.isNaN(n) ? null : n;
 }
+
+/**
+ * The other way round: a colour as Discord sends it (a number) as `#rrggbb`.
+ * @param {number} n
+ * @returns {string}
+ */
+export function intToHex(n) {
+  return `#${n.toString(16).padStart(6, '0')}`;
+}

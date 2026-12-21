@@ -14,6 +14,7 @@ const COMPONENTS = [
   'timezone-picker',
   'timestamp-manager',
   'timestamp-manager-item',
+  'embed-item',
   'template-system',
 ];
 

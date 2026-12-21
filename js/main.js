@@ -44,7 +44,7 @@ async function init() {
     const state = getCurrentState();
     const payload = buildWebhookPayload(state);
     livePreview.updatePreview(payload);
-    templateSystem.showEmbedCounts(embedCounts(payload));
+    templateSystem.showEmbedCounts(embedCounts(payload), payload.sources);
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');
@@ -86,6 +86,11 @@ async function init() {
   document.addEventListener('slot-label-change', (e) => templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel));
   document.addEventListener('template-change', sync);
   document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
+  // The preview names its embed by place among the sent ones; `sources` says which embed that is.
+  document.addEventListener('preview-embed-select', (e) => {
+    const source = buildWebhookPayload(getCurrentState()).sources?.[e.detail.index];
+    if (source !== undefined) templateSystem.SelectEmbed(source, { focus: true });
+  });
 
   const mergeRemote = libraryMerger({ templateSystem, library, applyPreset, sync });
 

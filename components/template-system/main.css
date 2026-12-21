@@ -59,6 +59,36 @@ template-system {
     color: var(--discord-faint);
   }
 
+  /* Message options under the editor: the flags, then which mentions may ping. Each group wraps as a whole first. */
+  .message-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.5rem;
+    margin-top: 0.625rem;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
+  }
+
+  .option-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.875rem;
+  }
+
+  .message-options .option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .options-label {
+    font-weight: 700;
+    cursor: help;
+  }
+
   .embed-section {
     margin-top: 1rem;
     padding-top: 0.75rem;
@@ -72,54 +102,61 @@ template-system {
     gap: 0.25rem 0.75rem;
   }
 
-  /* The embed's fields: one line for title and colour, a small text box, one line for the image. */
-  .embed-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 0.625rem;
+  .embed-heading {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--discord-text);
   }
 
-  .embed-panel input[type="text"],
-  .embed-panel input[type="url"] {
-    margin-top: 0;
+  [data-ref="addEmbedBtn"] {
+    padding: 0.125rem 0.625rem;
+    font-size: 0.875rem;
   }
 
-  /* Only the wide layout has the hint (and the hover panel below). */
-  .embed-hint {
-    display: none;
-    font-size: 11px;
-    color: var(--discord-muted);
-  }
-
-  /* Upload instead of a link: the button, then the chosen file's name. */
-  .embed-upload {
+  /* One tab per embed: a dot in its colour and its title; the selected one is lit. */
+  .embed-tabs {
     display: flex;
     flex-wrap: wrap;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .embed-tab {
+    display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-  }
-
-  .embed-upload button {
+    max-width: 10rem;
     padding: 0.25rem 0.625rem;
     font-size: 0.75rem;
-  }
-
-  .upload-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.75rem;
     color: var(--discord-muted);
+    background: var(--discord-input);
+    border: 1px solid var(--discord-border);
+    border-radius: 999px;
+    cursor: pointer;
   }
 
-  .upload-note {
-    font-size: 11px;
-    color: var(--discord-yellow);
+  .embed-tab::before {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--tab-color);
   }
 
-  /* How full the embed is, in Discord's own counting; turns red past a limit. */
+  /* The title itself is cut with an ellipsis when long. */
+  .embed-tab span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .embed-tab[aria-selected="true"] {
+    color: var(--discord-text);
+    border-color: var(--discord-blurple);
+  }
+
+  /* How full the embeds are (each one's own line too), in Discord's own counting; turns red past a limit. */
   .embed-counts {
     font-size: 11px;
     font-family: var(--font-mono);
@@ -130,65 +167,28 @@ template-system {
     color: var(--discord-red);
   }
 
-  .embed-title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .embed-title-row input[data-ref="embedTitleInput"] {
-    flex: 1;
-    min-width: 0;
-  }
-
   .embed-note {
+    flex-basis: 100%;
     font-size: 11px;
     color: var(--discord-faint);
   }
 
-  .checkbox-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    user-select: none;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--discord-text);
+  .embed-panel {
+    margin-top: 0.625rem;
   }
 
-  .color-picker {
+  .embed-list {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: var(--discord-input);
-    border: 1px solid var(--discord-border);
-    border-radius: 0.5rem;
-    padding: 0.3125rem 0.5rem;
+    flex-direction: column;
+    gap: 0.625rem;
   }
 
-  [data-ref="embedColorInput"] {
-    width: 1.5rem;
-    height: 1.25rem;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  [data-ref="embedColorHex"] {
-    font-size: 0.75rem;
-    font-family: var(--font-mono);
-    color: var(--discord-muted);
-  }
-
-  /* Wide layout, embed on: the embed's fields live in a panel that opens upward from the embed line
-     on hover or keyboard focus (like the webhooks under the preview), so they take no room while closed. */
+  /* Wide layout, with embeds: their fields live in a panel that opens upward from the embed line
+     on hover or keyboard focus (like the webhooks under the preview), so they take no room while closed.
+     With several embeds it scrolls inside. */
   @media (min-width: 1024px) {
     .embed-section {
       position: relative;
-    }
-
-    &:has([data-ref="embedToggle"]:checked) .embed-hint {
-      display: inline;
     }
 
     .embed-panel {
@@ -197,6 +197,8 @@ template-system {
       left: 0;
       right: 0;
       z-index: 5;
+      max-height: 75vh;
+      overflow-y: auto;
       margin-top: 0;
       padding: 0.75rem;
       background: var(--discord-surface);
@@ -208,10 +210,9 @@ template-system {
       transition: opacity 150ms ease 300ms, visibility 0s linear 450ms;
     }
 
-    /* More room to write while it is open: it grows with the window (never below 12rem, never past 22rem),
-       so a short window does not push the panel off the top of the card. */
+    /* More room to write while it is open: it grows with the window, never below 8rem nor past 18rem. */
     .embed-panel tag-editor[compact] textarea {
-      height: clamp(12rem, 32vh, 22rem);
+      height: clamp(8rem, 24vh, 18rem);
     }
 
     .embed-section:hover .embed-panel,

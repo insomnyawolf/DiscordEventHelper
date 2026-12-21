@@ -2,6 +2,7 @@ import { formatDiscordTag } from './timestamps.js';
 import { tagPattern, DISCORD_SYNTAX } from './tags.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 import { isHttpUrl, hexToInt } from './util.js';
+import { PING_KINDS } from './presets.js';
 
 /**
  * A text with its slot tags resolved to Discord timestamps.
@@ -25,25 +26,28 @@ export const UPLOAD_LIMIT = 10 * 1024 * 1024;
 /**
  * The name an uploaded embed picture is sent under: plain, so `attachment://` can point at it.
  * @param {File} file
- * @returns {string} e.g. 'embed-image.jpg'
+ * @param {number} index which embed it belongs to (0-based)
+ * @returns {string} e.g. 'embed-image-1.jpg'
  */
-function uploadName(file) {
+function uploadName(file, index) {
   const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-  return `embed-image.${ext}`;
+  return `embed-image-${index + 1}.${ext}`;
 }
 
-/** Discord's text limits: the message, the embed's title and text, and everything in the embed together. */
+/** Discord's text limits: the message, each embed's title and text, and everything in all the embeds together. */
 export const LIMITS = { content: 2000, title: 256, description: 4096, embed: 6000 };
 
+/** Message flags a webhook may set (see Discord's Message Flags). */
+export const FLAGS = { SUPPRESS_EMBEDS: 1 << 2, SUPPRESS_NOTIFICATIONS: 1 << 12 };
+
 /**
- * How much of the embed's text is used, as Discord counts it (after the timestamp tags are filled in).
+ * How much of the embeds' text is used, as Discord counts it (after the timestamp tags are filled in).
  * @param {ReturnType<typeof buildWebhookPayload>} payload
- * @returns {{ title: number, description: number, total: number }}
+ * @returns {{ embeds: { title: number, description: number }[], total: number }} per embed, and all of them together
  */
-export function embedCounts({ embeds: [embed] = [] }) {
-  const title = embed?.title?.length ?? 0;
-  const description = embed?.description?.length ?? 0;
-  return { title, description, total: title + description };
+export function embedCounts({ embeds = [] }) {
+  const counts = embeds.map(e => ({ title: e.title?.length ?? 0, description: e.description?.length ?? 0 }));
+  return { embeds: counts, total: counts.reduce((sum, c) => sum + c.title + c.description, 0) };
 }
 
 /**
@@ -51,43 +55,74 @@ export function embedCounts({ embeds: [embed] = [] }) {
  * @param {ReturnType<typeof buildWebhookPayload>} payload
  * @returns {string}
  */
-export function limitProblem({ content, embeds: [embed] = [] }) {
+export function limitProblem(payload) {
+  const { content, embeds = [] } = payload;
   if (content.length > LIMITS.content) return `The message is ${content.length} characters (Discord's limit is ${LIMITS.content}).`;
-  if (!embed) return '';
-  const { title, description, total } = embedCounts({ embeds: [embed] });
-  if (title > LIMITS.title) return `The embed title is ${title} characters (Discord's limit is ${LIMITS.title}).`;
-  if (description > LIMITS.description) return `The embed text is ${description} characters (Discord's limit is ${LIMITS.description}).`;
-  if (total > LIMITS.embed) return `The embed is ${total} characters in total (Discord's limit is ${LIMITS.embed}).`;
+  const { embeds: counts, total } = embedCounts(payload);
+  const name = (i) => (embeds.length > 1 ? `Embed ${i + 1}'s` : 'The embed');
+  for (const [i, { title, description }] of counts.entries()) {
+    if (title > LIMITS.title) return `${name(i)} title is ${title} characters (Discord's limit is ${LIMITS.title}).`;
+    if (description > LIMITS.description) return `${name(i)} text is ${description} characters (Discord's limit is ${LIMITS.description}).`;
+  }
+  if (total > LIMITS.embed) return `The embeds are ${total} characters in total (Discord's limit is ${LIMITS.embed}).`;
   return '';
 }
 
 /**
- * The JSON body posted to a webhook (and what the preview shows): the main text, plus an embed
- * when one is switched on and has something in it. Empty embed fields are left out.
- * @param {import('./presets.js').PresetContent} state
- * An uploaded picture (`state.embedFile`) travels in `files` and the embed points at it.
- * @returns {{ content: string, embeds?: { title?: string, url?: string, description?: string, color: number, image?: { url: string } }[], files?: { name: string, file: File }[] }}
+ * One embed as Discord takes it, or null when it has nothing to show. Empty fields are left out.
+ * @param {import('./presets.js').PresetContent} state for the timestamp tags
+ * @param {import('./presets.js').EmbedData} data
+ * @param {{ name: string, file: File } | null} upload a picture picked for it (wins over the image link)
  */
-export function buildWebhookPayload(state) {
-  const payload = { content: fillTags(state, state.template) };
-  if (!state.embedMode) return payload;
-
-  const title = (state.embedTitle || '').trim();
-  const description = fillTags(state, state.embedDescription);
-  const image = (state.embedImage || '').trim();
-  const upload = state.embedFile ? { name: uploadName(state.embedFile), file: state.embedFile } : null;
+function buildEmbed(state, data, upload) {
+  const title = (data.title || '').trim();
+  const description = fillTags(state, data.description);
+  const image = (data.image || '').trim();
   const hasImage = Boolean(upload) || isHttpUrl(image);
-  if (!title && !description.trim() && !hasImage) return payload;
+  if (!title && !description.trim() && !hasImage) return null;
 
-  const embed = { color: hexToInt(state.embedColor) ?? DEFAULT_COLOR_INT };
+  const embed = { color: hexToInt(data.color) ?? DEFAULT_COLOR_INT };
   if (title) embed.title = title;
   // The link belongs to the title: without a title there is nothing to click.
-  const url = (state.embedUrl || '').trim();
+  const url = (data.url || '').trim();
   if (title && isHttpUrl(url)) embed.url = url;
   if (description.trim()) embed.description = description;
   if (upload) embed.image = { url: `attachment://${upload.name}` };
   else if (hasImage) embed.image = { url: image };
-  return upload ? { ...payload, embeds: [embed], files: [upload] } : { ...payload, embeds: [embed] };
+  return embed;
+}
+
+/**
+ * The JSON body posted to a webhook (and what the preview shows): the main text, the embeds that have
+ * something in them, the message flags and who may be pinged.
+ * An embed's uploaded picture (its `file`) travels in `files` and the embed points at it. `sources` says
+ * which of `state.embeds` each sent embed is (empty ones are skipped); like `files`, it is not posted as JSON.
+ * @param {import('./presets.js').PresetContent & { embeds: (import('./presets.js').EmbedData & { file?: File | null })[] }} state
+ * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File }[], sources?: number[],
+ *   flags?: number, allowed_mentions?: { parse: import('./presets.js').PingKind[] } }}
+ */
+export function buildWebhookPayload(state) {
+  const payload = { content: fillTags(state, state.template) };
+  const embeds = [];
+  const files = [];
+  const sources = [];
+  (state.embeds || []).forEach((data, i) => {
+    const upload = data.file ? { name: uploadName(data.file, i), file: data.file } : null;
+    const embed = buildEmbed(state, data, upload);
+    if (!embed) return;
+    embeds.push(embed);
+    sources.push(i);
+    if (upload) files.push(upload);
+  });
+  if (embeds.length) Object.assign(payload, { embeds, sources });
+  if (files.length) payload.files = files;
+
+  const flags = (state.silent ? FLAGS.SUPPRESS_NOTIFICATIONS : 0) | (state.hidePreviews ? FLAGS.SUPPRESS_EMBEDS : 0);
+  if (flags) payload.flags = flags;
+  // Left out when everything may ping: that is Discord's default anyway.
+  const pings = state.pings ?? PING_KINDS;
+  if (pings.length < PING_KINDS.length) payload.allowed_mentions = { parse: [...pings] };
+  return payload;
 }
 
 /**
@@ -118,7 +153,7 @@ function payloadFor(payload, { username, avatarUrl }) {
  * @param {{ name: string, file: File }[]} [payload.files]
  * @returns {Promise<void>}
  */
-async function postWebhookPayload(webhookUrl, { files, ...json }) {
+async function postWebhookPayload(webhookUrl, { files, sources, ...json }) {
   // With files the post is a form: the JSON goes in `payload_json`, each file next to it.
   let body = JSON.stringify(json);
   let headers = { 'Content-Type': 'application/json' };
@@ -169,15 +204,18 @@ export async function postToTargets(targets, payload) {
   return results.map(r => (r.status === 'fulfilled' ? null : r.reason));
 }
 
-// Mentions that notify someone: the same patterns the preview and the editor use.
-const PINGS = new RegExp([DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|'), 'g');
+// Mentions that notify someone, by the `allowed_mentions` kind that lets them: the same patterns the preview and the editor use.
+const PINGS = { everyone: DISCORD_SYNTAX.everyone, roles: DISCORD_SYNTAX.role, users: DISCORD_SYNTAX.user };
 
 /**
- * What a message would notify when posted: everyone, a role, or named people. Only the message
- * text pings; embeds never do, so they are not looked at.
- * @param {{ content?: string }} payload
- * @returns {string[]} the distinct mentions found, e.g. ['@everyone', '<@&123>']
+ * What a message would notify when posted: everyone, a role, or named people, as far as its
+ * `allowed_mentions` lets them. Only the message text pings; embeds never do, so they are not looked at.
+ * @param {{ content?: string, allowed_mentions?: { parse: string[] } }} payload
+ * @returns {string[]} the distinct mentions that will ping, e.g. ['@everyone', '<@&123>']
  */
-export function findPings({ content = '' }) {
-  return [...new Set(content.match(PINGS) ?? [])];
+export function findPings({ content = '', allowed_mentions: allowed }) {
+  const kinds = PING_KINDS.filter(kind => !allowed || allowed.parse.includes(kind));
+  if (!kinds.length) return [];
+  const pattern = new RegExp(kinds.map(kind => PINGS[kind]).join('|'), 'g');
+  return [...new Set(content.match(pattern) ?? [])];
 }

@@ -83,6 +83,7 @@ function codeBlockHtml(code) {
  * @property {boolean} links whether bare and masked links are made (off inside a link label)
  * @property {boolean} inQuote whether we are inside a quote (Discord does not nest quotes)
  * @property {boolean} spoiler whether we are inside a spoiler (its pictures are hidden too)
+ * @property {{ spoilerLink: boolean }} found shared by the whole parse: whether a bare link sat inside a spoiler
  */
 
 /**
@@ -196,7 +197,7 @@ const INLINE_START = /[\\`<@[h*_~|\n]/g;
  * @param {string} innerHtml what it hides
  * @returns {string} HTML
  */
-function spoilerHtml(cls, what, innerHtml) {
+export function spoilerHtml(cls, what, innerHtml) {
   return `<span class="${cls}" tabindex="0" role="button" aria-label="${what}: activate to show">${innerHtml}</span>`;
 }
 
@@ -207,9 +208,10 @@ function spoilerHtml(cls, what, innerHtml) {
  * @param {ParseState} state image links found are pushed to its images
  * @returns {string} HTML
  */
-function autoLink(url, { images, spoiler }) {
+function autoLink(url, { images, spoiler, found }) {
   const trail = url.match(/[.,!?;:'")\]]+$/)?.[0] ?? '';
   const clean = url.slice(0, url.length - trail.length);
+  if (spoiler) found.spoilerLink = true;
   if (isImageUrl(clean)) images.push({ url: clean, spoiler });
   const file = attachmentName(clean);
   const shown = file ? link(clean, PAPERCLIP + escapeHtml(file), 'md-attachment') : link(clean, escapeHtml(clean));
@@ -344,15 +346,17 @@ function blocks(src, state) {
 /**
  * Turns a Discord message into HTML, the way Discord shows it.
  * @param {string} text a Discord message
- * @returns {{ html: string, images: MessageImage[] }} the message as HTML, and the image links in it (Discord previews them under the message)
+ * @returns {{ html: string, images: MessageImage[], spoilerLink: boolean }} the message as HTML, the image links in
+ *   it (Discord previews them under the message), and whether a bare link is spoilered (then Discord hides every
+ *   embed of the message behind a spoiler too, as it can't tell which one the link was)
  */
 export function renderDiscordMarkdown(text) {
   const src = String(text ?? '').replace(/\r\n?/g, '\n').trim();
-  if (!src) return { html: '', images: [] };
+  if (!src) return { html: '', images: [], spoilerLink: false };
   // A message that is nothing but one picture link shows just the picture; Discord hides the link text.
-  if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [{ url: src, spoiler: false }] };
-  const state = { images: [], links: true, inQuote: false, spoiler: false };
-  return { html: blocks(src, state), images: state.images };
+  if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [{ url: src, spoiler: false }], spoilerLink: false };
+  const state = { images: [], links: true, inQuote: false, spoiler: false, found: { spoilerLink: false } };
+  return { html: blocks(src, state), images: state.images, spoilerLink: state.found.spoilerLink };
 }
 
 /**

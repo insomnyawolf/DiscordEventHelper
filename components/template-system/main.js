@@ -1,10 +1,8 @@
 import Component from '../component.js';
-import { blankPreset, newPresetId, contentKey, normalizePreset } from '../../js/presets.js';
+import { blankPreset, newPresetId, contentKey, normalizePreset, MAX_EMBEDS, PING_KINDS } from '../../js/presets.js';
 import { uniqueName } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
-import { DEFAULT_COLOR } from '../../js/defaults.js';
-import { LIMITS, UPLOAD_LIMIT } from '../../js/webhook.js';
-import { showToast } from '../../js/ui.js';
+import { LIMITS } from '../../js/webhook.js';
 
 /**
  * What preset names are compared by: case-insensitive, surrounding spaces ignored.
@@ -22,49 +20,72 @@ export default class TemplateSystem extends Component {
   #presets = [];
   /** @type {number} clears the "✓ Saved" status after a moment */
   #statusTimer = 0;
-  /** @type {File | null} a picture picked for the embed: kept in memory only, never saved, shared or linked */
-  #embedFile = null;
+  /** @type {string[]} the slot labels that count as known tags, for embeds added later */
+  #labels = [];
+  /** @type {HTMLElement | null} the embed being edited: only it is shown, the others wait behind their tabs */
+  #selectedEmbed = null;
 
   ComponentReady() {
     const dr = this.DataRef;
 
-    // Slots announce `insert-tag`: it goes into the text box that was last used (the message, unless the embed's is open and was).
+    // Slots announce `insert-tag`: it goes into the text box that was last used (the message, unless an embed's was and is still there).
     let lastEditor = dr.editor;
-    for (const editor of [dr.editor, dr.embedEditor]) editor.addEventListener('focusin', () => { lastEditor = editor; });
+    this.addEventListener('focusin', (e) => {
+      const editor = e.target.closest?.('tag-editor');
+      if (editor) lastEditor = editor;
+    });
     document.addEventListener('insert-tag', (e) => {
-      const target = lastEditor === dr.embedEditor && dr.embedToggle.checked ? dr.embedEditor : dr.editor;
-      target.insertAtCursor(`{${e.detail.tag}}`);
+      (lastEditor.isConnected ? lastEditor : dr.editor).insertAtCursor(`{${e.detail.tag}}`);
     });
 
     dr.select.addEventListener('change', () => this.Emit('preset-select', { preset: this.selectedPreset }));
 
     const emitChange = () => this.Emit('template-change');
-    for (const input of [dr.editor, dr.embedTitleInput, dr.embedUrlInput, dr.embedEditor, dr.embedImageInput]) {
-      input.addEventListener('input', emitChange);
-    }
-    dr.embedToggle.addEventListener('change', () => {
-      this.#syncEmbedFields();
+    dr.editor.addEventListener('input', emitChange);
+    for (const input of [dr.silentInput, dr.hidePreviewsInput, ...this.#pingInputs()]) input.addEventListener('change', emitChange);
+
+    // What the embeds ask of their list.
+    dr.addEmbedBtn.addEventListener('click', () => {
+      this.#selectedEmbed = this.#addEmbed();
+      this.#refreshEmbeds();
+      emitChange();
+      this.#selectedEmbed.DataRef.titleInput.focus();
+    });
+    dr.embedList.addEventListener('embed-change', () => {
+      this.#refreshEmbeds(); // a new title or colour shows on its tab
       emitChange();
     });
-    this.#syncEmbedFields();
-    dr.embedFileBtn.addEventListener('click', () => dr.embedFileInput.click());
-    dr.embedFileInput.addEventListener('change', () => {
-      const file = dr.embedFileInput.files?.[0];
-      dr.embedFileInput.value = ''; // picking the same file again still counts as a change
-      if (!file) return;
-      if (!file.type.startsWith('image/')) return showToast('That file is not a picture.', true);
-      if (file.size > UPLOAD_LIMIT) return showToast(`The picture is too big: webhooks take up to ${UPLOAD_LIMIT / 1024 / 1024} MB.`, true);
-      this.#setEmbedFile(file);
+    dr.embedList.addEventListener('embed-move', (e) => {
+      const item = e.target;
+      if (e.detail.delta < 0) item.previousElementSibling?.before(item);
+      else item.nextElementSibling?.after(item);
+      this.#refreshEmbeds();
       emitChange();
     });
-    dr.embedFileClear.addEventListener('click', () => {
-      this.#setEmbedFile(null);
+    dr.embedList.addEventListener('embed-remove', (e) => {
+      const items = this.#embedItems;
+      const index = items.indexOf(e.target);
+      e.target.remove();
+      // The neighbour takes its place: the next one, or the one before when it was the last.
+      this.#selectedEmbed = items[index + 1] ?? items[index - 1] ?? null;
+      this.#refreshEmbeds();
       emitChange();
     });
-    dr.embedColorInput.addEventListener('input', () => {
-      dr.embedColorHex.textContent = dr.embedColorInput.value.toUpperCase();
-      emitChange();
+    dr.embedTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('[role="tab"]');
+      if (tab) this.SelectEmbed(Number(tab.dataset.index));
     });
+    // Arrow keys move between tabs, as in any tab list.
+    dr.embedTabs.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!step) return;
+      const items = this.#embedItems;
+      const next = (items.indexOf(this.#selectedEmbed) + step + items.length) % items.length;
+      this.SelectEmbed(next);
+      dr.embedTabs.children[next]?.focus();
+      e.preventDefault();
+    });
+    this.#refreshEmbeds();
 
     // Buttons that only ask js/preset-actions.js to do something (it owns modals, toasts and files).
     const requests = {
@@ -88,63 +109,128 @@ export default class TemplateSystem extends Component {
 
   // ---- editor state -------------------------------------------------------
 
+  /** @returns {import('../../components/embed-item/main.js').default[]} the embeds, in list order */
+  get #embedItems() {
+    return /** @type {any[]} */ ([...this.DataRef.embedList.children]);
+  }
+
+  /** @returns {HTMLInputElement[]} the ping checkboxes; each names its kind in `data-kind` */
+  #pingInputs() {
+    return [...this.querySelectorAll('input[data-kind]')];
+  }
+
+  /** @returns {import('../../components/tag-editor/main.js').default[]} every text box: the message's, then each embed's */
+  get #editors() {
+    return [this.DataRef.editor, ...this.#embedItems.map(item => item.Editor)];
+  }
+
   get state() {
     const dr = this.DataRef;
+    const items = this.#embedItems;
     return {
       template: dr.editor.value,
-      embedMode: dr.embedToggle.checked,
-      embedTitle: dr.embedTitleInput.value,
-      embedUrl: dr.embedUrlInput.value.trim(),
-      embedColor: dr.embedColorInput.value,
-      embedDescription: dr.embedEditor.value,
-      embedImage: dr.embedImageInput.value.trim(),
-      embedFile: this.#embedFile,
+      // The uploaded picture rides along with its embed; presets keep only the saved fields (see cloneEmbeds).
+      embeds: items.map(item => ({ ...item.Data, file: item.File })),
+      silent: dr.silentInput.checked,
+      hidePreviews: dr.hidePreviewsInput.checked,
+      pings: this.#pingInputs().filter(input => input.checked).map(input => input.dataset.kind),
     };
   }
 
-  /** Shows the uploaded picture's name (or the link field again when there is none). */
-  #setEmbedFile(file) {
-    const dr = this.DataRef;
-    this.#embedFile = file;
-    dr.embedFileName.textContent = file ? file.name : '';
-    dr.embedFileName.hidden = !file;
-    dr.embedFileClear.hidden = !file;
-    dr.embedFileNote.hidden = !file;
-    dr.embedFileBtn.textContent = file ? '📎 Change' : '📎 Upload picture';
-    dr.embedImageInput.disabled = Boolean(file);
+  /** Adds an embed at the end of the list (no event: the caller announces the change). */
+  #addEmbed(data = {}) {
+    const item = /** @type {any} */ (document.createElement('embed-item'));
+    this.DataRef.embedList.append(item);
+    item.Data = data;
+    item.Editor.Labels = this.#labels;
+    return item;
   }
 
-  applyData({ template, embedMode, embedTitle, embedUrl, embedColor, embedDescription, embedImage }) {
+  /**
+   * Shows the embed at `index` (in list order) in the panel.
+   * @param {number} index
+   * @param {{ focus?: boolean }} [options] focus: also put the cursor in its title (opens the hover panel on wide screens)
+   */
+  SelectEmbed(index, { focus = false } = {}) {
+    const item = this.#embedItems[index];
+    if (!item) return;
+    this.#selectedEmbed = item;
+    this.#refreshEmbeds();
+    if (focus) item.DataRef.titleInput.focus();
+  }
+
+  /**
+   * After the list or an embed changed: one tab per embed (its colour and title), only the selected
+   * embed shown, the move buttons at the ends turned off, the Add button and the panel itself.
+   */
+  #refreshEmbeds() {
+    const dr = this.DataRef;
+    const items = this.#embedItems;
+    if (!items.includes(this.#selectedEmbed)) this.#selectedEmbed = items[0] ?? null;
+    dr.embedTabs.replaceChildren(...items.map((item, i) => {
+      const { title, color } = item.Data;
+      const selected = item === this.#selectedEmbed;
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.role = 'tab';
+      tab.className = 'embed-tab';
+      tab.dataset.index = String(i);
+      tab.tabIndex = selected ? 0 : -1;
+      tab.ariaSelected = String(selected);
+      tab.title = title.trim() || `Embed ${i + 1}`;
+      tab.style.setProperty('--tab-color', color);
+      tab.append(Object.assign(document.createElement('span'), { textContent: tab.title }));
+      return tab;
+    }));
+    items.forEach((item, i) => {
+      item.hidden = item !== this.#selectedEmbed;
+      item.DataRef.moveUpBtn.disabled = i === 0;
+      item.DataRef.moveDownBtn.disabled = i === items.length - 1;
+    });
+    dr.addEmbedBtn.disabled = items.length >= MAX_EMBEDS;
+    dr.embedPanel.hidden = !items.length;
+  }
+
+  applyData({ template, embeds = [], silent, hidePreviews, pings = PING_KINDS }) {
     const dr = this.DataRef;
     dr.editor.value = template || '';
-    dr.embedToggle.checked = Boolean(embedMode);
-    this.#syncEmbedFields();
-    dr.embedTitleInput.value = embedTitle || '';
-    dr.embedUrlInput.value = embedUrl || '';
-    const color = embedColor || DEFAULT_COLOR;
-    dr.embedColorInput.value = color;
-    dr.embedColorHex.textContent = color.toUpperCase();
-    dr.embedEditor.value = embedDescription || '';
-    dr.embedImageInput.value = embedImage || '';
+    dr.silentInput.checked = Boolean(silent);
+    dr.hidePreviewsInput.checked = Boolean(hidePreviews);
+    for (const input of this.#pingInputs()) input.checked = pings.includes(input.dataset.kind);
+    // Embeds already on the page are reused in order, so an uploaded picture stays with its embed when the same preset is loaded again.
+    const items = this.#embedItems;
+    items.slice(embeds.length).forEach(item => item.remove());
+    embeds.forEach((data, i) => {
+      if (items[i]) items[i].Data = data;
+      else this.#addEmbed(data);
+    });
+    this.#refreshEmbeds();
   }
 
   renameTag(oldId, newId) {
-    const dr = this.DataRef;
     if (oldId === newId) return;
-    for (const editor of [dr.editor, dr.embedEditor]) editor.value = renameSlotTag(editor.value, oldId, newId);
+    for (const editor of this.#editors) editor.value = renameSlotTag(editor.value, oldId, newId);
   }
 
-  /** Shows how full the embed is: `counts` from embedCounts() of the payload that would be sent. */
-  showEmbedCounts({ title, description, total }) {
-    const el = this.DataRef.embedCounts;
-    el.textContent = `Title ${title} / ${LIMITS.title} | Text ${description} / ${LIMITS.description} | Total ${total} / ${LIMITS.embed}`;
-    el.classList.toggle('over', title > LIMITS.title || description > LIMITS.description || total > LIMITS.embed);
+  /**
+   * Shows how full the embeds are: `counts` from embedCounts() of the payload that would be sent, and
+   * `sources` from that payload (which embed each sent one is). Empty embeds are not sent, so they have no counts.
+   * @param {ReturnType<typeof import('../../js/webhook.js').embedCounts>} counts
+   * @param {number[]} [sources]
+   */
+  showEmbedCounts({ embeds, total }, sources = []) {
+    const dr = this.DataRef;
+    const items = this.#embedItems;
+    items.forEach((item, i) => { item.Counts = embeds[sources.indexOf(i)] ?? null; });
+    dr.embedTotal.hidden = !items.length;
+    dr.embedTotal.textContent = `${items.length} / ${MAX_EMBEDS} | Total ${total} / ${LIMITS.embed}`;
+    dr.embedTotal.classList.toggle('over', total > LIMITS.embed);
   }
 
-  /** The slot labels that count as known tags in the editor; call whenever the slots change. */
+  /** The slot labels that count as known tags in the editors; call whenever the slots change. */
   setTagLabels(labels) {
-    this.DataRef.editor.Labels = labels;
-    this.DataRef.embedEditor.Labels = labels;
+    this.#labels = labels;
+    for (const editor of this.#editors) editor.Labels = labels;
   }
 
   // ---- preset library -----------------------------------------------------
@@ -371,12 +457,6 @@ export default class TemplateSystem extends Component {
   #uniqueName(name, exceptId) {
     const taken = new Set(this.#presets.filter(p => p.id !== exceptId).map(p => nameKey(p.name)));
     return uniqueName(name.trim() || 'Untitled', candidate => taken.has(nameKey(candidate)));
-  }
-
-  // The embed's fields only show while the embed is on.
-  #syncEmbedFields() {
-    const dr = this.DataRef;
-    dr.embedPanel.hidden = !dr.embedToggle.checked;
   }
 
 }

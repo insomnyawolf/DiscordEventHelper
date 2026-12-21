@@ -17,37 +17,40 @@
     <tag-editor data-ref="editor"
         placeholder="Write your Discord message here, using timestamp tags like {Start:R}.&#10;&#10;Not sure where to begin? Check the Examples menu in the top bar.&#10;&#10;To post straight from here, create a webhook (see Webhook Guide in the top bar) and add it in the Webhooks bar at the bottom right."></tag-editor>
 
+    <div class="message-options">
+        <div class="option-group">
+            <label class="option" title="Posts without push or desktop notifications, like @silent in Discord. Mentions still show.">
+                <input data-ref="silentInput" type="checkbox" /> Silent
+            </label>
+            <label class="option" title="Discord shows no embeds at all: no previews of links and pictures, and none of the embeds below either.">
+                <input data-ref="hidePreviewsInput" type="checkbox" /> Hide embeds and link previews
+            </label>
+        </div>
+        <div class="option-group">
+            <span class="options-label" title="Which mentions in the message notify people. A mention that is off still shows, it just pings no one.">Pings:</span>
+            <label class="option" title="@everyone and @here notify the whole channel">
+                <input data-kind="everyone" type="checkbox" checked /> @everyone/@here
+            </label>
+            <label class="option" title="Role mentions (&lt;@&amp;id&gt;) notify everyone with the role">
+                <input data-kind="roles" type="checkbox" checked /> Roles
+            </label>
+            <label class="option" title="User mentions (&lt;@id&gt;) notify that person">
+                <input data-kind="users" type="checkbox" checked /> Users
+            </label>
+        </div>
+    </div>
+
     <div class="embed-section">
         <div class="embed-head">
-            <label class="checkbox-label">
-                <input data-ref="embedToggle" type="checkbox" />
-                <span>Add an embed</span>
-            </label>
-            <span class="embed-note">Optional card under the message. Mentions inside it don't notify anyone, put those in the message.</span>
-            <span class="embed-hint">▲ Hover to edit the embed</span>
+            <span class="embed-heading">Embeds</span>
+            <div data-ref="embedTabs" class="embed-tabs" role="tablist" aria-label="Embeds"></div>
+            <button data-ref="addEmbedBtn" type="button" class="btn-secondary" title="Add an embed under the message (up to 10)" aria-label="Add an embed">+</button>
+            <span data-ref="embedTotal" class="embed-counts" aria-live="polite"></span>
+            <span class="embed-note">Optional cards under the message. Mentions inside them don't notify anyone, put those in the message.</span>
         </div>
 
         <div data-ref="embedPanel" class="embed-panel" hidden>
-            <div class="embed-title-row">
-                <input data-ref="embedTitleInput" type="text" placeholder="Embed title" title="Embed title" aria-label="Embed title" />
-                <div class="color-picker" title="Accent color">
-                    <input data-ref="embedColorInput" type="color" value="#5865f2" aria-label="Embed accent color" />
-                    <span data-ref="embedColorHex">#5865F2</span>
-                </div>
-            </div>
-            <input data-ref="embedUrlInput" type="url" autocomplete="off" spellcheck="false"
-                placeholder="Optional: make the title a link (https://...)" title="Makes the embed title a clickable link. It needs a title." aria-label="Optional: embed title link" />
-            <tag-editor data-ref="embedEditor" compact placeholder="Embed text: timestamp tags like {Start:R} work here too"></tag-editor>
-            <input data-ref="embedImageInput" type="url" autocomplete="off" spellcheck="false"
-                placeholder="Embed image URL (shown at the bottom of the embed)" title="Embed image URL" aria-label="Embed image URL" />
-            <div class="embed-upload">
-                <button data-ref="embedFileBtn" type="button" class="btn-secondary">📎 Upload picture</button>
-                <span data-ref="embedFileName" class="upload-name" hidden></span>
-                <button data-ref="embedFileClear" type="button" class="btn-danger btn-ghost" aria-label="Remove the uploaded picture" title="Remove the uploaded picture" hidden>✕</button>
-                <input data-ref="embedFileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
-            </div>
-            <p data-ref="embedFileNote" class="upload-note" hidden>⚠️ The uploaded picture only goes out when you post the message to a webhook from this page. Copy Markdown and edit links leave it out. It isn't saved in presets or backups either, and is gone when you close the page. To keep or share it, use an image link instead.</p>
-            <p data-ref="embedCounts" class="embed-counts" aria-live="polite"></p>
+            <div data-ref="embedList" class="embed-list"></div>
         </div>
     </div>
 </section>

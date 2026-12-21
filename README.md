@@ -20,12 +20,14 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * The editor tints known and unknown `{tags}` and every mention, with mentions that ping people in orange
 * Character counters for Discord's limits, checked again before sending
 * Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored), and blurred when they are inside a `||spoiler||`
-* Optional embed next to the message: title (with a link), colour, text and a picture from a link or uploaded from your computer
+* Up to 10 embeds under the message, each with a title (with a link), colour, text and a picture from a link or uploaded from your computer
 
 ### Posting
 
 * Post to several webhooks at once, each with its own name and avatar
-* A confirm step that lists who a message will ping before it goes out
+* Choose which mentions may ping (@everyone/@here, roles, users), and a confirm step that lists who a message will ping before it goes out
+* Silent messages (no push notifications), and an option to hide embeds and link previews
+* Each webhook is checked with Discord when added: a deleted or mistyped one is flagged, and its own name and picture fill in the blanks
 * Failed webhooks are marked and can be retried on their own
 * Share a webhook with another organizer through a private setup link
 

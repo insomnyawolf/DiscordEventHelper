@@ -1,4 +1,4 @@
-import { cloneSlots } from './presets.js';
+import { cloneSlots, cloneEmbeds, PING_KINDS } from './presets.js';
 import { STORAGE_STATE_KEY, readJSON } from './storage.js';
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
 
@@ -63,7 +63,9 @@ async function decompress(text) {
 
 /**
  * The template in as few characters as possible: one-letter keys, nothing that is empty or the
- * default, and each slot as `[label, mode, a, b, style]` with the trailing defaults cut off:
+ * default, each embed as `[title, description, color, image, url]` and each slot as
+ * `[label, mode, a, b, style]`, both with the trailing empty values cut off. Pings travel as the
+ * first letters of the kinds allowed ('er' = everyone and roles), only when some are off. Slots:
  * fixed `[label, 0, unixSeconds]`, relative `[label, 1, referenceIndex, offsetMinutes]`.
  * @param {import('./presets.js').PresetContent & { presetName?: string }} s
  * @returns {object} the packed shape, ready for `compress`
@@ -75,12 +77,14 @@ function pack(s) {
     n: s.presetName || undefined,
     m: s.template || undefined,
     g: s.globalFormat !== DEFAULT_FORMAT ? s.globalFormat : undefined,
-    e: s.embedMode ? 1 : undefined,
-    T: s.embedTitle || undefined,
-    U: s.embedUrl || undefined,
-    c: s.embedColor && s.embedColor.toLowerCase() !== DEFAULT_COLOR ? s.embedColor : undefined,
-    D: s.embedDescription || undefined,
-    I: s.embedImage || undefined,
+    E: s.embeds?.length ? s.embeds.map(e => {
+      const row = [e.title || '', e.description || '', e.color && e.color.toLowerCase() !== DEFAULT_COLOR ? e.color : '', e.image || '', e.url || ''];
+      while (row.length > 1 && !row.at(-1)) row.pop();
+      return row;
+    }) : undefined,
+    q: s.silent ? 1 : undefined,
+    h: s.hidePreviews ? 1 : undefined,
+    p: s.pings && s.pings.length < PING_KINDS.length ? s.pings.map(k => k[0]).join('') : undefined,
     s: slots.length ? slots.map(slot => {
       const relative = slot.mode === 'relative';
       const row = relative
@@ -104,12 +108,10 @@ function unpack(p) {
     name: p.n || '',
     template: p.m || '',
     globalFormat: p.g || DEFAULT_FORMAT,
-    embedMode: Boolean(p.e),
-    embedTitle: p.T || '',
-    embedUrl: p.U || '',
-    embedColor: p.c || DEFAULT_COLOR,
-    embedDescription: p.D || '',
-    embedImage: p.I || '',
+    embeds: cloneEmbeds((p.E || []).map(([title, description, color, image, url]) => ({ title, description, color, image, url }))),
+    silent: Boolean(p.q),
+    hidePreviews: Boolean(p.h),
+    pings: p.p === undefined ? [...PING_KINDS] : PING_KINDS.filter(k => p.p.includes(k[0])),
     slots: cloneSlots((p.s || []).map(([label, mode = 0, a = 0, b = 0, style = ''], i) => (mode === 1
       ? { id: id(i), label, mode: 'relative', refId: a >= 0 ? id(a) : '', offsetMinutes: b, style }
       : { id: id(i), label, mode: 'fixed', utc: a ? new Date(a * 1000).toISOString() : '', style }))),

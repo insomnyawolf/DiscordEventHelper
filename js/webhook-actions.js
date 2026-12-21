@@ -1,4 +1,4 @@
-import { buildWebhookPayload, postToTargets, findPings, limitProblem, LIMITS } from './webhook.js';
+import { buildWebhookPayload, postToTargets, findPings, limitProblem, LIMITS, FLAGS } from './webhook.js';
 import { buildTemplateEditUrl } from './share.js';
 import { DEFAULT_COLOR_INT } from './defaults.js';
 import { confirmAction } from './confirm.js';
@@ -91,7 +91,8 @@ export function setupWebhookActions({ webhookInput, getState }) {
     const names = rows.map(row => row.DisplayName || 'unnamed').join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
     const pings = kind === 'message' ? findPings(payload) : [];
-    const warning = (pings.length ? `\n\n⚠️ This message will notify: ${pings.join(', ')}. Make sure that is intended.` : '')
+    const silently = payload.flags & FLAGS.SUPPRESS_NOTIFICATIONS ? ' (silently: no push or desktop notification)' : '';
+    const warning = (pings.length ? `\n\n⚠️ This message will mention: ${pings.join(', ')}${silently}. Make sure that is intended.` : '')
       + (kind === 'message' ? pastWarning(getState().slots) : '');
     const ok = await confirmAction(
       retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,

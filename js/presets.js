@@ -25,11 +25,7 @@ export const EXAMPLES = [
       '> Can\'t make it? Let us know below so we can plan the teams.\n' +
       '-# Times show in your own time zone.',
     globalFormat: DEFAULT_FORMAT,
-    embedMode: false,
-    embedTitle: '',
-    embedColor: DEFAULT_COLOR,
-    embedDescription: '',
-    embedImage: '',
+    embeds: [],
     slots: [
       { id: 't1', label: 'Start', mode: 'fixed' },
       { id: 't2', label: 'Doors', mode: 'relative', refId: 't1', offsetMinutes: -15 },
@@ -42,10 +38,10 @@ export const EXAMPLES = [
     // The message line is where mentions go (they only ping from the message); the embed holds the details.
     template: '⚔️ **Raid Night starts {Start:R}!** Details below.',
     globalFormat: DEFAULT_FORMAT,
-    embedMode: true,
-    embedTitle: 'Raid Night',
-    embedColor: '#ed4245',
-    embedDescription:
+    embeds: [{
+      title: 'Raid Night',
+      color: '#ed4245',
+      description:
       '**📅 Start:** {Start:F}\n' +
       '**🧭 Gather:** {Gather:t} | **🏁 Ends:** {End:t}\n' +
       '\n' +
@@ -55,7 +51,7 @@ export const EXAMPLES = [
       '- New to this raid? Read the guide first\n' +
       '\n' +
       'React ✅ to join, ❌ if you can\'t, ❔ if you\'re not sure.',
-    embedImage: '',
+    }],
     slots: [
       { id: 't1', label: 'Start', mode: 'fixed' },
       { id: 't2', label: 'Gather', mode: 'relative', refId: 't1', offsetMinutes: -15 },
@@ -64,7 +60,7 @@ export const EXAMPLES = [
   },
   {
     // For testing the preview: uses (nearly) every markdown rule, tag style and slot kind at once.
-    // Leaves out @everyone / @here (sending it would ping the whole channel). Its pictures are the ones
+    // Leaves out @everyone / @here, and its pings are switched off (its mentions are made-up ids). Its pictures are the ones
     // in res/, so Discord can only show them when the page is served from a public address.
     id: 'kitchen-sink',
     name: 'Everything (Test)',
@@ -116,11 +112,12 @@ export const EXAMPLES = [
       '- and lists\n' +
       'ends at {End:t}.',
     globalFormat: 'F',
-    embedMode: true,
-    embedTitle: 'Everything (Test) embed',
-    embedUrl: 'https://example.com/event',
-    embedColor: '#5865f2',
-    embedDescription:
+    pings: [],
+    embeds: [{
+      title: 'Everything (Test) embed',
+      url: 'https://example.com/event',
+      color: '#5865f2',
+      description:
       '## Embed heading\n' +
       '**Bold**, *italic*, __underline__, ~~strike~~, ||spoiler||, `code`\n' +
       '> Quote in an embed\n' +
@@ -150,7 +147,20 @@ export const EXAMPLES = [
       'A very long word: Supercalifragilisticexpialidocious' + 'Wordwithoutanyspaces'.repeat(3) + '\n' +
       'A very long link: https://example.com/' + 'very-long-path-segment/'.repeat(4) + 'end\n' +
       '```\nA code block with no language\n```',
-    embedImage: SAMPLE_PICTURE,
+      image: SAMPLE_PICTURE,
+    }, {
+      title: 'Second embed: the schedule',
+      color: '#57f287',
+      description:
+        '**Doors:** {Doors:t}\n' +
+        '**Warmup:** {Warmup:t}\n' +
+        '**Start:** {Start:t} ({Start:R})\n' +
+        '**End:** {End:t}',
+    }, {
+      color: '#fee75c',
+      description: '-# Third embed: no title, a short text and a picture of its own',
+      image: SAMPLE_SPOILER_PICTURE,
+    }],
     slots: [
       { id: 't1', label: 'Start', mode: 'fixed' },
       { id: 't2', label: 'Doors', mode: 'relative', refId: 't1', offsetMinutes: -30, style: 't' },
@@ -163,10 +173,35 @@ export const EXAMPLES = [
 /**
  * @typedef {{ id: string, label: string, mode: 'fixed' | 'relative', style: string,
  *   utc: string, refId: string, offsetMinutes: number }} SlotData
- * @typedef {{ template: string, globalFormat: string, embedMode: boolean, embedTitle: string,
- *   embedUrl: string, embedColor: string, embedDescription: string, embedImage: string, slots: SlotData[] }} PresetContent
+ * @typedef {{ title: string, url: string, color: string, description: string, image: string }} EmbedData
+ *   one embed: `url` is the title's link, `image` a picture link
+ * @typedef {'everyone' | 'roles' | 'users'} PingKind who a mention may notify (Discord's `allowed_mentions.parse`)
+ * @typedef {{ template: string, globalFormat: string, embeds: EmbedData[], silent: boolean, hidePreviews: boolean,
+ *   pings: PingKind[], slots: SlotData[] }} PresetContent
+ *   `silent`: no push or desktop notifications; `hidePreviews`: no embeds at all (link previews and the embeds themselves)
  * @typedef {PresetContent & { id: string, name: string, updatedAt: number }} Preset
  */
+
+/** @type {PingKind[]} every kind of mention, the default: all of them notify, as in Discord */
+export const PING_KINDS = ['everyone', 'roles', 'users'];
+
+/** The most embeds one message can carry. */
+export const MAX_EMBEDS = 10;
+
+/**
+ * Embeds with every field present (missing ones empty, the colour the default), at most MAX_EMBEDS.
+ * @param {Partial<EmbedData>[] | undefined} embeds
+ * @returns {EmbedData[]}
+ */
+export function cloneEmbeds(embeds) {
+  return (embeds || []).slice(0, MAX_EMBEDS).map(embed => ({
+    title: embed.title || '',
+    url: embed.url || '',
+    color: embed.color || DEFAULT_COLOR,
+    description: embed.description || '',
+    image: embed.image || '',
+  }));
+}
 
 /**
  * Slots with every field present and valid (missing ones get defaults).
@@ -197,12 +232,10 @@ export function normalizePreset(preset) {
   return {
     template: preset.template,
     globalFormat: preset.globalFormat,
-    embedMode: preset.embedMode,
-    embedTitle: preset.embedTitle,
-    embedUrl: preset.embedUrl || '',
-    embedColor: preset.embedColor,
-    embedDescription: preset.embedDescription || '',
-    embedImage: preset.embedImage || '',
+    embeds: cloneEmbeds(preset.embeds),
+    silent: Boolean(preset.silent),
+    hidePreviews: Boolean(preset.hidePreviews),
+    pings: PING_KINDS.filter(kind => (preset.pings ?? PING_KINDS).includes(kind)),
     slots: cloneSlots(preset.slots),
   };
 }
@@ -233,12 +266,10 @@ export function blankPreset(name = 'Untitled') {
     name,
     template: '',
     globalFormat: DEFAULT_FORMAT,
-    embedMode: false,
-    embedTitle: '',
-    embedColor: DEFAULT_COLOR,
-    embedUrl: '',
-    embedDescription: '',
-    embedImage: '',
+    embeds: [],
+    silent: false,
+    hidePreviews: false,
+    pings: [...PING_KINDS],
     slots: [],
     updatedAt: Date.now(),
   };
