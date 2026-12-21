@@ -6,7 +6,7 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 /**
  * A plain-text editor that tints the {tags} in it: blue when they name a timestamp, red when they
- * don't. Mentions that notify people (<@&role>, @everyone, @here) are tinted orange. It is a normal textarea underneath (typing, selection and undo are native) with a
+ * don't. Mentions that notify people (<@user>, <@&role>, @everyone, @here) are tinted orange; channels, custom emoji and typed <t:…> timestamps green. It is a normal textarea underneath (typing, selection and undo are native) with a
  * transparent overlay on top, so a failing overlay can never get in the way of typing.
  *
  * With the `compact` attribute it is a small three-line box instead of filling the space it is given.

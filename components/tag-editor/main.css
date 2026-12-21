@@ -56,10 +56,16 @@ tag-editor {
     text-decoration: underline wavy var(--discord-red);
   }
 
-  /* @everyone, @here and <@&role> mentions: they notify people, so they stand out. */
+  /* User, role, @everyone and @here mentions: they notify people, so they stand out. */
   .tag-overlay mark.mention {
     background: color-mix(in srgb, var(--discord-orange) 28%, transparent);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-orange) 60%, transparent);
+  }
+
+  /* Channel links, custom emoji and typed timestamps: Discord syntax that notifies no one. */
+  .tag-overlay mark.ref {
+    background: color-mix(in srgb, var(--discord-green) 22%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-green) 50%, transparent);
   }
 
   /* compact: three lines, no growing. */

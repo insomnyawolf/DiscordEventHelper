@@ -175,8 +175,28 @@ live-preview {
   .md-mention { padding: 0 0.125rem; background: rgba(88, 101, 242, 0.3); color: #c9cdfb; border-radius: 0.1875rem; font-weight: 500; }
   .md-spoiler { background: var(--discord-input); color: transparent; border-radius: 0.1875rem; cursor: pointer; }
   .md-spoiler.revealed { background: rgba(255, 255, 255, 0.1); color: inherit; cursor: auto; }
+  /* A hidden spoiler hides everything in it (links, mentions, code…); a click then reveals it instead of opening a link. */
+  .md-spoiler:not(.revealed) > * { visibility: hidden; }
   /* Pictures keep their own size and only shrink to fit, like in Discord. */
   .md-image { display: block; max-width: min(100%, 550px); max-height: 400px; margin-top: 0.375rem; border-radius: 0.5rem; }
+  /* A spoilered picture: blurred, with a SPOILER label, until clicked. */
+  .md-spoiler-image { position: relative; display: block; width: fit-content; margin-top: 0.375rem; overflow: hidden; border-radius: 0.5rem; }
+  .md-spoiler-image .md-image { margin-top: 0; }
+  .md-spoiler-image:not(.revealed) { cursor: pointer; }
+  .md-spoiler-image:not(.revealed) .md-image { filter: blur(1rem); scale: 1.1; }
+  .md-spoiler-image:not(.revealed)::after {
+    content: "SPOILER";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    padding: 0.375rem 0.75rem;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    border-radius: 1rem;
+    font-size: 0.9375em;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
   .embed-image { max-width: 100%; margin-top: 1rem; border-radius: 0.25rem; }
   /* A link to a Discord upload: a paperclip and the file name. */
   [data-ref="renderedPane"] a.md-attachment { padding: 0 0.25rem; background: rgba(88, 101, 242, 0.3); color: #dee0fc; border-radius: 0.1875rem; }

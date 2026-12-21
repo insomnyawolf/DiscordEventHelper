@@ -1,11 +1,13 @@
 import { formatAsDiscord } from './timestamps.js';
-import { STYLE_LETTERS } from './tags.js';
+import { DISCORD_SYNTAX } from './tags.js';
 import { DEFAULT_FORMAT } from './defaults.js';
 import { isHttpUrl } from './util.js';
 
 // Turns a Discord message into safe HTML, the way Discord shows it: code blocks, headings, small text,
 // quotes, lists, links, spoilers, mentions, timestamps and the usual bold / italic / underline / strike.
-// Everything the user typed is escaped first; only the tags built here ever reach the page.
+// A small recursive parser, like Discord's own: block rules split the text into blocks (a quote is parsed
+// again as blocks), then inline rules go through each block's text left to right, and formatting parses
+// its inside again. Plain text is escaped as it is copied; only the tags built here ever reach the page.
 
 /**
  * Text made safe to put in HTML, inside an element or a quoted attribute.
@@ -67,62 +69,177 @@ function attachmentName(url) {
 }
 
 /**
- * Pieces of finished HTML parked behind placeholders, so later steps cannot format or escape them again.
- * @returns {{ put: (html: string) => string, restore: (text: string) => string }} `put` parks HTML and
- *   returns its placeholder; `restore` puts every parked piece back
+ * A code block: nothing inside it is formatted.
+ * @param {string} code the text between the fences
+ * @returns {string} HTML
  */
-function stash() {
-  const parked = [];
-  return {
-    put: (html) => `\u0001${parked.push(html) - 1}\u0002`,
-    restore: (text) => text.replace(/\u0001(\d+)\u0002/g, (_, i) => parked[i]),
-  };
+function codeBlockHtml(code) {
+  return `<pre class="md-codeblock"><code>${escapeHtml(code.replace(/^\n|\n$/g, ''))}</code></pre>`;
 }
 
 /**
- * One run of text (no block syntax): escapes, links, mentions, timestamps, then emphasis.
- * `images` collects image links; null (inside a link label) turns off automatic links.
- * @param {string} raw the text as typed
- * @param {string[] | null} images image links found are pushed here
+ * @typedef {object} ParseState
+ * @property {MessageImage[]} images image links found so far (Discord previews them under the message)
+ * @property {boolean} links whether bare and masked links are made (off inside a link label)
+ * @property {boolean} inQuote whether we are inside a quote (Discord does not nest quotes)
+ * @property {boolean} spoiler whether we are inside a spoiler (its pictures are hidden too)
+ */
+
+/**
+ * @typedef {object} MessageImage
+ * @property {string} url
+ * @property {boolean} spoiler whether the link was inside a spoiler, so the preview starts hidden
+ */
+
+/**
+ * A parsing rule: a sticky (y) regex, so it only matches right where the parser is (lookbehinds still see
+ * the text before), what to make of a match, and optionally when the rule is allowed at all.
+ * @typedef {[RegExp, (m: RegExpExecArray, state: ParseState) => string, ((state: ParseState) => boolean)?]} Rule
+ */
+
+/**
+ * The first rule that is allowed and matches at a position.
+ * @param {Rule[]} rules in order
+ * @param {string} src
+ * @param {number} pos
+ * @param {ParseState} state
+ * @returns {{ m: RegExpExecArray, html: Rule[1] } | null}
+ */
+function matchAt(rules, src, pos, state) {
+  for (const [re, html, when] of rules) {
+    if (when && !when(state)) continue;
+    re.lastIndex = pos;
+    const m = re.exec(src);
+    if (m) return { m, html };
+  }
+  return null;
+}
+
+/**
+ * Rule condition: links are made here (not inside a link label).
+ * @param {ParseState} state
+ * @returns {boolean}
+ */
+function linksOn(state) {
+  return state.links;
+}
+
+/**
+ * Rule condition: we are not inside a quote already (Discord does not nest them).
+ * @param {ParseState} state
+ * @returns {boolean}
+ */
+function outsideQuote(state) {
+  return !state.inQuote;
+}
+
+const CODE_FENCE = '```(?:[\\w+#.-]+\\n)?([\\s\\S]*?)```';
+// The inside of bold, italic, underline, strike or a spoiler: as short as possible, and an escaped
+// character (\\*) is taken as a pair, so it can never be the closing marker.
+const BODY = String.raw`(?:\\[\s\S]|[^\\])+?`;
+
+/**
+ * The inline rules, tried in order at each position; the first that matches there wins.
+ * Formatting rules parse their inside again, so nesting always gives well-formed HTML.
+ * @type {Rule[]}
+ */
+const INLINE_RULES = [
+  // \* \_ \~ …: an escaped markdown character, shown as itself (\* shows a plain *)
+  [/\\([\\*_~|`<>#[\]()@:-])/y, (m) => escapeHtml(m[1])],
+  // ```lang\ncode```: a code block that starts mid-line (one at the start of a line is a block rule)
+  [new RegExp(CODE_FENCE, 'y'), (m) => codeBlockHtml(m[1])],
+  // `code` or ``code with ` inside``: inline code, nothing in it is formatted
+  [/``((?:[^`]|`(?!`))+)``|`([^`]+)`/y, (m) => `<code class="md-code">${escapeHtml(m[1] ?? m[2])}</code>`],
+  // <t:1767225600> or <t:1767225600:R>: a timestamp, with an optional style letter
+  [new RegExp(DISCORD_SYNTAX.timestamp, 'y'), (m) =>
+    `<span class="md-timestamp">${escapeHtml(formatAsDiscord(new Date(Number(m[1]) * 1000), m[2] || DEFAULT_FORMAT))}</span>`],
+  // <@123> or <@!123>: a user mention
+  [new RegExp(DISCORD_SYNTAX.user, 'y'), () => '<span class="md-mention">@user</span>'],
+  // <@&123>: a role mention
+  [new RegExp(DISCORD_SYNTAX.role, 'y'), () => '<span class="md-mention">@role</span>'],
+  // <#123>: a channel mention
+  [new RegExp(DISCORD_SYNTAX.channel, 'y'), () => '<span class="md-mention">#channel</span>'],
+  // <:name:123> or <a:name:123>: a custom emoji (animated with a:)
+  [new RegExp(DISCORD_SYNTAX.emoji, 'y'), (m) => `<span class="md-emoji">:${escapeHtml(m[1])}:</span>`],
+  // @everyone or @here, not inside a word or an email address
+  [new RegExp(DISCORD_SYNTAX.everyone, 'y'), (m) => `<span class="md-mention">@${m[1]}</span>`],
+  // <https://…>: a link without a preview
+  [/<(https?:\/\/[^>\s]+)>/y, (m) => link(m[1], escapeHtml(m[1])), linksOn],
+  // [label](https://… "optional title"): a masked link; the label can be formatted but holds no links
+  [/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/y, (m, st) =>
+    link(m[2], inline(m[1], { ...st, links: false })), linksOn],
+  // https://…: a bare link, up to the next space (picture links are also previewed under the message)
+  [/https?:\/\/[^\s<>]+/y, (m, st) => autoLink(m[0], st), linksOn],
+  // **bold** (***both*** is bold around *italic*)
+  [new RegExp(`\\*\\*(${BODY})\\*\\*(?!\\*)`, 'y'), (m, st) => `<strong>${inline(m[1], st)}</strong>`],
+  // __underline__
+  [new RegExp(`__(${BODY})__(?!_)`, 'y'), (m, st) => `<u>${inline(m[1], st)}</u>`],
+  // *italic*, with no space just inside the stars; a ** inside is taken as a pair, never as the end (as in Discord)
+  [/\*(?=\S)((?:\*\*|\\[\s\S]|\s+(?:\\[\s\S]|[^\s*\\]|\*\*)|[^\s*\\])+?)\*(?!\*)/y, (m, st) => `<em>${inline(m[1], st)}</em>`],
+  // _italic_, only when not inside a word (snake_case_name stays as it is)
+  [/\b_((?:__|\\[\s\S]|[^\\_])+?)_\b/y, (m, st) => `<em>${inline(m[1], st)}</em>`],
+  // ~~strikethrough~~
+  [new RegExp(`~~(${BODY})~~(?!~)`, 'y'), (m, st) => `<s>${inline(m[1], st)}</s>`],
+  // ||spoiler||: hidden until clicked; picture links inside are hidden too
+  [new RegExp(`\\|\\|(${BODY})\\|\\|`, 'y'), (m, st) => spoilerHtml('md-spoiler', 'Spoiler', inline(m[1], { ...st, spoiler: true }))],
+  // a line break inside a paragraph
+  [/\n/y, () => '<br>'],
+];
+
+// The characters an inline rule can start with; any other character is plain text, skipped over in one go.
+const INLINE_START = /[\\`<@[h*_~|\n]/g;
+
+/**
+ * Hidden content that shows when clicked or activated with the keyboard (the live preview handles that).
+ * @param {string} cls md-spoiler for text, md-spoiler-image for a picture
+ * @param {string} what how a screen reader names it
+ * @param {string} innerHtml what it hides
  * @returns {string} HTML
  */
-function inline(raw, images) {
-  const { put, restore } = stash();
-  let s = raw.replace(/[\u0001\u0002]/g, '');
-  const park = (re, toHtml) => { s = s.replace(re, (...m) => put(toHtml(...m))); };
+function spoilerHtml(cls, what, innerHtml) {
+  return `<span class="${cls}" tabindex="0" role="button" aria-label="${what}: activate to show">${innerHtml}</span>`;
+}
 
-  park(/\\([\\*_~|`<>#[\]()@:-])/g, (_, ch) => escapeHtml(ch)); // \* shows a plain *
-  park(/``([^`]+)``|`([^`]+)`/g, (_, a, b) => `<code class="md-code">${escapeHtml(a ?? b)}</code>`);
-  park(new RegExp(`<t:(-?\\d+)(?::([${STYLE_LETTERS}]))?>`, 'g'), (_, unix, style) =>
-    `<span class="md-timestamp">${escapeHtml(formatAsDiscord(new Date(Number(unix) * 1000), style || DEFAULT_FORMAT))}</span>`);
-  park(/<@!?\d+>/g, () => '<span class="md-mention">@user</span>');
-  park(/<@&\d+>/g, () => '<span class="md-mention">@role</span>');
-  park(/<#\d+>/g, () => '<span class="md-mention">#channel</span>');
-  park(/<a?:(\w{2,32}):\d+>/g, (_, name) => `<span class="md-emoji">:${escapeHtml(name)}:</span>`);
-  park(/(?<![\w@])@(everyone|here)\b/g, (_, who) => `<span class="md-mention">@${who}</span>`);
-  park(/<(https?:\/\/[^>\s]+)>/g, (_, url) => link(url, escapeHtml(url))); // <url>: a link without a preview
-  park(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g, (_, label, url) => link(url, inline(label, null)));
-  if (images) {
-    park(/https?:\/\/[^\s<>\u0001]+/g, (url) => {
-      const trail = url.match(/[.,!?;:'")\]]+$/)?.[0] ?? '';
-      const clean = trail ? url.slice(0, -trail.length) : url;
-      if (isImageUrl(clean)) images.push(clean);
-      const file = attachmentName(clean);
-      const shown = file ? link(clean, PAPERCLIP + escapeHtml(file), 'md-attachment') : link(clean, escapeHtml(clean));
-      return shown + escapeHtml(trail);
-    });
+/**
+ * A bare link: shown as a paperclip and file name for Discord uploads, kept for the picture previews when
+ * it points at an image. Punctuation right after it ("see https://x.png.") is not part of it.
+ * @param {string} url the link as matched
+ * @param {ParseState} state image links found are pushed to its images
+ * @returns {string} HTML
+ */
+function autoLink(url, { images, spoiler }) {
+  const trail = url.match(/[.,!?;:'")\]]+$/)?.[0] ?? '';
+  const clean = url.slice(0, url.length - trail.length);
+  if (isImageUrl(clean)) images.push({ url: clean, spoiler });
+  const file = attachmentName(clean);
+  const shown = file ? link(clean, PAPERCLIP + escapeHtml(file), 'md-attachment') : link(clean, escapeHtml(clean));
+  return shown + escapeHtml(trail);
+}
+
+/**
+ * Text without block syntax (it may span lines): escapes it and applies the inline rules.
+ * @param {string} src
+ * @param {ParseState} state
+ * @returns {string} HTML
+ */
+function inline(src, state) {
+  let html = '';
+  let plainStart = 0; // where the text not yet copied out starts
+  let pos = 0;
+  for (;;) {
+    INLINE_START.lastIndex = pos;
+    if (!INLINE_START.exec(src)) break;
+    pos = INLINE_START.lastIndex - 1;
+    const hit = matchAt(INLINE_RULES, src, pos, state);
+    if (!hit) {
+      pos++;
+      continue;
+    }
+    html += escapeHtml(src.slice(plainStart, pos)) + hit.html(hit.m, state);
+    pos += hit.m[0].length;
+    plainStart = pos;
   }
-
-  s = escapeHtml(s)
-    .replace(/\*\*\*(?!\s)(.+?)(?<!\s)\*\*\*/g, '<strong><em>$1</em></strong>')
-    .replace(/\*\*(?!\s)(.+?)(?<!\s)\*\*/g, '<strong>$1</strong>')
-    .replace(/__(?!\s)(.+?)(?<!\s)__/g, '<u>$1</u>')
-    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '<em>$1</em>')
-    .replace(/(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)/g, '<em>$1</em>')
-    .replace(/~~(?!\s)(.+?)(?<!\s)~~/g, '<s>$1</s>')
-    .replace(/\|\|(.+?)\|\|/g, '<span class="md-spoiler" tabindex="0" role="button" aria-label="Spoiler: activate to show">$1</span>');
-
-  return restore(s);
+  return html + escapeHtml(src.slice(plainStart));
 }
 
 /**
@@ -149,65 +266,103 @@ function listHtml(items) {
 }
 
 /**
+ * A quote: its inside is parsed again as blocks.
+ * @param {string} inner the text without the quote markers
+ * @param {ParseState} state
+ * @returns {string} HTML
+ */
+function quoteHtml(inner, state) {
+  return `<blockquote class="md-quote">${blocks(inner.trimEnd(), { ...state, inQuote: true })}</blockquote>`;
+}
+
+/**
+ * The block rules, tried in order at the start of each line. Each one eats its lines and the line break
+ * after them; whatever no rule takes becomes a paragraph, which runs until a line one of them takes.
+ * @type {Rule[]}
+ */
+const BLOCK_RULES = [
+  // ```lang\ncode``` with nothing after the closing fence on its line: a code block, nothing in it is formatted
+  [new RegExp(`${CODE_FENCE}[^\\S\\n]*(?:\\n|$)`, 'y'), (m) => codeBlockHtml(m[1])],
+  // >>> text: quotes everything after it, to the end of the message
+  [/>>> ([\s\S]*)/y, (m, st) => quoteHtml(m[1], st), outsideQuote],
+  // > text: one or more lines in a row starting with "> ", quoted together
+  [/(?:> [^\n]*(?:\n|$))+/y, (m, st) => quoteHtml(m[0].replace(/^> /gm, ''), st), outsideQuote],
+  // # Big, ## Medium or ### Small: a heading (one line, needs a space and some text after the #)
+  [/(#{1,3}) +(\S[^\n]*)(?:\n|$)/y, (m, st) => `<h${m[1].length} class="md-h">${inline(m[2], st)}</h${m[1].length}>`],
+  // -# text: small grey text (one line)
+  [/-# +(\S[^\n]*)(?:\n|$)/y, (m, st) => `<div class="md-sub">${inline(m[1], st)}</div>`],
+  // - item, * item, 1. item or 1) item: list lines in a row; two spaces of indent go one level deeper
+  [/(?: *(?:[-*]|\d+[.)]) +\S[^\n]*(?:\n|$))+/y, (m, st) => listHtml(m[0].trimEnd().split('\n').map((line) => {
+    const [, indent, bullet, number, text] = /^( *)(?:([-*])|(\d+)[.)]) +(.*)/.exec(line);
+    return { tag: bullet ? 'ul' : 'ol', depth: indent.length >> 1, start: number, html: inline(text, st) };
+  }))],
+];
+
+/**
+ * Where the paragraph starting at `pos` ends: at the next line a block rule takes, except inside a code
+ * block that is closed further on.
+ * @param {string} src
+ * @param {number} pos the start of a line
+ * @param {ParseState} state
+ * @returns {number} the index right after the paragraph's last line
+ */
+function paragraphEnd(src, pos, state) {
+  let fences = 0;
+  for (;;) {
+    const nl = src.indexOf('\n', pos);
+    if (nl < 0) return src.length;
+    fences += src.slice(pos, nl).split('```').length - 1;
+    pos = nl + 1;
+    if (fences % 2 && src.includes('```', pos)) continue;
+    if (matchAt(BLOCK_RULES, src, pos, state)) return pos;
+  }
+}
+
+/**
+ * Text with block syntax: code blocks, quotes, headings, small text, lists and paragraphs.
+ * @param {string} src
+ * @param {ParseState} state
+ * @returns {string} HTML
+ */
+function blocks(src, state) {
+  let html = '';
+  let pos = 0;
+  while (pos < src.length) {
+    const hit = matchAt(BLOCK_RULES, src, pos, state);
+    if (hit) {
+      html += hit.html(hit.m, state);
+      pos += hit.m[0].length;
+      continue;
+    }
+    const end = paragraphEnd(src, pos, state);
+    html += `<div class="md-p">${inline(src.slice(pos, end).replace(/\n$/, ''), state)}</div>`;
+    pos = end;
+  }
+  return html;
+}
+
+/**
+ * Turns a Discord message into HTML, the way Discord shows it.
  * @param {string} text a Discord message
- * @returns {{ html: string, images: string[] }} the message as HTML, and the image links in it (Discord previews them under the message)
+ * @returns {{ html: string, images: MessageImage[] }} the message as HTML, and the image links in it (Discord previews them under the message)
  */
 export function renderDiscordMarkdown(text) {
-  const images = [];
-
-  // Code blocks first: nothing inside them is formatted. Each goes on a line of its own.
-  const blocks = [];
-  const src = String(text ?? '').replace(/[\u0005\u0006]/g, '')
-    .replace(/```(?:([\w+#.-]+)\n)?([\s\S]*?)```/g, (_, lang, code) =>
-      `\n\u0005${blocks.push(`<pre class="md-codeblock"><code>${escapeHtml(code.replace(/^\n|\n$/g, ''))}</code></pre>`) - 1}\u0006\n`)
-    .trim();
-  if (!src) return { html: '', images };
+  const src = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  if (!src) return { html: '', images: [] };
   // A message that is nothing but one picture link shows just the picture; Discord hides the link text.
-  if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [src] };
-
-  const out = [];
-  let kind = null; // what the lines being collected become: 'p' | 'quote' | 'list'
-  let items = [];
-  const GROUPS = {
-    p: (a) => `<div class="md-p">${a.join('<br>')}</div>`,
-    quote: (a) => `<blockquote class="md-quote">${a.join('<br>')}</blockquote>`,
-    list: listHtml,
-  };
-  const flush = () => {
-    if (kind) out.push(GROUPS[kind](items));
-    kind = null;
-    items = [];
-  };
-  const add = (k, html) => {
-    if (k !== kind) flush();
-    kind = k;
-    items.push(html);
-  };
-  const text1 = (t) => inline(t, images);
-
-  let quoteRest = false; // ">>> " quotes everything after it
-  for (const line of src.split('\n')) {
-    let m;
-    if (quoteRest) add('quote', text1(line));
-    else if ((m = /^\u0005(\d+)\u0006$/.exec(line.trim()))) { flush(); out.push(blocks[m[1]]); }
-    else if ((m = /^>>> (.*)/.exec(line))) { quoteRest = true; add('quote', text1(m[1])); }
-    else if ((m = /^> (.*)/.exec(line))) add('quote', text1(m[1]));
-    else if ((m = /^(#{1,3}) +(\S.*)/.exec(line))) { flush(); out.push(`<h${m[1].length} class="md-h">${text1(m[2])}</h${m[1].length}>`); }
-    else if ((m = /^-# +(\S.*)/.exec(line))) { flush(); out.push(`<div class="md-sub">${text1(m[1])}</div>`); }
-    else if ((m = /^( *)[-*] +(\S.*)/.exec(line))) add('list', { tag: 'ul', depth: m[1].length >> 1, html: text1(m[2]) });
-    else if ((m = /^( *)(\d+)[.)] +(\S.*)/.exec(line))) add('list', { tag: 'ol', depth: m[1].length >> 1, start: m[2], html: text1(m[3]) });
-    else add('p', text1(line));
-  }
-  flush();
-
-  return { html: out.join(''), images };
+  if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [{ url: src, spoiler: false }] };
+  const state = { images: [], links: true, inQuote: false, spoiler: false };
+  return { html: blocks(src, state), images: state.images };
 }
 
 /**
  * The image previews Discord shows under a plain message.
- * @param {string[]} urls picture links, in order
+ * @param {MessageImage[]} images the pictures, in order; spoilered ones start blurred until clicked
  * @returns {string} HTML
  */
-export function imagesHtml(urls) {
-  return urls.map(url => `<img class="md-image" src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer">`).join('');
+export function imagesHtml(images) {
+  return images.map(({ url, spoiler }) => {
+    const img = `<img class="md-image" src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer">`;
+    return spoiler ? spoilerHtml('md-spoiler-image', 'Spoiler picture', img) : img;
+  }).join('');
 }

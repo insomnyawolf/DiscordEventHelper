@@ -18,7 +18,7 @@ export default class LivePreview extends Component {
     dr.msgTime.textContent = `Today at ${TIME.format(new Date())}`;
 
     // Spoilers stay hidden until clicked (or activated with the keyboard).
-    const reveal = (e) => e.target.closest?.('.md-spoiler')?.classList.toggle('revealed');
+    const reveal = (e) => e.target.closest?.('.md-spoiler, .md-spoiler-image')?.classList.toggle('revealed');
     dr.renderedPane.addEventListener('click', reveal);
     dr.renderedPane.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {

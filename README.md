@@ -14,6 +14,8 @@ Components everywhere \:D/ (internally i'm in pain, i may add a optional build s
 I still do need to clean up and fix a lot of bs....
 
 Regex for parsing discord's md will be the bane of my existance at this point i may end writing my own markdown compiler...
+↑
+Well this change helps a bit but still i wonder if a full compiler with a tokenizer and AST would be better......
 
 ## What it does
 
@@ -49,8 +51,6 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Better example templates
 * [x] Allow deleting the built in templates
 * [x] Timezones ;-;
-* [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week)
-* [ ] Hide the image link in a plain message, leaving only the picture (Discord keeps it, so this needs a trick)
 * [ ] More embed parts: footer, author, thumbnail and fields
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
 
@@ -62,9 +62,11 @@ Getting this project to a point where i am really happy with it will take time b
 
 ## Won't do for now
 
-* 4:3 screens (plz no bully) i am not good with web design and i don't want to just let the AI do things on it's own completely, i had enopugh with adding mobile support
-* Ctrl+Enter to send: it would still need the confirm dialog, so it saves very little
-* Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
+* [ ] Hide the image link in a plain message, leaving only the picture (Discord keeps it, so this needs a trick) {is tgis even possible}
+* [ ] 4:3 screens, just use the single column layout (plz no bully) i am not good with web design and i don't want to just let the AI do things on it's own completely, i had enopugh with adding mobile support
+* [ ] Ctrl+Enter to send: it would still need the confirm dialog, so it saves very little
+* [ ] Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
+* [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week), this is usefull but how much compared to what it requieres?
 
 ## Other
 
