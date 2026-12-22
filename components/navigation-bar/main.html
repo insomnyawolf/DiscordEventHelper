@@ -16,20 +16,20 @@
         </div>
 
         <div class="nav-actions">
+            <button data-ref="layoutBtn" type="button" class="btn-secondary layout-btn"></button>
+            <!-- A popover: the browser closes it on an outside click or Escape. -->
             <button data-ref="examplesBtn" type="button" class="btn-secondary" aria-haspopup="true"
                 title="Add one of the example templates to your presets">Examples ▾</button>
-            <!-- A popover: the browser closes it on an outside click or Escape. -->
-            <div data-ref="examplesMenu" class="menu" popover></div>
-            <a class="btn-secondary" href="https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks"
-                target="_blank" rel="noopener noreferrer"
-                title="Opens Discord's guide to creating a webhook (new tab)">Webhook Guide ↗</a>
-            <button data-ref="layoutBtn" type="button" class="btn-secondary layout-btn"></button>
             <button data-ref="exportBtn" type="button" class="btn-secondary" title="Download all your presets as a JSON backup file">Backup Presets</button>
             <button data-ref="importBtn" type="button" class="btn-secondary" title="Restore presets from a backup JSON file">Restore Presets</button>
             <button data-ref="webhookPill" type="button" title="Open the webhooks panel">
                 <span data-ref="dot"></span>
                 <span data-ref="text">No Webhook Set</span>
             </button>
+            <div data-ref="examplesMenu" class="menu" popover></div>
+            <a class="btn-secondary" href="https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks"
+                target="_blank" rel="noopener noreferrer"
+                title="Opens Discord's guide to creating a webhook (new tab)">Webhook Guide ↗</a>
             <a class="btn-secondary" href="https://github.com/insomnyawolf/DiscordEventHelper"
                 target="_blank" rel="noopener noreferrer"
                 title="View the source code on GitHub, so you can check what this page does (new tab)">GitHub ↗</a>
