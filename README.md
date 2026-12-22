@@ -68,6 +68,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Allow deleting the built in templates
 * [x] Timezones ;-;
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
+* [x] Opcional 1 column layout on desktop
 * [ ] More embed parts: footer, author, thumbnail and fields
 * [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
 * [ ] Spoiler option for uploaded pictures (Discord treats a file named `SPOILER_…` as a spoiler)
