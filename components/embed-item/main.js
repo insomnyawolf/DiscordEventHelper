@@ -3,6 +3,7 @@ import { confirmAction } from '../../js/confirm.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
 import { LIMITS, UPLOAD_LIMIT } from '../../js/webhook.js';
 import { showToast } from '../../js/ui.js';
+import { hasMention } from '../../js/tags.js';
 
 // One embed of the message: title (and its link), colour, text, and a picture from a link or an upload.
 // Announces `embed-change` on every edit, and `embed-move` / `embed-remove` for its list to handle.
@@ -29,6 +30,12 @@ export default class EmbedItem extends Component {
     dr.colorHex.textContent = dr.colorInput.value.toUpperCase();
     dr.editor.value = description || '';
     dr.imageInput.value = image || '';
+    this.#showMentionNote();
+  }
+
+  // Warns, only while the text has one, that mentions in an embed ping no one.
+  #showMentionNote() {
+    this.DataRef.mentionNote.hidden = !hasMention(this.DataRef.editor.value);
   }
 
   /** The uploaded picture (null: none); it wins over the image link while it is set. */
@@ -65,6 +72,7 @@ export default class EmbedItem extends Component {
     const dr = this.DataRef;
     const changed = () => this.Emit('embed-change');
     for (const input of [dr.titleInput, dr.urlInput, dr.editor, dr.imageInput]) input.addEventListener('input', changed);
+    dr.editor.addEventListener('input', () => this.#showMentionNote());
     dr.colorInput.addEventListener('input', () => {
       dr.colorHex.textContent = dr.colorInput.value.toUpperCase();
       changed();

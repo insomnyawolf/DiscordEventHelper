@@ -20,6 +20,16 @@ export const DISCORD_SYNTAX = {
   everyone: '(?<![\\w@])@(everyone|here)\\b', // @everyone or @here, not inside a word or an email address
 };
 
+const MENTION = new RegExp([DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|'));
+
+/**
+ * @param {string} text
+ * @returns {boolean} whether it has a mention that would ping in a message (<@123>, <@&123>, @everyone, @here)
+ */
+export function hasMention(text) {
+  return MENTION.test(text);
+}
+
 // What splitTemplate highlights: {tags}, mentions that ping, Discord syntax that pings no one, and links
 // (only those inside a ||spoiler|| are marked).
 const TEMPLATE_PIECES = new RegExp(
