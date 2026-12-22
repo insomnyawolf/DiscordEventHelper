@@ -1,7 +1,7 @@
 import Component from '../component.js';
 import { splitTemplate } from '../../js/tags.js';
+import { isWideLayout } from '../../js/layout.js';
 
-const WIDE_LAYOUT = window.matchMedia('(min-width: 1024px)');
 const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 /**
@@ -32,7 +32,7 @@ export default class TagEditor extends Component {
     });
     textarea.addEventListener('scroll', () => { this.DataRef.overlay.scrollTop = textarea.scrollTop; });
     new ResizeObserver(() => this.#syncBox()).observe(textarea);
-    WIDE_LAYOUT.addEventListener('change', () => this.#fit());
+    document.addEventListener('layout-change', () => this.#fit());
   }
 
   get value() { return this.DataRef.textarea.value; }
@@ -84,7 +84,7 @@ export default class TagEditor extends Component {
   // On the wide layout the editor fills the column, so any inline height is cleared.
   #fit() {
     const ta = this.DataRef.textarea;
-    if (WIDE_LAYOUT.matches) {
+    if (isWideLayout()) {
       ta.style.height = '';
       return;
     }

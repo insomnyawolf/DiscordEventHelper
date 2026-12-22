@@ -72,7 +72,7 @@ timestamp-manager {
   }
 
   /* Wide layout: the card fills its column and the slot list scrolls inside it. */
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px) { :root:not(.single-column) & {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -91,7 +91,7 @@ timestamp-manager {
       overflow-y: auto;
       padding-right: 0.25rem;
     }
-  }
+  }}
 
   /* The past-times note and the Add button: one item, so they always share a line. It takes the rest of
      its line: the note on the left, the button on the right. */

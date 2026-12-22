@@ -119,10 +119,16 @@ body {
 
 .column > :is(timestamp-manager, template-system) { flex: 1; min-height: 0; }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px) { :root:not(.single-column) {
   body { height: 100dvh; overflow: hidden; }
   .workspace { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   .column:last-child { overflow-y: auto; }
+}}
+
+/* One column chosen on a wide screen: keep lines readable, centred. */
+:root.single-column .workspace {
+  max-width: 72rem;
+  margin-inline: auto;
 }
 
 /* ---------- Inline code, as Discord draws it (the top bar, the template hint) ---------- */

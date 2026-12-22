@@ -3,14 +3,14 @@ template-system {
   flex-direction: column;
 
   /* Wide layout: the card fills its column; the editor grows, the card scrolls if it can't fit. */
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px) { :root:not(.single-column) & {
     min-height: 0;
 
     .card {
       min-height: 0;
       overflow-y: auto;
     }
-  }
+  }}
 
   .card {
     flex: 1;
@@ -189,7 +189,7 @@ template-system {
   /* Wide layout, with embeds: their fields live in a panel that opens upward from the embed line
      on hover or keyboard focus (like the webhooks under the preview), so they take no room while closed.
      With several embeds it scrolls inside. */
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px) { :root:not(.single-column) & {
     .embed-section {
       position: relative;
     }
@@ -224,7 +224,7 @@ template-system {
       opacity: 1;
       transition-delay: 0s;
     }
-  }
+  }}
 
   /* Phones: the hint gets its own line; the preset buttons fill their rows in equal parts. */
   @media (max-width: 640px) {

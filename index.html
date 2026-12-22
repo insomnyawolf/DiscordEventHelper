@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Discord Event Poster - Organizer Tool</title>
     <link rel="stylesheet" href="./styles/app.css">
+    <!-- The chosen desktop layout (js/layout.js), applied before the first paint so the page does not jump. -->
+    <script>if (localStorage.getItem('dc_event_poster_layout_v1') === 'single') document.documentElement.classList.add('single-column');</script>
 </head>
 
 <body>

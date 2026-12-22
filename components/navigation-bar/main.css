@@ -142,4 +142,11 @@ navigation-bar {
   [data-ref="dot"].ready {
     background: var(--discord-green);
   }
+
+  /* One or three columns is a choice only where three fit. */
+  @media (max-width: 1023.98px) {
+    .layout-btn {
+      display: none;
+    }
+  }
 }

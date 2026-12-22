@@ -39,7 +39,7 @@ webhook-input {
      preview ends above it with its rounded corners and nothing is covered while it is closed).
      On hover or keyboard focus the rows appear as a panel growing upward from the strip, over the
      preview; it closes shortly after the pointer leaves. */
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px) { :root:not(.single-column) & {
     flex: none;
     position: sticky;
     bottom: 0;
@@ -86,7 +86,7 @@ webhook-input {
         transition-delay: 0s;
       }
     }
-  }
+  }}
 
   /* Phones: the toolbar gets its own line as two equal pairs (Add, Remove / Post Edit Link, Send). */
   @media (max-width: 640px) {

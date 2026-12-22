@@ -267,7 +267,7 @@ live-preview {
 
   /* Wide layout: the preview is never clipped. It grows to its full height (the column scrolls
      if needed) and stretches to fill spare space when the message is short. */
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px) { :root:not(.single-column) & {
     display: flex;
     flex-direction: column;
     flex: 1 0 auto;
@@ -279,7 +279,7 @@ live-preview {
     .preview-area {
       flex: 1;
     }
-  }
+  }}
 
   /* Phones: title, then the two copy buttons side by side, then the tabs, each row filled evenly. */
   @media (max-width: 640px) {

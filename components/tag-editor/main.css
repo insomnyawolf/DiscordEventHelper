@@ -89,10 +89,15 @@ tag-editor {
     }
   }
 
-  /* Single-column layout: the editor grows with its content instead of scrolling inside. */
+  /* Single-column layout (small screens, or chosen with the layout button): the editor grows with its
+     content instead of scrolling inside. */
   @media (max-width: 1023.98px) {
     .editor-wrap textarea {
       field-sizing: content;
     }
+  }
+
+  :root.single-column & .editor-wrap textarea {
+    field-sizing: content;
   }
 }

@@ -1,5 +1,6 @@
 import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
+import { isWideLayout, setSingleColumn } from '../../js/layout.js';
 
 export default class NavigationBar extends Component {
   ComponentReady() {
@@ -10,6 +11,16 @@ export default class NavigationBar extends Component {
     dr.importBtn.addEventListener('click', () => this.Emit('import-presets-request'));
     // The webhooks live in their own component; js/main.js brings them up.
     dr.webhookPill.addEventListener('click', () => this.Emit('show-webhooks-request'));
+    dr.layoutBtn.addEventListener('click', () => setSingleColumn(isWideLayout()));
+    document.addEventListener('layout-change', () => this.#showLayout());
+    this.#showLayout();
+  }
+
+  // The layout button names the layout it switches to.
+  #showLayout() {
+    const wide = isWideLayout();
+    this.DataRef.layoutBtn.textContent = wide ? '1 Column' : '3 Columns';
+    this.DataRef.layoutBtn.title = wide ? 'Stack the panels in one column' : 'Show the panels side by side in three columns';
   }
 
   // Examples are not presets themselves: picking one adds a copy to the user's own presets.
