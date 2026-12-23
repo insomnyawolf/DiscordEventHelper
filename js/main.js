@@ -22,7 +22,6 @@ async function init() {
   const timestampManager = document.querySelector('timestamp-manager');
   const livePreview = document.querySelector('live-preview');
   const saveModal = document.querySelector('save-template');
-  const importInput = document.getElementById('importJsonInput');
 
   const getCurrentState = () => ({
     ...templateSystem.state,
@@ -106,7 +105,7 @@ async function init() {
 
   const mergeRemote = libraryMerger({ templateSystem, library, applyPreset, sync });
 
-  setupPresetActions({ templateSystem, saveModal, importInput, applyPreset, sync, getState: getCurrentState });
+  setupPresetActions({ templateSystem, saveModal, applyPreset, sync, getState: getCurrentState });
   setupWebhookActions({ webhookInput, getState: getCurrentState });
 }
 

@@ -64,8 +64,9 @@ Just vanilla JS, no build step: serve the folder with any static server.
 
 * [x] Accesibility improvements
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
-* [ ] Move the nav bar to it's own component
-    * [ ] Rework how the backup and restore is made after this change
+* [x] Move the nav bar to it's own component and rework it
+    * [x] Rework how the backup and restore is made after this change
+    * [ ] Label the backup file (app name and version) so a wrong JSON file gets a clear error
 * [x] Merge Export / Easy Edit logic as much as possible
 * [x] Rework Interface to better use the space
 * [x] Move al logic that is part of a component into that component

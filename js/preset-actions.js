@@ -1,5 +1,6 @@
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
+import { downloadBackup, readBackup } from './backup.js';
 
 /**
  * Wires the preset library's requests: examples, new, duplicate, rename, delete, backup and restore.
@@ -7,13 +8,12 @@ import { showToast } from './ui.js';
  * @param {object} deps
  * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
  * @param {HTMLElement & Record<string, any>} deps.saveModal the <save-template> name dialog
- * @param {HTMLInputElement} deps.importInput the hidden file input used to restore a backup
  * @param {(preset: object) => void} deps.applyPreset loads a preset into the editor
  * @param {() => void} deps.sync refreshes everything from the editor
  * @param {() => object} deps.getState the current editor state
  * @returns {void}
  */
-export function setupPresetActions({ templateSystem, saveModal, importInput, applyPreset, sync, getState }) {
+export function setupPresetActions({ templateSystem, saveModal, applyPreset, sync, getState }) {
   document.addEventListener('example-select', (e) => {
     const preset = templateSystem.createPreset(e.detail.example.name, e.detail.example);
     applyPreset(preset);
@@ -69,21 +69,26 @@ export function setupPresetActions({ templateSystem, saveModal, importInput, app
     });
   });
 
-  document.addEventListener('export-presets-request', () => templateSystem.exportPresets());
-  document.addEventListener('import-presets-request', () => importInput.click());
+  document.addEventListener('export-presets-request', () => downloadBackup(templateSystem.Presets));
 
-  importInput.addEventListener('change', async () => {
-    const file = importInput.files?.[0];
-    if (!file) return;
+  document.addEventListener('import-presets-request', async (e) => {
+    let list;
     try {
-      const { added, updated } = templateSystem.importPresets(JSON.parse(await file.text()));
-      // The selected preset may have just been updated: reload it so the editor can't overwrite it.
-      applyPreset(templateSystem.selectedPreset);
-      showToast(`Restored presets: ${added} new, ${updated} updated`);
+      list = await readBackup(e.detail.file);
     } catch {
-      showToast('Failed to restore presets from file', true);
-    } finally {
-      importInput.value = '';
+      showToast('That file is not a presets backup', true);
+      return;
     }
+    const replaced = templateSystem.replacedNames(list);
+    if (replaced.length) {
+      const ok = await confirmAction('Restore Presets',
+        `${replaced.length} of your presets will be replaced by the ones in the file: ${replaced.join(', ')}.`,
+        { confirm: 'Restore' });
+      if (!ok) return;
+    }
+    const { added, updated } = templateSystem.importPresets(list);
+    // The selected preset may have just been updated: reload it so the editor can't overwrite it.
+    applyPreset(templateSystem.selectedPreset);
+    showToast(`Restored presets: ${added} new, ${updated} updated`);
   });
 }

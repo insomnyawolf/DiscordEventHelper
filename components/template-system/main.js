@@ -351,13 +351,13 @@ export default class TemplateSystem extends Component {
       if (!item || typeof item.name !== 'string' || typeof item.template !== 'string') continue;
       const index = custom.findIndex(p => nameKey(p.name) === nameKey(item.name));
       if (index !== -1) {
-        last = custom[index] = { ...item, id: custom[index].id, name: custom[index].name, updatedAt: Date.now() };
+        last = custom[index] = { ...normalizePreset(item), id: custom[index].id, name: custom[index].name, updatedAt: Date.now() };
         updated++;
         continue;
       }
       const id = item.id && !taken.has(item.id) ? item.id : newPresetId();
       taken.add(id);
-      last = { ...item, id, updatedAt: Date.now() };
+      last = { ...normalizePreset(item), id, name: item.name, updatedAt: Date.now() };
       custom.push(last);
       added++;
     }
@@ -368,7 +368,6 @@ export default class TemplateSystem extends Component {
 
   /** Merges a backup file's presets; returns { added, updated }. */
   importPresets(list) {
-    if (!Array.isArray(list)) throw new Error('Invalid format');
     const { added, updated } = this.#merge(list);
     this.#render(this.selectedId);
     return { added, updated };
@@ -381,14 +380,15 @@ export default class TemplateSystem extends Component {
     return { preset: this.#render(last.id), isNew: added > 0 };
   }
 
-  exportPresets() {
-    const blob = new Blob([JSON.stringify(this.#presets, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'discord-event-presets.json';
-    a.click();
-    URL.revokeObjectURL(url);
+  /** @returns {import('../../js/presets.js').Preset[]} every preset, for a backup */
+  get Presets() {
+    return this.#presets;
+  }
+
+  /** The names of existing presets that a merge of `list` would replace (same name, case-insensitive). */
+  replacedNames(list) {
+    const keys = new Set(list.map(item => typeof item?.name === 'string' && nameKey(item.name)));
+    return this.#presets.filter(p => keys.has(nameKey(p.name))).map(p => p.name);
   }
 
   // ---- internals ----------------------------------------------------------
