@@ -14,7 +14,7 @@ import { isHttpUrl } from './util.js';
  * @param {string} str
  * @returns {string}
  */
-function escapeHtml(str) {
+export function escapeHtml(str) {
   return str
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

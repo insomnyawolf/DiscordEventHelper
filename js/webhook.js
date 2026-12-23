@@ -24,6 +24,25 @@ function fillTags(state, template) {
 /** The biggest file a webhook accepts (on a server without boosts). */
 export const UPLOAD_LIMIT = 10 * 1024 * 1024;
 
+/** The most files one message can carry, embed pictures included. */
+export const MAX_FILES = 10;
+
+/**
+ * The name a file attached to the message is sent under: its own, made safe for `attachment://` and
+ * unique in the message, with `SPOILER_` in front when Discord should blur it.
+ * @param {File} file
+ * @param {boolean} spoiler
+ * @param {Set<string>} used names already in the message (the new one is added)
+ * @returns {string}
+ */
+function attachmentName(file, spoiler, used) {
+  const safe = file.name.replace(/[^\w.-]+/g, '_') || 'file';
+  let name = safe;
+  for (let n = 2; used.has(name); n++) name = `${n}_${safe}`;
+  used.add(name);
+  return `${spoiler ? 'SPOILER_' : ''}${name}`;
+}
+
 /**
  * The name an uploaded embed picture is sent under: plain, so `attachment://` can point at it.
  * @param {File} file
@@ -57,7 +76,8 @@ export function embedCounts({ embeds = [] }) {
  * @returns {string}
  */
 export function limitProblem(payload) {
-  const { content, embeds = [] } = payload;
+  const { content, embeds = [], files = [] } = payload;
+  if (files.length > MAX_FILES) return `The message has ${files.length} files (Discord's limit is ${MAX_FILES}, embed pictures included).`;
   if (content.length > LIMITS.content) return `The message is ${content.length} characters (Discord's limit is ${LIMITS.content}).`;
   const { embeds: counts, total } = embedCounts(payload);
   const name = (i) => (embeds.length > 1 ? `Embed ${i + 1}'s` : 'The embed');
@@ -98,6 +118,7 @@ function buildEmbed(state, data, upload) {
  * something in them, the message flags and who may be pinged.
  * An embed's uploaded picture (its `file`) travels in `files` and the embed points at it. `sources` says
  * which of `state.embeds` each sent embed is (empty ones are skipped); like `files`, it is not posted as JSON.
+ * Files attached to the message (`state.attachments`) go in `files` too, marked `attached`.
  * @param {import('./presets.js').PresetContent & { embeds: (import('./presets.js').EmbedData & { file?: File | null })[] }} state
  * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File }[], sources?: number[],
  *   flags?: number, allowed_mentions?: { parse: import('./presets.js').PingKind[] } }}
@@ -116,6 +137,11 @@ export function buildWebhookPayload(state) {
     if (upload) files.push(upload);
   });
   if (embeds.length) Object.assign(payload, { embeds, sources });
+  // Files attached to the message itself: Discord shows those no embed points at under the text.
+  const used = new Set(files.map(f => f.name));
+  for (const { file, spoiler } of state.attachments ?? []) {
+    files.push({ name: attachmentName(file, spoiler, used), file, attached: true });
+  }
   if (files.length) payload.files = files;
 
   const flags = (state.silent ? FLAGS.SUPPRESS_NOTIFICATIONS : 0) | (state.hidePreviews ? FLAGS.SUPPRESS_EMBEDS : 0);

@@ -65,7 +65,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
     // Built before asking, so what gets confirmed is what gets sent.
     const payload = await PAYLOADS[kind].build(getState());
     // Discord refuses a message with neither text nor embed, with a vague error.
-    if (!payload.embeds && !payload.content.trim()) {
+    if (!payload.embeds && !payload.files && !payload.content.trim()) {
       showToast('Nothing to send: the message is empty.', true);
       return;
     }

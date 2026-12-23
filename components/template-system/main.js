@@ -43,6 +43,7 @@ export default class TemplateSystem extends Component {
 
     const emitChange = () => this.Emit('template-change');
     dr.editor.addEventListener('input', emitChange);
+    dr.attachments.addEventListener('attachments-change', emitChange);
     for (const input of [dr.silentInput, dr.hidePreviewsInput, ...this.#pingInputs()]) input.addEventListener('change', emitChange);
 
     // What the embeds ask of their list.
@@ -131,6 +132,8 @@ export default class TemplateSystem extends Component {
       template: dr.editor.value,
       // The uploaded picture rides along with its embed; presets keep only the saved fields (see cloneEmbeds).
       embeds: items.map(item => ({ ...item.Data, file: item.File })),
+      // Files under the message: in memory only, like the embeds' uploads.
+      attachments: dr.attachments.Files,
       silent: dr.silentInput.checked,
       hidePreviews: dr.hidePreviewsInput.checked,
       pings: this.#pingInputs().filter(input => input.checked).map(input => input.dataset.kind),

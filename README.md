@@ -27,6 +27,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored), and blurred when they are inside a `||spoiler||`
 * Up to 10 embeds under the message, each with a title (with a link), colour, text and a picture from a link or uploaded from your computer, and a warning when a mention in one won't ping anyone
 * Embeds can be reordered, and clicking one in the preview opens it in the editor
+* Attach files under the message (pictures show in the preview), each one optionally as a spoiler
 
 ### Posting
 
@@ -77,7 +78,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Opcional 1 column layout on desktop
 * [ ] More embed parts: footer, author, thumbnail and fields
 * [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
-* [ ] Spoiler option for uploaded pictures (Discord treats a file named `SPOILER_…` as a spoiler)
+* [x] Spoiler option for uploaded pictures (as files attached to the message: Discord ignores it for embed pictures)
 * [ ] Code highlighting for code blocks with a language in the preview
 
 ## Ai disclaimer

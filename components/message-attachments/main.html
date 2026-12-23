@@ -1,0 +1,16 @@
+<div class="attach-head">
+    <button data-ref="addBtn" type="button" class="btn-secondary" title="Attach files under the message (up to 10 per message, embed pictures included)">📎 Attach files</button>
+    <span data-ref="note" class="attach-note" hidden>Sent only when posting from this page; not saved in presets, edit links or Copy Markdown.</span>
+</div>
+<ul data-ref="list" class="attach-list"></ul>
+<input data-ref="fileInput" type="file" multiple hidden />
+<template data-ref="row">
+    <li class="attach-row">
+        <span class="attach-name"></span>
+        <span class="attach-size"></span>
+        <label class="option" title="Sent as a spoiler: blurred until clicked (the file name starts with SPOILER_)">
+            <input type="checkbox" /> Spoiler
+        </label>
+        <button type="button" class="btn-danger btn-ghost" aria-label="Remove this file" title="Remove this file">✕</button>
+    </li>
+</template>

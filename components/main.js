@@ -15,6 +15,7 @@ const COMPONENTS = [
   'timestamp-manager',
   'timestamp-manager-item',
   'embed-item',
+  'message-attachments',
   'template-system',
 ];
 

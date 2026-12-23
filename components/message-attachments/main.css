@@ -1,0 +1,68 @@
+message-attachments {
+  display: block;
+  margin-top: 0.5rem;
+
+  .attach-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+  }
+
+  [data-ref="addBtn"] {
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .attach-note {
+    font-size: 11px;
+    color: var(--discord-faint);
+
+    &[hidden] { display: none; }
+  }
+
+  .attach-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &:empty { display: none; }
+  }
+
+  .attach-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .attach-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--discord-text);
+  }
+
+  .attach-size {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--discord-faint);
+  }
+
+  .option {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+    cursor: pointer;
+  }
+
+  .attach-row button {
+    flex: none;
+    padding: 0.125rem 0.375rem;
+  }
+}

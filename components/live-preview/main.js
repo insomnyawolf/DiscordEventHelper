@@ -1,6 +1,6 @@
 import Component from '../component.js';
 import { limitProblem, embedCounts, LIMITS, FLAGS } from '../../js/webhook.js';
-import { renderDiscordMarkdown, imagesHtml, spoilerHtml } from '../../js/discord-markdown.js';
+import { renderDiscordMarkdown, imagesHtml, spoilerHtml, escapeHtml } from '../../js/discord-markdown.js';
 import { intToHex } from '../../js/util.js';
 import { copyText } from '../../js/ui.js';
 import { TIME } from '../../js/timestamps.js';
@@ -77,9 +77,27 @@ export default class LivePreview extends Component {
   #imageSrc(url, files = []) {
     if (!url.startsWith('attachment://')) return url;
     const file = files.find(f => `attachment://${f.name}` === url)?.file;
-    if (!file) return '';
+    return file ? this.#localUrl(file) : '';
+  }
+
+  /** A local (blob:) address for a picked file, made once and kept while it is shown. */
+  #localUrl(file) {
     if (!this.#uploads.has(file)) this.#uploads.set(file, URL.createObjectURL(file));
     return this.#uploads.get(file);
+  }
+
+  /** The files attached to the message, as Discord lists them under the text: pictures, then the other files. */
+  #drawAttachments(files = []) {
+    const attached = files.filter(f => f.attached);
+    const pictures = attached.filter(f => f.file.type.startsWith('image/'));
+    const others = attached.filter(f => !f.file.type.startsWith('image/'));
+    const spoiler = (f) => f.name.startsWith('SPOILER_');
+    this.DataRef.attachList.innerHTML =
+      imagesHtml(pictures.map(f => ({ url: this.#localUrl(f.file), spoiler: spoiler(f) })))
+      + others.map(f => {
+        const line = `<div class="attach-file">📄 ${escapeHtml(f.file.name)}</div>`;
+        return spoiler(f) ? spoilerHtml('md-spoiler-image', 'Spoiler file', line) : line;
+      }).join('');
   }
 
   /** Lets go of the local addresses of pictures that are no longer picked. */
@@ -130,19 +148,19 @@ export default class LivePreview extends Component {
       box.append(desc);
     }
     const src = this.#imageSrc(embed.image?.url ?? '', files);
-    if (src && oldImages.has(src)) {
-      box.append(oldImages.get(src));
-      oldImages.delete(src);
-    } else if (src) {
-      const img = document.createElement('img');
+    if (!src) return box;
+    let img = oldImages.get(src);
+    oldImages.delete(src);
+    if (!img) {
+      img = document.createElement('img');
       img.className = 'md-image embed-image';
       img.alt = '';
       img.referrerPolicy = 'no-referrer';
       // A picture that cannot load just disappears, as it would in Discord.
       img.addEventListener('error', () => img.remove());
       img.src = src;
-      box.append(img);
     }
+    box.append(img);
     return box;
   }
 
@@ -157,6 +175,7 @@ export default class LivePreview extends Component {
     const main = renderDiscordMarkdown(payload.content);
     dr.plainContainer.hidden = !payload.content.trim();
     dr.plainContainer.innerHTML = main.html + (hidden ? '' : imagesHtml(main.images));
+    this.#drawAttachments(payload.files);
 
     // The avatar's letter circle takes the first embed's colour (if any).
     const color = embeds[0] ? intToHex(embeds[0].color) : '';
