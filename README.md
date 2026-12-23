@@ -10,22 +10,28 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 
 * Slots become Discord timestamps (`<t:…>`), so everyone sees the time in their own time zone
 * Fixed slots, or slots relative to another one (e.g. "doors open 15 minutes before the start"), so moving one time moves the rest
+* Duplicate, reorder and remove slots; two slots with the same label are flagged
 * Insert a slot as a `{tag}` with one click; every Discord display style, as a default or per slot or per tag (`{Start:R}`)
 * Pick the time zone you type dates in (everything is saved as UTC)
+* Move all fixed times at once (by days, weeks or months, or so the earliest lands on today), keeping their clock time
+* A note lists the times that are already in the past
+* Typed Discord timestamps (`<t:1767225600:F>`) can be converted into slots and `{tags}` with one click
 
 ### Writing
 
-* Live preview that follows Discord's markdown: headings, small text, lists, quotes, code blocks, spoilers, links, mentions, custom emoji and timestamps
+* Live preview that follows Discord's markdown: headings, small text, lists, quotes, code blocks, spoilers, links, mentions, custom emoji and timestamps, shown with the name and picture the post will have
 * Raw Markdown view and Copy Markdown, to paste the message anywhere
-* The editor tints known and unknown `{tags}` and every mention, with mentions that ping people in orange
-* Character counters for Discord's limits, checked again before sending
+* The editor tints known and unknown `{tags}` and every mention, with mentions that ping people in orange, and links inside a `||spoiler||` in yellow
+* Warnings under the editor: who the message will ping, and when a spoilered link would hide every embed behind a spoiler too
+* Character counters for Discord's limits (the message, each embed and the 6000 shared by all embeds), checked again before sending
 * Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored), and blurred when they are inside a `||spoiler||`
-* Up to 10 embeds under the message, each with a title (with a link), colour, text and a picture from a link or uploaded from your computer
+* Up to 10 embeds under the message, each with a title (with a link), colour, text and a picture from a link or uploaded from your computer, and a warning when a mention in one won't ping anyone
+* Embeds can be reordered, and clicking one in the preview opens it in the editor
 
 ### Posting
 
 * Post to several webhooks at once, each with its own name and avatar
-* Choose which mentions may ping (@everyone/@here, roles, users), and a confirm step that lists who a message will ping before it goes out
+* Choose which mentions may ping (@everyone/@here, roles, users); a message that pings asks to "Send and notify" before it goes out
 * Silent messages (no push notifications), and an option to hide embeds and link previews
 * Each webhook is checked with Discord when added: a deleted or mistyped one is flagged, and its own name and picture fill in the blanks
 * Failed webhooks are marked and can be retried on their own
@@ -42,7 +48,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 ### Privacy
 
 * No backend, no tracking, everything stays in your browser
-* Works on phones too (more or less)
+* Works on phones too (more or less); on desktop, switch between three columns and one
 
 Webhook URLs are secrets, don't share them (or their setup links) with people you don't trust.
 
@@ -88,7 +94,6 @@ Getting this project to a point where i am really happy with it will take time b
 * [ ] Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
 * [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week), this is usefull but how much compared to what it requieres?
 * [ ] Posting on forum channels (i don't hate myself enough yet)
-* [ ] Fine ping control (if really really really really needed, but for now there's the popup)
 
 ## Other
 
