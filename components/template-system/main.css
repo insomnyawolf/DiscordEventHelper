@@ -218,7 +218,10 @@ template-system {
       height: clamp(12.5rem, 32vh, 22.5rem);
     }
 
-    .embed-section:hover .embed-panel,
+    /* Opened by pointing at the Embeds row's own items (not the empty space around them, so reaching for
+       the checkboxes above doesn't open it), kept open while the pointer is on the panel. */
+    .embed-head:has(> :hover) ~ .embed-panel,
+    .embed-panel:hover,
     .embed-section:has(:focus-visible) .embed-panel {
       visibility: visible;
       opacity: 1;
