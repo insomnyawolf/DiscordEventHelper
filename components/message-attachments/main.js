@@ -1,6 +1,6 @@
 import Component from '../component.js';
-import { MAX_FILES, UPLOAD_LIMIT } from '../../js/webhook.js';
-import { showToast } from '../../js/ui.js';
+import { MAX_FILES, UPLOAD_LIMIT, UPLOAD_LIMIT_TEXT } from '../../js/webhook.js';
+import { showToast, pickFiles } from '../../js/ui.js';
 
 /**
  * @param {number} bytes
@@ -24,21 +24,20 @@ export default class MessageAttachments extends Component {
   }
 
   ComponentReady() {
-    const dr = this.DataRef;
-    dr.addBtn.addEventListener('click', () => dr.fileInput.click());
-    dr.fileInput.addEventListener('change', () => {
-      for (const file of dr.fileInput.files ?? []) {
+    this.DataRef.addBtn.addEventListener('click', async () => {
+      const files = await pickFiles('', true);
+      if (!files.length) return;
+      for (const file of files) {
         if (this.#items.length >= MAX_FILES) {
           showToast(`Discord takes up to ${MAX_FILES} files per message.`, true);
           break;
         }
         if (file.size > UPLOAD_LIMIT) {
-          showToast(`"${file.name}" is too big: webhooks take up to ${UPLOAD_LIMIT / 1024 / 1024} MB per file.`, true);
+          showToast(`"${file.name}" is too big: webhooks take up to ${UPLOAD_LIMIT_TEXT} per file.`, true);
           continue;
         }
         this.#items.push({ file, spoiler: false });
       }
-      dr.fileInput.value = ''; // picking the same file again still counts as a change
       this.#changed();
     });
   }

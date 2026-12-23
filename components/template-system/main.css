@@ -47,7 +47,6 @@ template-system {
   [data-ref="select"] {
     flex: 1;
     min-width: 200px;
-    margin-top: 0;
   }
 
   /* Sits between the title and the save status, taking the free space of the title row. */
@@ -73,14 +72,6 @@ template-system {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.375rem 0.875rem;
-  }
-
-  .message-options .option {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    cursor: pointer;
-    user-select: none;
   }
 
   .options-label {
@@ -155,88 +146,43 @@ template-system {
     background: var(--tab-color);
   }
 
-  /* The title itself is cut with an ellipsis when long. */
-  .embed-tab span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
   .embed-tab[aria-selected="true"] {
     color: var(--discord-text);
     border-color: var(--discord-blurple);
   }
 
-  /* How full the embeds are (each one's own line too), in Discord's own counting; turns red past a limit. */
-  .embed-counts {
-    font-size: 11px;
-    font-family: var(--font-mono);
-    color: var(--discord-faint);
-  }
-
-  .embed-counts.over {
-    color: var(--discord-red);
-  }
-
   .editor-warnings {
-    margin: 0.5rem 0 0;
-    padding: 0;
-    list-style: none;
+    margin-top: 0.5rem;
     font-size: 0.75rem;
     color: var(--discord-yellow);
-
-    &[hidden] { display: none; }
   }
 
   .convert-timestamps {
     align-self: flex-start;
     margin-top: 0.5rem;
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
-
-    &[hidden] { display: none; }
   }
 
   .embed-panel {
     margin-top: 0.625rem;
   }
 
-  .embed-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-  }
-
   /* Wide layout, with embeds: their fields live in a panel that opens upward from the embed line
-     on hover or keyboard focus (like the webhooks under the preview), so they take no room while closed.
-     With several embeds it scrolls inside. */
+     on hover or keyboard focus (like the webhooks under the preview), so they take no room while closed
+     (.pull-up in styles/app.css). */
   @media (min-width: 1024px) { :root:not(.single-column) & {
     .embed-section {
       position: relative;
     }
 
     .embed-panel {
-      position: absolute;
-      bottom: 100%;
       left: 0;
       right: 0;
       z-index: 5;
       max-height: 75vh;
-      overflow-y: auto;
       margin-top: 0;
-      padding: 0.75rem;
-      background: var(--discord-surface);
-      border: 1px solid var(--discord-border);
       border-radius: 0.625rem 0.625rem 0 0;
-      box-shadow: 0 -8px 24px rgb(0 0 0 / 0.5);
-      visibility: hidden;
-      opacity: 0;
-      transition: opacity 150ms ease 300ms, visibility 0s linear 450ms;
-    }
-
-    /* More room to write while it is open: it grows with the window, never below 12.5rem nor past 22.5rem. */
-    .embed-panel tag-editor[compact] textarea {
-      height: clamp(12.5rem, 32vh, 22.5rem);
+      /* More room to write while it is open: it grows with the window, never below 12.5rem nor past 22.5rem. */
+      --editor-height: clamp(12.5rem, 32vh, 22.5rem);
     }
 
     /* Opened by pointing at the Embeds row's own items (not the empty space around them, so reaching for

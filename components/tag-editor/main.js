@@ -1,13 +1,16 @@
 import Component from '../component.js';
 import { splitTemplate } from '../../js/tags.js';
 import { isWideLayout } from '../../js/layout.js';
+import { sameJSON } from '../../js/storage.js';
 
 const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 /**
  * A plain-text editor that tints the {tags} in it: blue when they name a timestamp, red when they
- * don't. Mentions that notify people (<@user>, <@&role>, @everyone, @here) are tinted orange; channels, custom emoji and typed <t:...> timestamps green. It is a normal textarea underneath (typing, selection and undo are native) with a
- * transparent overlay on top, so a failing overlay can never get in the way of typing.
+ * don't. Mentions that notify people (<@user>, <@&role>, @everyone, @here) are tinted
+ * orange; channels, custom emoji and typed <t:...> timestamps green. It is a normal textarea underneath
+ * (typing, selection and undo are native) with a transparent overlay on top, so a failing overlay can never
+ * get in the way of typing.
  *
  * With the `message` attribute, links inside ||spoilers|| are tinted yellow (in a message they put every embed
  * behind a spoiler too).
@@ -24,7 +27,6 @@ export default class TagEditor extends Component {
   ComponentReady() {
     const { textarea } = this.DataRef;
     if (this.hasAttribute('placeholder')) textarea.placeholder = this.getAttribute('placeholder');
-    if (this.hasAttribute('compact')) textarea.rows = 9; // a small box that does not take the column's free space
 
     textarea.addEventListener('input', () => {
       this.#fit();
@@ -32,7 +34,18 @@ export default class TagEditor extends Component {
     });
     textarea.addEventListener('scroll', () => { this.DataRef.overlay.scrollTop = textarea.scrollTop; });
     new ResizeObserver(() => this.#syncBox()).observe(textarea);
-    document.addEventListener('layout-change', () => this.#fit());
+  }
+
+  // Listens to the page only while it is on it, so a removed editor can be freed.
+  #onLayoutChange = () => this.#fit();
+
+  connectedCallback() {
+    super.connectedCallback();
+    document.addEventListener('layout-change', this.#onLayoutChange);
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener('layout-change', this.#onLayoutChange);
   }
 
   get value() { return this.DataRef.textarea.value; }
@@ -44,7 +57,7 @@ export default class TagEditor extends Component {
 
   /** The slot labels that count as known tags; set whenever the slots change. */
   set Labels(labels) {
-    if (labels.length === this.#labels.length && labels.every((l, i) => l === this.#labels[i])) return;
+    if (sameJSON(labels, this.#labels)) return;
     this.#labels = labels;
     this.#paint();
   }
@@ -52,7 +65,7 @@ export default class TagEditor extends Component {
   /** Types `text` at the caret (replacing a selection), like a paste would. */
   insertAtCursor(text) {
     const ta = this.DataRef.textarea;
-    ta.setRangeText(text, ta.selectionStart ?? ta.value.length, ta.selectionEnd ?? ta.value.length, 'end');
+    ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
     ta.focus();
     ta.dispatchEvent(new Event('input', { bubbles: true })); // repaints here, and lets listeners react
   }

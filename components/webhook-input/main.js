@@ -2,12 +2,11 @@ import Component from '../component.js';
 import { STORAGE_WEBHOOK_KEY, createStore } from '../../js/storage.js';
 import { confirmAction } from '../../js/confirm.js';
 import { showToast, copyText } from '../../js/ui.js';
+import { pageLink, takeFragment } from '../../js/util.js';
 
 /**
- * One saved webhook. The `id` belongs to the entry itself (never the name or URL), so two webhooks
- * that look alike, say the same channel name in two servers, stay two entries.
+ * One saved webhook.
  * @typedef {object} StoredWebhook
- * @property {string} id
  * @property {string} name label for the user
  * @property {string} url the webhook URL (a secret)
  * @property {boolean} included ticked: the toolbar actions apply to it
@@ -16,13 +15,12 @@ import { showToast, copyText } from '../../js/ui.js';
  */
 
 /**
- * Fills in whatever an entry lacks (an imported one has no id).
- * @param {Partial<StoredWebhook>} [item]
+ * Fills in whatever an entry lacks.
+ * @param {Partial<StoredWebhook>} item
  * @returns {StoredWebhook}
  */
-function normalizeWebhook(item = {}) {
+function normalizeWebhook(item) {
   return {
-    id: item.id || crypto.randomUUID(),
     name: String(item.name ?? ''),
     url: String(item.url ?? '').trim(),
     included: item.included !== false,
@@ -54,7 +52,7 @@ export default class WebhookInput extends Component {
       // Empty rows have nothing to lose, so they go without asking.
       const filled = picked.filter(row => row.Name || row.Url);
       if (filled.length) {
-        const names = filled.map(row => row.DisplayName || 'unnamed').join(', ');
+        const names = filled.map(row => row.DisplayName).join(', ');
         if (!await confirmAction('Remove Webhooks', `Remove ${filled.length} webhook(s) (${names}) from this browser?`)) return;
       }
       picked.forEach(row => row.remove());
@@ -73,11 +71,12 @@ export default class WebhookInput extends Component {
         showToast('Webhooks updated from another tab');
       },
       onSave: () => this.#emitChange(),
-      delay: 250,
     });
     const imported = this.#importSetupLink(this.#store.stored ?? []);
     this.#renderRows(imported ?? this.#store.stored ?? []);
     if (imported) this.#store.save();
+    // The rows' class may load after this one; until then they can't be counted.
+    customElements.whenDefined('webhook-row').then(() => this.#updateToolbar());
 
     dr.addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
@@ -94,12 +93,12 @@ export default class WebhookInput extends Component {
     if (!row.Url) return showToast('Enter this webhook\'s URL first.', true);
     const ok = await confirmAction(
       'Copy Setup Link',
-      `This link contains the secret URL of the webhook "${row.DisplayName || 'unnamed'}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
+      `This link contains the secret URL of the webhook "${row.DisplayName}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
     );
     if (!ok) return;
     const { name, url, username, avatarUrl } = row.Data;
     const entry = { name, url, username, avatarUrl };
-    const link = `${window.location.origin}${window.location.pathname}#webhooks=${encodeURIComponent(JSON.stringify([entry]))}`;
+    const link = pageLink(`webhooks=${encodeURIComponent(JSON.stringify([entry]))}`);
     await copyText(link, 'Setup link copied!');
   }
 
@@ -134,7 +133,7 @@ export default class WebhookInput extends Component {
     const rows = this.rows;
     const selected = rows.filter(row => row.Included);
     const withUrl = selected.filter(row => row.Url);
-    const failed = this.targetRows('message').filter(row => row.Failed).length;
+    const failed = withUrl.filter(row => row.Failed).length;
 
     dr.sendBtn.textContent = failed ? `↻ Retry Failed (${failed})` : `➤ Send (${withUrl.length})`;
     dr.sendBtn.title = failed
@@ -154,12 +153,11 @@ export default class WebhookInput extends Component {
     return row ? { name: row.PostName, avatarUrl: row.PostAvatar } : null;
   }
 
-  #addRow(item) {
+  #addRow(item = {}) {
     const row = document.createElement('webhook-row');
     this.DataRef.webhookList.appendChild(row);
-    const data = normalizeWebhook(item);
-    row.Data = data;
-    row.Expanded = !data.url; // a new entry opens so the URL can be pasted; a filled one stays tidy
+    row.Data = item;
+    row.Expanded = !item.url; // a new entry opens so the URL can be pasted; a filled one stays tidy
   }
 
   /** Replaces the list with these entries (one empty row when there are none) and announces it. */
@@ -175,14 +173,12 @@ export default class WebhookInput extends Component {
    * @returns {StoredWebhook[] | null} the combined list, or null when there was no (readable) link
    */
   #importSetupLink(stored) {
-    const hash = window.location.hash || '';
-    if (!hash.startsWith('#webhooks=')) return null;
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+    const match = takeFragment(/^#webhooks=(.*)$/);
+    if (!match) return null;
     try {
-      const incoming = JSON.parse(decodeURIComponent(hash.slice('#webhooks='.length)));
+      const incoming = JSON.parse(decodeURIComponent(match[1]));
       const known = new Set(stored.map(w => w.url));
-      const added = incoming.filter(w => typeof w?.url === 'string' && w.url.trim() && !known.has(w.url.trim()))
-        .map(w => normalizeWebhook({ ...w, id: '' })); // new ids: an imported webhook is a new entry here
+      const added = incoming.filter(w => typeof w?.url === 'string' && w.url.trim() && !known.has(w.url.trim())).map(normalizeWebhook);
       return [...stored, ...added];
     } catch {
       return null; // malformed link: ignore it

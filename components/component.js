@@ -20,7 +20,7 @@ export default class Component extends HTMLElement {
     for (const [key] of this.#Early) delete this[key];
   }
 
-  /** Render once, on first need (connect, $ query, refs access) */
+  /** Render once, on first need (connect, refs access) */
   Render() {
     if (this.#Rendered) return;
     this.#Rendered = true;
@@ -45,9 +45,6 @@ export default class Component extends HTMLElement {
   ComponentReady() { }
 
   get DataRef() { this.Render(); return this.#DataRef; }
-
-  $(sel) { this.Render(); return this.querySelector(sel); }
-  $$(sel) { this.Render(); return this.querySelectorAll(sel); }
 
   Emit(type, detail) {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true }));

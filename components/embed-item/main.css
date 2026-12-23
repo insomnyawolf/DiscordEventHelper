@@ -1,10 +1,6 @@
 embed-item {
   display: block;
 
-  &[hidden] {
-    display: none;
-  }
-
   /* One embed's fields: a line for its title, colour and buttons, then link, text and picture. */
   .embed-card {
     display: flex;
@@ -38,11 +34,6 @@ embed-item {
     padding: 0.25rem 0.5rem;
   }
 
-  input[type="text"],
-  input[type="url"] {
-    margin-top: 0;
-  }
-
   .color-picker {
     display: flex;
     align-items: center;
@@ -74,16 +65,7 @@ embed-item {
     gap: 0.375rem;
   }
 
-  .embed-upload button {
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
-  }
-
   .upload-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-size: 0.75rem;
     color: var(--discord-muted);
   }

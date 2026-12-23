@@ -1,7 +1,7 @@
 import { normalizePreset, PING_KINDS } from './presets.js';
-import { STORAGE_STATE_KEY, readJSON } from './storage.js';
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
 import { utcToUnix } from './timezone.js';
+import { pageLink, takeFragment } from './util.js';
 
 /**
  * Drops trailing empty cells (keeping the first) so links stay short.
@@ -82,22 +82,21 @@ async function decompress(text) {
  * @returns {object} the packed shape, ready for `compress`
  */
 function pack(s) {
-  const slots = s.slots || [];
-  const index = new Map(slots.map((slot, i) => [slot.id, i]));
+  const index = new Map(s.slots.map((slot, i) => [slot.id, i]));
   return { // undefined keys vanish in JSON
     n: s.presetName || undefined,
     m: s.template || undefined,
     g: s.globalFormat !== DEFAULT_FORMAT ? s.globalFormat : undefined,
-    E: s.embeds?.length ? s.embeds.map(e => trimTrailing(
-      [e.title || '', e.description || '', e.color && e.color.toLowerCase() !== DEFAULT_COLOR ? e.color : '', e.image || '', e.url || ''])) : undefined,
+    E: s.embeds.length ? s.embeds.map(e => trimTrailing(
+      [e.title, e.description, e.color !== DEFAULT_COLOR ? e.color : '', e.image, e.url])) : undefined,
     q: s.silent ? 1 : undefined,
     h: s.hidePreviews ? 1 : undefined,
-    p: s.pings && s.pings.length < PING_KINDS.length ? s.pings.map(k => k[0]).join('') : undefined,
-    s: slots.length ? slots.map(slot => {
+    p: s.pings.length < PING_KINDS.length ? s.pings.map(k => k[0]).join('') : undefined,
+    s: s.slots.length ? s.slots.map(slot => {
       const relative = slot.mode === 'relative';
       return trimTrailing(relative
-        ? [slot.label, 1, index.get(slot.refId) ?? -1, slot.offsetMinutes || 0, slot.style || '']
-        : [slot.label, 0, utcToUnix(slot.utc) ?? 0, 0, slot.style || '']);
+        ? [slot.label, 1, index.get(slot.refId) ?? -1, slot.offsetMinutes, slot.style]
+        : [slot.label, 0, utcToUnix(slot.utc) ?? 0, 0, slot.style]);
     }) : undefined,
   };
 }
@@ -131,34 +130,25 @@ function unpack(p) {
  * @returns {Promise<string>} a link ending in `#v1=<compressed template>`
  */
 export async function buildTemplateEditUrl(state) {
-  return `${window.location.origin}${window.location.pathname}#v${LINK_VERSION}=${await compress(pack(state))}`;
+  return pageLink(`v${LINK_VERSION}=${await compress(pack(state))}`);
 }
 
 /**
- * State from an edit link (#v1=) or, failing that, from localStorage.
- * A link carries one template, so the receiver's own preset library is kept alongside it.
- * A link that can't be read comes back as `linkProblem` (with the stored library).
- * @returns {Promise<any | null>} the stored library (plus the link's template and `sharedName`), or null
+ * The template in the page's edit link (#v1=), taken out of the address bar.
+ * @returns {Promise<{ shared?: import('./presets.js').PresetContent & { name: string }, problem?: string }>}
+ *   `problem` says why a link can't be opened; empty when there is no link
  */
-export async function loadSavedState() {
-  const stored = readJSON(STORAGE_STATE_KEY);
-  const match = LINK_PATTERN.exec(window.location.hash || '');
-  if (!match) return stored;
-  history.replaceState(null, '', window.location.pathname + window.location.search);
+export async function takeSharedTemplate() {
+  const match = takeFragment(LINK_PATTERN);
+  if (!match) return {};
 
   const version = Number(match[1]);
   if (version !== LINK_VERSION) {
-    return { ...stored, linkProblem: `This edit link is from a ${version > LINK_VERSION ? 'newer' : 'different'} version of the page, so it can't be opened here.` };
+    return { problem: `This edit link is from a ${version > LINK_VERSION ? 'newer' : 'different'} version of the page, so it can't be opened here.` };
   }
   try {
-    const { name, ...shared } = unpack(await decompress(match[2]));
-    return {
-      ...shared,
-      sharedName: name.trim(),
-      customPresets: stored?.customPresets || [],
-      selectedPresetId: stored?.selectedPresetId,
-    };
+    return { shared: unpack(await decompress(match[2])) };
   } catch {
-    return { ...stored, linkProblem: 'This edit link is damaged or incomplete (it may have been cut off when copied).' };
+    return { problem: 'This edit link is damaged or incomplete (it may have been cut off when copied).' };
   }
 }

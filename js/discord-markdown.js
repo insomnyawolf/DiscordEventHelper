@@ -45,7 +45,7 @@ function isImageUrl(url) {
  * @param {string} [cls] class for the <a>
  * @returns {string} HTML
  */
-function link(url, labelHtml, cls = '') {
+export function link(url, labelHtml, cls = '') {
   return `<a${cls ? ` class="${cls}"` : ''} href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow">${labelHtml}</a>`;
 }
 
@@ -192,7 +192,7 @@ const INLINE_START = /[\\`<@[h*_~|\n]/g;
 
 /**
  * Hidden content that shows when clicked or activated with the keyboard (the live preview handles that).
- * @param {string} cls md-spoiler for text, md-spoiler-image for a picture
+ * @param {string} cls md-spoiler for text, md-spoiler-image for a box (a picture, a file, an embed)
  * @param {string} what how a screen reader names it
  * @param {string} innerHtml what it hides
  * @returns {string} HTML

@@ -1,6 +1,7 @@
 import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 import { downloadBackup, readBackup } from './backup.js';
+import { convertRawTimestamps } from './timestamps.js';
 
 /**
  * Wires the preset library's requests: examples, new, duplicate, rename, delete, backup and restore.
@@ -28,9 +29,8 @@ export function setupPresetActions({ templateSystem, saveModal, applyPreset, syn
     showToast(`Created preset "${preset.name}"`);
   });
 
-  document.addEventListener('duplicate-preset-request', async (e) => {
-    const current = templateSystem.getPreset(e.detail.id);
-    if (!current) return;
+  document.addEventListener('duplicate-preset-request', async () => {
+    const current = templateSystem.selectedPreset;
     const name = await saveModal.open(`${current.name} (copy)`, {
       title: 'Duplicate Preset',
       hint: 'Copies the template, timestamps and embed settings.',
@@ -42,9 +42,8 @@ export function setupPresetActions({ templateSystem, saveModal, applyPreset, syn
     showToast(`Duplicated as "${preset.name}"`);
   });
 
-  document.addEventListener('rename-preset-request', async (e) => {
-    const current = templateSystem.getPreset(e.detail.id);
-    if (!current) return;
+  document.addEventListener('rename-preset-request', async () => {
+    const current = templateSystem.selectedPreset;
     const name = await saveModal.open(current.name, { title: 'Rename Preset', confirm: 'Rename' });
     if (!name) return;
     const preset = templateSystem.renamePreset(current.id, name);
@@ -52,9 +51,8 @@ export function setupPresetActions({ templateSystem, saveModal, applyPreset, syn
     showToast(`Renamed preset to "${preset.name}"`);
   });
 
-  document.addEventListener('delete-preset-request', async (e) => {
-    const target = templateSystem.getPreset(e.detail.id);
-    if (!target) return;
+  document.addEventListener('delete-preset-request', async () => {
+    const target = templateSystem.selectedPreset;
     const ok = await confirmAction('Delete Preset', `Delete preset "${target.name}"?`);
     if (!ok) return;
     const { next, restore } = templateSystem.deletePreset(target.id);
@@ -67,6 +65,15 @@ export function setupPresetActions({ templateSystem, saveModal, applyPreset, syn
         showToast(`Restored "${back.name}"`);
       },
     });
+  });
+
+  // Typed <t:...> timestamps become slots and {tags}; loaded like a preset, so the embeds keep their uploads.
+  document.addEventListener('convert-timestamps-request', () => {
+    const state = getState();
+    const { converted, ...changes } = convertRawTimestamps(state);
+    if (!converted) return;
+    applyPreset({ ...state, ...changes });
+    showToast(`Converted ${converted} timestamp(s) into slots.`);
   });
 
   document.addEventListener('export-presets-request', () => downloadBackup(templateSystem.Presets));

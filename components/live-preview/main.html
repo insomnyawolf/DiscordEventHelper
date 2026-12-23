@@ -2,7 +2,7 @@
     <div class="header">
         <div class="title-wrap">
             <span class="status-dot"></span>
-            <h2>Live Preview</h2>
+            <h2 class="panel-title">Live Preview</h2>
         </div>
 
         <button data-ref="copyEditBtn" type="button" class="btn-secondary copy-btn"
@@ -33,8 +33,10 @@
                 </div>
 
                 <div data-ref="plainContainer"></div>
+                <!-- The pictures linked in the message; apart from the text, so typing does not redraw them. -->
+                <div data-ref="pictureList"></div>
                 <!-- Files attached to the message: pictures shown, other files as a download line. -->
-                <div data-ref="attachList" class="attach-list"></div>
+                <div data-ref="attachList"></div>
 
                 <div data-ref="embedList"></div>
                 <p data-ref="hiddenNote" class="hidden-note" hidden>Embeds and link previews are hidden for this message.</p>

@@ -27,8 +27,6 @@ timestamp-manager {
 
   [data-ref="DefaultStylePicker"] {
     display: contents;
-    font-size: 0.75rem;
-    color: var(--discord-muted);
   }
 
   details:not([open]) [data-ref="DefaultStylePicker"] > * {
@@ -37,8 +35,7 @@ timestamp-manager {
 
   /* Wrap rather than shrink: a squeezed select would show nothing but its arrow. */
   [data-ref="DefaultStylePicker"] label,
-  [data-ref="shiftSelect"],
-  .add-row {
+  [data-ref="shiftSelect"] {
     flex: none;
     max-width: 100%; /* a longer (e.g. translated) text wraps inside instead of leaving the card */
   }
@@ -52,7 +49,6 @@ timestamp-manager {
   [data-ref="styleSelect"],
   [data-ref="shiftSelect"] {
     width: auto;
-    margin-top: 0;
     padding: 0.25rem 0.5rem;
     border-radius: 0.375rem;
     font-size: 0.75rem;
@@ -97,6 +93,7 @@ timestamp-manager {
      its line: the note on the left, the button on the right. */
   .add-row {
     flex: 1 1 auto;
+    max-width: 100%;
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -105,11 +102,8 @@ timestamp-manager {
   }
 
   .past-note {
-    margin: 0;
     cursor: default;
     font-size: 0.75rem;
     color: var(--discord-yellow);
-
-    &[hidden] { display: none; }
   }
 }

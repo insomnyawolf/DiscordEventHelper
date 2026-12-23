@@ -7,7 +7,6 @@ const SAMPLE_SPOILER_PICTURE = new URL('../res/sample2.jpg', import.meta.url).hr
 // Starting points offered from the nav bar's Presets menu; choosing one copies it into the user's own presets.
 export const EXAMPLES = [
   {
-    id: 'announcement',
     name: 'Event Announcement',
     template:
       '# 🎲 Community Game Night\n' +
@@ -33,7 +32,6 @@ export const EXAMPLES = [
     ]
   },
   {
-    id: 'embed-event',
     name: 'Event with Embed',
     // The message line is where mentions go (they only ping from the message); the embed holds the details.
     template: '⚔️ **Raid Night starts {Start:R}!** Details below.',
@@ -62,7 +60,6 @@ export const EXAMPLES = [
     // For testing the preview: uses (nearly) every markdown rule, tag style and slot kind at once.
     // Leaves out @everyone / @here, and its pings are switched off (its mentions are made-up ids). Its pictures are the ones
     // in res/, so Discord can only show them when the page is served from a public address.
-    id: 'kitchen-sink',
     name: 'Everything (Test)',
     template:
       '# Heading 1\n' +
@@ -193,7 +190,7 @@ export const MAX_EMBEDS = 10;
  * @param {Partial<EmbedData>[] | undefined} embeds
  * @returns {EmbedData[]}
  */
-export function cloneEmbeds(embeds) {
+function cloneEmbeds(embeds) {
   return (embeds || []).slice(0, MAX_EMBEDS).map(embed => ({
     title: embed.title || '',
     url: embed.url || '',
@@ -208,15 +205,15 @@ export function cloneEmbeds(embeds) {
  * @param {Partial<SlotData>[] | undefined} slots
  * @returns {SlotData[]}
  */
-export function cloneSlots(slots) {
+function cloneSlots(slots) {
   return (slots || []).map((slot, index) => ({
-      id: slot.id || `t${index + 1}`,
-      label: slot.label || `Time ${index + 1}`,
-      mode: slot.mode === 'relative' ? 'relative' : 'fixed',
-      style: slot.style || '',
-      utc: slot.utc || '',
-      refId: slot.refId || '',
-      offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0,
+    id: slot.id || `t${index + 1}`,
+    label: slot.label || `Time ${index + 1}`,
+    mode: slot.mode === 'relative' ? 'relative' : 'fixed',
+    style: slot.style || '',
+    utc: slot.utc || '',
+    refId: slot.refId || '',
+    offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0,
   }));
 }
 
@@ -258,5 +255,16 @@ export function newPresetId() {
  * @returns {Preset}
  */
 export function blankPreset() {
-  return { id: newPresetId(), name: 'Untitled', ...normalizePreset({}), updatedAt: Date.now() };
+  return makePreset('Untitled');
+}
+
+/**
+ * A preset ready for the library, stamped as changed now.
+ * @param {string} name
+ * @param {Partial<PresetContent>} [content] anything missing gets its default
+ * @param {string} [id]
+ * @returns {Preset}
+ */
+export function makePreset(name, content = {}, id = newPresetId()) {
+  return { ...normalizePreset(content), id, name, updatedAt: Date.now() };
 }

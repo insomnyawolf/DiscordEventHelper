@@ -4,10 +4,14 @@ import { DEFAULT_COLOR_INT } from './defaults.js';
 import { confirmAction } from './confirm.js';
 import { showToast, copyText } from './ui.js';
 
-// What can be posted to a webhook: what to call it in toasts, and how to build the payload.
+// What can be posted to a webhook: what to call it in toasts, how to build the payload, and what to say when it is too long (given limitProblem's words).
 const PAYLOADS = {
-  message: { label: 'Message', build: buildWebhookPayload },
-  link: { label: 'Edit link', build: buildEditLinkPayload },
+  message: { label: 'Message', build: buildWebhookPayload, tooLong: problem => `${problem} Shorten it before sending.` },
+  link: {
+    label: 'Edit link',
+    build: buildEditLinkPayload,
+    tooLong: () => `The edit link is too long to post (Discord allows ${LIMITS.description} characters). Use Copy Edit Link and share it another way.`,
+  },
 };
 
 /**
@@ -31,9 +35,8 @@ async function buildEditLinkPayload(state) {
  * @returns {void}
  */
 export function setupWebhookActions({ webhookInput, getState }) {
-  async function send(rows, kind, payload) {
+  async function send(rows, label, payload) {
     if (webhookInput.Busy) return; // a send is already in flight
-    const { label } = PAYLOADS[kind];
     webhookInput.Busy = true;
     try {
       rows.forEach(row => row.SetStatus('sending'));
@@ -44,7 +47,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
       if (failed.length) {
         showToast(`Failed to send (${failed.length}/${rows.length}): ${failed[0].message}`, true);
       } else {
-        const where = rows.length === 1 ? (rows[0].DisplayName || 'webhook') : `${rows.length} webhook(s)`;
+        const where = rows.length === 1 ? rows[0].DisplayName : `${rows.length} webhook(s)`;
         showToast(`${label} sent to ${where}!`);
       }
     } catch (err) {
@@ -57,35 +60,34 @@ export function setupWebhookActions({ webhookInput, getState }) {
 
   document.addEventListener('webhook-send', async (e) => {
     const { kind } = e.detail;
+    const { label, build, tooLong } = PAYLOADS[kind];
     const rows = webhookInput.targetRows(kind);
     if (!rows.length) {
       showToast('Select at least one webhook with a URL.', true);
       return;
     }
     // Built before asking, so what gets confirmed is what gets sent.
-    const payload = await PAYLOADS[kind].build(getState());
+    const payload = await build(getState());
     // Discord refuses a message with neither text nor embed, with a vague error.
     if (!payload.embeds && !payload.files && !payload.content.trim()) {
       showToast('Nothing to send: the message is empty.', true);
       return;
     }
-    const tooLong = limitProblem(payload);
-    if (tooLong) {
-      showToast(kind === 'link'
-        ? `The edit link is too long to post (Discord allows ${LIMITS.description} characters). Use Copy Edit Link and share it another way.`
-        : `${tooLong} Shorten it before sending.`, true);
+    const problem = limitProblem(payload);
+    if (problem) {
+      showToast(tooLong(problem), true);
       return;
     }
     const retry = rows.some(row => row.Failed);
-    const names = rows.map(row => row.DisplayName || 'unnamed').join(', ');
+    const names = rows.map(row => row.DisplayName).join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
-    const pings = kind === 'message' ? findPings(payload) : [];
+    const pings = findPings(payload);
     const ok = await confirmAction(
-      retry ? 'Retry Failed Webhooks' : `Send ${PAYLOADS[kind].label}`,
+      retry ? 'Retry Failed Webhooks' : `Send ${label}`,
       `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?`,
       pings.length ? { confirm: 'Send and notify' } : undefined,
     );
-    if (ok) send(rows, kind, payload);
+    if (ok) send(rows, label, payload);
   });
 
   document.addEventListener('copy-edit-link', () => copyText(buildTemplateEditUrl(getState()), 'Edit link copied to clipboard!'));

@@ -17,16 +17,11 @@ export function isLocalZone() {
 }
 
 /**
- * @param {string} zone an IANA zone name; anything unknown falls back to the browser's own
+ * @param {string} zone one of listZones()
  * @returns {void}
  */
 export function setZone(zone) {
-  try {
-    new Intl.DateTimeFormat([], { timeZone: zone });
-    current = zone;
-  } catch {
-    current = LOCAL_ZONE;
-  }
+  current = zone;
 }
 
 /** @returns {string[]} every zone the browser knows, the browser's own first, UTC included */
@@ -67,30 +62,28 @@ function offsetAt(ms, zone) {
 }
 
 /**
- * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of `zone`.
+ * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of the zone in use.
  * @param {string} utc ISO UTC string
- * @param {string} [zone]
  * @returns {string} empty when `utc` is empty or invalid
  */
-export function utcToInput(utc, zone = current) {
+export function utcToInput(utc) {
   const ms = Date.parse(utc);
   if (Number.isNaN(ms)) return '';
-  return new Date(wallClockAsUtc(ms, zone)).toISOString().slice(0, 16);
+  return new Date(wallClockAsUtc(ms, current)).toISOString().slice(0, 16);
 }
 
 /**
- * The instant a `datetime-local` value means on the wall clock of `zone`. In the hour that daylight
+ * The instant a `datetime-local` value means on the wall clock of the zone in use. In the hour that daylight
  * saving repeats, the first one is taken; in the hour it skips, the time moves forward.
  * @param {string} input "YYYY-MM-DDTHH:mm"
- * @param {string} [zone]
  * @returns {string} ISO UTC string, empty when `input` is empty or invalid
  */
-export function inputToUtc(input, zone = current) {
+export function inputToUtc(input) {
   const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(input || '');
   if (!m) return '';
   const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  const guess = wall - offsetAt(wall, zone);
-  return new Date(wall - offsetAt(guess, zone)).toISOString();
+  const guess = wall - offsetAt(wall, current);
+  return new Date(wall - offsetAt(guess, current)).toISOString();
 }
 
 /**

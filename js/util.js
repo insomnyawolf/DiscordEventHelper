@@ -1,10 +1,3 @@
-// Trailing-edge debounce; call .flush() to run a pending call immediately.
-/**
- * @template {(...args: any[]) => void} F
- * @param {F} fn
- * @param {number} ms
- * @returns {F & { flush: () => void }}
- */
 /**
  * Moves an element one place up (delta < 0) or down among its siblings.
  * @param {Element} el
@@ -15,6 +8,13 @@ export function moveSibling(el, delta) {
   else el.nextElementSibling?.after(el);
 }
 
+/**
+ * Trailing-edge debounce; call .flush() to run a pending call immediately.
+ * @template {(...args: any[]) => void} F
+ * @param {F} fn
+ * @param {number} ms
+ * @returns {F & { flush: () => void }}
+ */
 export function debounce(fn, ms) {
   let timer = null;
   let args = null;
@@ -52,6 +52,26 @@ export function uniqueName(base, isTaken) {
  */
 export function isHttpUrl(text) {
   return /^https?:\/\/\S+$/i.test(text ?? '');
+}
+
+/**
+ * A link to this page carrying `fragment` (which never leaves the browser).
+ * @param {string} fragment without the '#'
+ * @returns {string}
+ */
+export function pageLink(fragment) {
+  return `${location.origin}${location.pathname}#${fragment}`;
+}
+
+/**
+ * Reads the page's fragment when it matches, and clears it from the address bar.
+ * @param {RegExp} pattern matched against the fragment, '#' included
+ * @returns {RegExpExecArray | null}
+ */
+export function takeFragment(pattern) {
+  const match = pattern.exec(location.hash);
+  if (match) history.replaceState(null, '', location.pathname + location.search);
+  return match;
 }
 
 /**

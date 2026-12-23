@@ -6,7 +6,7 @@ import { DISCORD_SYNTAX } from './tags.js';
  * @param {import('./presets.js').SlotData[]} slots
  * @returns {void}
  */
-export function recomputeRelativeTimestamps(slots = []) {
+export function recomputeRelativeTimestamps(slots) {
   const byId = new Map(slots.map(s => [s.id, s]));
 
   for (const slot of slots) {
@@ -77,18 +77,13 @@ export function formatAsDiscord(date, style) {
 
 /**
  * The `<t:unix:style>` tag Discord turns into a timestamp.
- * @param {import('./presets.js').SlotData | undefined} slot
- * @param {string} globalFormat style used when there is no override and the slot has none
- * @param {string | null} [styleOverride]
+ * @param {import('./presets.js').SlotData} slot
+ * @param {string} style '' for the default
  * @returns {string} `[unset: label]` when the slot has no usable time
  */
-export function formatDiscordTag(slot, globalFormat, styleOverride) {
-  const unix = utcToUnix(slot?.utc);
-  if (unix === null) {
-    return `[unset: ${slot?.label || '?'}]`;
-  }
-  const style = styleOverride || globalFormat || DEFAULT_FORMAT;
-  return `<t:${unix}:${style}>`;
+export function formatDiscordTag(slot, style) {
+  const unix = utcToUnix(slot.utc);
+  return unix === null ? `[unset: ${slot.label}]` : `<t:${unix}:${style || DEFAULT_FORMAT}>`;
 }
 
 const RAW_TIMESTAMP = new RegExp(DISCORD_SYNTAX.timestamp, 'g');
@@ -124,11 +119,10 @@ export function convertRawTimestamps({ template, embeds, slots, globalFormat }) 
   /** @param {number} seconds */
   function slotAt(seconds) {
     if (bySecond.has(seconds)) return bySecond.get(seconds);
-    let n = 1;
-    while (ids.has(`t${n}`)) n++;
+    const id = nextSlotId(ids);
     let k = result.length + 1;
     while (labels.has(`Time ${k}`)) k++;
-    const slot = { id: `t${n}`, label: `Time ${k}`, mode: 'fixed', style: '', utc: new Date(seconds * 1000).toISOString(), refId: '', offsetMinutes: 0 };
+    const slot = { id, label: `Time ${k}`, mode: 'fixed', style: '', utc: new Date(seconds * 1000).toISOString(), refId: '', offsetMinutes: 0 };
     ids.add(slot.id);
     labels.add(slot.label);
     result.push(slot);
@@ -151,4 +145,16 @@ export function convertRawTimestamps({ template, embeds, slots, globalFormat }) 
     slots: result,
     converted,
   };
+}
+
+/**
+ * The first free slot id (t1, t2...) at or after `start`.
+ * @param {Set<string>} taken
+ * @param {number} [start]
+ * @returns {string}
+ */
+export function nextSlotId(taken, start = 1) {
+  let n = start;
+  while (taken.has(`t${n}`)) n++;
+  return `t${n}`;
 }

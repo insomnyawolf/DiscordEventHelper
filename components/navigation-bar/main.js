@@ -1,7 +1,7 @@
 import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
 import { isDesktop, isWideLayout, setSingleColumn, isNavPinned, setNavPinned } from '../../js/layout.js';
-import { pickFile } from '../../js/backup.js';
+import { pickFiles } from '../../js/ui.js';
 
 /**
  * The top bar: the name (back to the top), three menus and the time zone dates are typed in.
@@ -21,7 +21,7 @@ export default class NavigationBar extends Component {
     const fromMenu = (menu, action) => () => { menu.hidePopover(); action(); };
     dr.exportBtn.addEventListener('click', fromMenu(dr.presetsMenu, () => this.Emit('export-presets-request')));
     dr.importBtn.addEventListener('click', fromMenu(dr.presetsMenu, async () => {
-      const file = await pickFile('.json,application/json');
+      const [file] = await pickFiles('.json,application/json');
       if (file) this.Emit('import-presets-request', { file });
     }));
     dr.aboutBtn.addEventListener('click', fromMenu(dr.helpMenu, () => document.querySelector('about-modal').open()));

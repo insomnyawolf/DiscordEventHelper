@@ -8,11 +8,12 @@ import { LOCAL_ZONE, getZone, setZone, isLocalZone, listZones, zoneTags, wordMat
  */
 export default class TimezonePicker extends Component {
   /**
-   * Every zone with its button and what it can be searched by. Built once, while idle or on first
-   * open: a formatter per zone is not free.
-   * @type {{ zone: string, item: HTMLButtonElement, haystack: string, abbreviations: string[], offsets: string[] }[] | null}
+   * The zones built so far, each with its button and what it can be searched by (see #loadZones).
+   * @type {{ zone: string, item: HTMLButtonElement, haystack: string, abbreviations: string[], offsets: string[] }[]}
    */
-  #zones = null;
+  #zones = [];
+  /** @type {string[] | null} the zones still to build (null: not started) */
+  #todo = null;
   /** @type {HTMLButtonElement[]} the buttons the search leaves visible */
   #shown = [];
   /** @type {number} index in #shown of the keyboard-highlighted one (-1 = none) */
@@ -47,19 +48,25 @@ export default class TimezonePicker extends Component {
       if (item) this.#choose(item.dataset.zone);
     });
     this.#showZone();
-    // Building the zone list takes a moment; do it while the page is idle, not on the first click.
-    requestIdleCallback(() => this.#loadZones());
+    requestIdleCallback(idle => this.#loadZones(idle));
   }
 
-  /** Builds the zone list once: a button per zone, kept in the list and hidden when the search excludes it. */
-  #loadZones() {
-    if (this.#zones) return this.#zones;
-    this.#zones = listZones().map(zone => {
+  /**
+   * Builds a button per zone, kept in the list and hidden when the search excludes it. All of them take a
+   * good moment, so they are made in the page's idle time, a few at a time; opening the menu finishes the rest.
+   * @param {IdleDeadline} [idle] stop when this runs out, and go on at the next idle moment
+   */
+  #loadZones(idle) {
+    this.#todo ??= listZones();
+    while (this.#todo.length && (!idle || idle.timeRemaining() > 1)) {
+      const zone = this.#todo.shift();
       const { abbreviations, alias, offsets, offset } = zoneTags(zone);
       const haystack = `${zone.replace(/[_/]/g, ' ')} ${zone} ${alias}`.toLowerCase();
-      return { zone, item: zoneButton(zone, offset), haystack, abbreviations, offsets };
-    });
-    this.DataRef.list.replaceChildren(...this.#zones.map(z => z.item));
+      const item = zoneButton(zone, offset);
+      this.#zones.push({ zone, item, haystack, abbreviations, offsets });
+      this.DataRef.list.append(item);
+    }
+    if (this.#todo.length) requestIdleCallback(next => this.#loadZones(next));
     return this.#zones;
   }
 
@@ -81,7 +88,7 @@ export default class TimezonePicker extends Component {
 
   /** Lists the zones that match the search (all of them when it is empty). */
   #render() {
-    this.#shown[this.#active]?.classList.remove('active'); // the highlight belongs to the old list
+    this.#highlight(-1); // the highlight belongs to the old list
     const words = this.DataRef.search.value.toLowerCase().split(/\s+/).filter(Boolean);
     this.#shown = [];
     for (const z of this.#loadZones()) {
@@ -90,7 +97,6 @@ export default class TimezonePicker extends Component {
       if (!z.item.hidden) this.#shown.push(z.item);
     }
     this.DataRef.empty.hidden = this.#shown.length > 0;
-    this.#active = -1;
     this.#highlight(this.#shown.length ? 0 : -1);
   }
 

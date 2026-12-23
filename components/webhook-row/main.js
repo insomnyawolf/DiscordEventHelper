@@ -7,10 +7,9 @@ const DISCORD_WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/a
 // One webhook target: selection tick, name, URL, the identity it posts as, and last-send status. Announces itself through events.
 export default class WebhookRow extends Component {
   get Name() { return this.DataRef.nameInput.value.trim(); }
-  set Name(val) { this.DataRef.nameInput.value = val ?? ''; this.#refreshIdentity(); }
 
   /** The name to show for this entry: the one typed, else the webhook's own name in Discord. */
-  get DisplayName() { return this.Name || this.#discordName; }
+  get DisplayName() { return this.Name || this.#discordName || 'unnamed'; }
 
   /** The name posts will show: the "post as" override, else the webhook's own name in Discord (empty until checked). */
   get PostName() { return this.Username || this.#discordName; }
@@ -19,7 +18,6 @@ export default class WebhookRow extends Component {
   get PostAvatar() { return this.AvatarUrl || this.#discordAvatar; }
 
   get Url() { return this.DataRef.urlInput.value.trim(); }
-  set Url(val) { this.DataRef.urlInput.value = val ?? ''; this.#markUrl(); this.#checkWebhook(); }
 
   /** Flags a URL that is not a Discord webhook. Only a hint: test servers and proxies still send. */
   #markUrl() {
@@ -27,7 +25,7 @@ export default class WebhookRow extends Component {
     this.DataRef.urlInput.classList.toggle('invalid', Boolean(url) && !DISCORD_WEBHOOK.test(url));
   }
 
-  /** @type {number} delays the webhook check while the URL is being typed */
+  /** Delays the webhook check while the URL is being typed */
   #checkSoon = debounce(() => this.#checkWebhook(), 600);
   /** @type {number} bumped for each check, so an older answer never overwrites a newer one */
   #checkId = 0;
@@ -73,31 +71,30 @@ export default class WebhookRow extends Component {
 
   /** @type {number} clears the "✓" sent mark after a moment */
   #statusTimer = 0;
-  /** @type {string} the entry's own id (see StoredWebhook): never the name or URL */
-  #id = crypto.randomUUID();
-
-  /** Stable identifier of this entry. Not derived from the name or URL, so look-alike webhooks (same name, other server) never get mixed up. */
-  get Id() { return this.#id; }
-  set Id(val) { this.#id = val || crypto.randomUUID(); }
 
   /** The display name posts are sent as (empty: the webhook's own name). */
   get Username() { return this.DataRef.usernameInput.value.trim(); }
-  set Username(val) { this.DataRef.usernameInput.value = val ?? ''; this.#refreshIdentity(); }
 
   /** The avatar image URL posts are sent with, as typed (empty: the webhook's own picture). */
   get AvatarUrl() { return this.DataRef.avatarInput.value.trim(); }
-  set AvatarUrl(val) { this.DataRef.avatarInput.value = val ?? ''; this.#refreshIdentity(); }
 
-  /** Whether the toolbar actions (send, setup link, remove) apply to this webhook. */
+  /** Whether the toolbar actions (send, post edit link, remove) apply to this webhook. */
   get Included() { return this.DataRef.includeInput.checked; }
   set Included(val) { this.DataRef.includeInput.checked = val !== false; }
 
   /** Everything stored about this webhook (see StoredWebhook in webhook-input). */
   get Data() {
-    return { id: this.Id, name: this.Name, url: this.Url, included: this.Included, username: this.Username, avatarUrl: this.AvatarUrl };
+    return { name: this.Name, url: this.Url, included: this.Included, username: this.Username, avatarUrl: this.AvatarUrl };
   }
-  set Data({ id, name, url, included, username, avatarUrl }) {
-    Object.assign(this, { Id: id, Name: name, Url: url, Included: included, Username: username, AvatarUrl: avatarUrl });
+  set Data({ name, url, included, username, avatarUrl }) {
+    const dr = this.DataRef;
+    dr.nameInput.value = name ?? '';
+    dr.urlInput.value = url ?? '';
+    dr.usernameInput.value = username ?? '';
+    dr.avatarInput.value = avatarUrl ?? '';
+    this.Included = included;
+    this.#markUrl();
+    this.#checkWebhook(); // redraws the identity too
   }
 
   /** True when the last send to this webhook failed (and the URL hasn't been edited since). */
@@ -119,8 +116,7 @@ export default class WebhookRow extends Component {
     this.Emit('webhook-row-status');
   }
 
-  /** Whether the settings line (URL, name and avatar, setup link) is open. */
-  get Expanded() { return !this.DataRef.identity.hidden; }
+  /** Opens or closes the settings line (URL, name and avatar, setup link). */
   set Expanded(open) {
     const { identity, identityBtn } = this.DataRef;
     identity.hidden = !open;
@@ -132,17 +128,16 @@ export default class WebhookRow extends Component {
     const dr = this.DataRef;
     const name = this.Username;
     const avatar = this.AvatarUrl;
-    const validAvatar = isHttpUrl(avatar);
+    const shown = this.PostName || this.Name;
 
-    const fallback = this.#discordName || this.Name;
     dr.nameInput.placeholder = this.#discordName || 'Name';
     dr.usernameInput.placeholder = `Optional: post as... (empty = ${this.#discordName ? `"${this.#discordName}"` : "the webhook's own name"})`;
-    dr.previewName.textContent = name || fallback || 'Webhook';
+    dr.previewName.textContent = shown || 'Webhook';
     dr.previewName.classList.toggle('default', !name);
-    dr.avatar.Letter = (name || fallback || '?').charAt(0).toUpperCase();
-    dr.avatar.Src = avatar || this.#discordAvatar;
+    dr.avatar.Letter = (shown || '?').charAt(0).toUpperCase();
+    dr.avatar.Src = this.PostAvatar;
 
-    dr.avatarInput.classList.toggle('invalid', Boolean(avatar) && !validAvatar);
+    dr.avatarInput.classList.toggle('invalid', Boolean(avatar) && !isHttpUrl(avatar));
     // Discord answers 400 to these; say so before the send fails.
     dr.usernameInput.classList.toggle('invalid', /discord|clyde/i.test(name));
     dr.identityBtn.classList.toggle('has-identity', Boolean(name || avatar));
@@ -162,8 +157,6 @@ export default class WebhookRow extends Component {
     dr.avatar.addEventListener('avatar-error', () => { if (this.AvatarUrl) dr.avatarInput.classList.add('invalid'); });
     dr.avatar.addEventListener('avatar-load', () => dr.avatarInput.classList.remove('invalid'));
     dr.identityBtn.addEventListener('click', () => { this.Expanded = dr.identity.hidden; });
-    this.#refreshIdentity();
-    this.#markUrl();
     dr.urlInput.addEventListener('input', () => {
       if (this.Failed) this.SetStatus('');
       this.#markUrl();

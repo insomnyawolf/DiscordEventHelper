@@ -1,9 +1,19 @@
 import Component from '../component.js';
 import { limitProblem, embedCounts, LIMITS, FLAGS } from '../../js/webhook.js';
-import { renderDiscordMarkdown, imagesHtml, spoilerHtml, escapeHtml } from '../../js/discord-markdown.js';
+import { renderDiscordMarkdown, imagesHtml, spoilerHtml, escapeHtml, link } from '../../js/discord-markdown.js';
 import { intToHex } from '../../js/util.js';
 import { copyText } from '../../js/ui.js';
 import { TIME } from '../../js/timestamps.js';
+
+/**
+ * Covers or uncovers a spoiler. Nothing in a covered embed can be clicked or focused.
+ * @param {Element} cover
+ * @param {boolean} revealed
+ */
+function setRevealed(cover, revealed) {
+  cover.classList.toggle('revealed', revealed);
+  cover.querySelector(':scope > .embed')?.toggleAttribute('inert', !revealed);
+}
 
 /**
  * An embed behind a spoiler cover, the same markup as a spoilered picture: blurred until clicked.
@@ -15,8 +25,8 @@ function spoilerCover(embed, revealed) {
   const tpl = document.createElement('template');
   tpl.innerHTML = spoilerHtml('md-spoiler-image md-spoiler-embed', 'Spoiler embed', '');
   const cover = /** @type {HTMLElement} */ (tpl.content.firstElementChild);
-  cover.classList.toggle('revealed', revealed);
   cover.append(embed);
+  setRevealed(cover, revealed);
   return cover;
 }
 
@@ -34,19 +44,20 @@ export default class LivePreview extends Component {
     dr.msgTime.textContent = `Today at ${TIME.format(new Date())}`;
 
     // Spoilers stay hidden until clicked (or activated with the keyboard).
-    const reveal = (e) => e.target.closest?.('.md-spoiler, .md-spoiler-image')?.classList.toggle('revealed');
+    const reveal = (e) => {
+      const cover = e.target.closest('.md-spoiler, .md-spoiler-image');
+      if (cover) setRevealed(cover, !cover.classList.contains('revealed'));
+    };
     dr.renderedPane.addEventListener('click', (e) => {
-      // Clicking a shown embed (not a link in it) asks for it to be edited; a covered one is revealed first.
-      const embed = e.target.closest?.('.embed');
-      const covered = embed?.closest('.md-spoiler-embed:not(.revealed)');
-      if (!embed || covered) return reveal(e); // an uncovered embed stays uncovered while it is edited
-      if (e.target.closest('a')) return;
-      if (e.target.closest('.md-spoiler')) return reveal(e);
-      const index = [...dr.embedList.querySelectorAll('.embed')].indexOf(embed);
-      this.Emit('preview-embed-select', { index });
+      if (e.target.closest('a')) return; // a link just opens: its spoiler stays as it is
+      // Clicking a shown embed asks for it to be edited; a covered one is inert, so the click lands on its cover.
+      const embed = e.target.closest('.embed');
+      if (!embed || e.target.closest('.md-spoiler')) return reveal(e);
+      this.Emit('preview-embed-select', { index: Number(embed.dataset.source) });
     });
     dr.renderedPane.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      // Only on the spoiler itself: Enter on a link inside it opens the link.
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.md-spoiler, .md-spoiler-image')) {
         e.preventDefault();
         reveal(e);
       }
@@ -86,18 +97,28 @@ export default class LivePreview extends Component {
     return this.#uploads.get(file);
   }
 
+  /** @type {Map<HTMLElement, string>} the HTML last drawn in each part */
+  #drawn = new Map();
+
+  /** Fills `el` with `html`, unless it already shows it: redrawing would reload its pictures and hide opened spoilers. */
+  #draw(el, html) {
+    if (this.#drawn.get(el) === html) return;
+    this.#drawn.set(el, html);
+    el.innerHTML = html;
+  }
+
   /** The files attached to the message, as Discord lists them under the text: pictures, then the other files. */
   #drawAttachments(files = []) {
     const attached = files.filter(f => f.attached);
     const pictures = attached.filter(f => f.file.type.startsWith('image/'));
     const others = attached.filter(f => !f.file.type.startsWith('image/'));
     const spoiler = (f) => f.name.startsWith('SPOILER_');
-    this.DataRef.attachList.innerHTML =
+    this.#draw(this.DataRef.attachList,
       imagesHtml(pictures.map(f => ({ url: this.#localUrl(f.file), spoiler: spoiler(f) })))
       + others.map(f => {
         const line = `<div class="attach-file">📄 ${escapeHtml(f.file.name)}</div>`;
         return spoiler(f) ? spoilerHtml('md-spoiler-image', 'Spoiler file', line) : line;
-      }).join('');
+      }).join(''));
   }
 
   /** Lets go of the local addresses of pictures that are no longer picked. */
@@ -114,7 +135,7 @@ export default class LivePreview extends Component {
    * One embed, drawn the way Discord draws it.
    * @param {object} embed as in the payload
    * @param {{ name: string, file: File }[] | undefined} files
-   * @param {Map<string, HTMLImageElement>} oldImages pictures from the last drawing, by address: reused, so they don't flicker
+   * @param {Map<string, HTMLImageElement[]>} oldImages pictures from the last drawing, by address: reused, so they don't flicker
    * @returns {HTMLElement}
    */
   #embedElement(embed, files, oldImages) {
@@ -128,17 +149,8 @@ export default class LivePreview extends Component {
     if (embed.title) {
       const title = document.createElement('div');
       title.className = 'embed-title';
-      if (embed.url) {
-        // A clickable title, as Discord draws it.
-        const a = document.createElement('a');
-        a.href = embed.url;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer nofollow';
-        a.textContent = embed.title;
-        title.append(a);
-      } else {
-        title.textContent = embed.title;
-      }
+      const text = escapeHtml(embed.title);
+      title.innerHTML = embed.url ? link(embed.url, text) : text;
       box.append(title);
     }
     if (embed.description) {
@@ -149,15 +161,14 @@ export default class LivePreview extends Component {
     }
     const src = this.#imageSrc(embed.image?.url ?? '', files);
     if (!src) return box;
-    let img = oldImages.get(src);
-    oldImages.delete(src);
+    let img = oldImages.get(src)?.shift(); // two embeds can show the same picture
     if (!img) {
       img = document.createElement('img');
-      img.className = 'md-image embed-image';
+      img.className = 'md-image';
       img.alt = '';
       img.referrerPolicy = 'no-referrer';
-      // A picture that cannot load just disappears, as it would in Discord.
-      img.addEventListener('error', () => img.remove());
+      // A picture that cannot load just disappears, as it would in Discord (kept, so typing doesn't load it again).
+      img.addEventListener('error', () => { img.hidden = true; });
       img.src = src;
     }
     box.append(img);
@@ -174,16 +185,20 @@ export default class LivePreview extends Component {
     // The main text, then the embeds under it, as Discord stacks them.
     const main = renderDiscordMarkdown(payload.content);
     dr.plainContainer.hidden = !payload.content.trim();
-    dr.plainContainer.innerHTML = main.html + (hidden ? '' : imagesHtml(main.images));
+    this.#draw(dr.plainContainer, main.html);
+    this.#draw(dr.pictureList, hidden ? '' : imagesHtml(main.images));
     this.#drawAttachments(payload.files);
 
     // The avatar's letter circle takes the first embed's colour (if any).
-    const color = embeds[0] ? intToHex(embeds[0].color) : '';
-    dr.avatar.style.setProperty('--avatar-bg', color || null);
+    dr.avatar.style.setProperty('--avatar-bg', embeds[0] ? intToHex(embeds[0].color) : null);
 
     // Rebuilt on every change, keeping the pictures that are still there.
-    const oldImages = new Map([...dr.embedList.querySelectorAll('.embed img')].map(img => [img.getAttribute('src'), img]));
-    const drawn = hidden ? [] : embeds.map(embed => this.#embedElement(embed, payload.files, oldImages));
+    const oldImages = Map.groupBy(dr.embedList.querySelectorAll('.embed img'), img => img.getAttribute('src'));
+    const drawn = hidden ? [] : embeds.map((embed, index) => {
+      const box = this.#embedElement(embed, payload.files, oldImages);
+      box.dataset.source = String(payload.sources[index]); // which embed of the editor it is
+      return box;
+    });
     // A spoilered link in the message hides every embed behind a spoiler, as Discord does.
     // A cover that was clicked open stays open while typing (each redraw makes new covers).
     const revealed = [...dr.embedList.children].map(el => el.classList.contains('revealed'));

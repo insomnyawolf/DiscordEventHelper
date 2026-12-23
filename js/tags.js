@@ -20,7 +20,8 @@ export const DISCORD_SYNTAX = {
   everyone: '(?<![\\w@])@(everyone|here)\\b', // @everyone or @here, not inside a word or an email address
 };
 
-const MENTION = new RegExp([DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|'));
+const MENTION_SOURCE = [DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|');
+const MENTION = new RegExp(MENTION_SOURCE);
 
 /**
  * @param {string} text
@@ -34,7 +35,7 @@ export function hasMention(text) {
 // (only those inside a ||spoiler|| are marked).
 const TEMPLATE_PIECES = new RegExp(
   `(?<tag>\\{[^{}\\n]+\\})` +
-  `|(?<mention>${[DISCORD_SYNTAX.user, DISCORD_SYNTAX.role, DISCORD_SYNTAX.everyone].join('|')})` +
+  `|(?<mention>${MENTION_SOURCE})` +
   `|(?<ref>${[DISCORD_SYNTAX.channel, DISCORD_SYNTAX.emoji, DISCORD_SYNTAX.timestamp].join('|')})` +
   '|(?<link>https?://[^\\s<>|]+)',
   'g');
@@ -49,20 +50,33 @@ export function tagPattern(label, styles = STYLE_LETTERS) {
   return new RegExp(`\\{${escapeRegExp(label)}(?::([${styles}]))?\\}`, 'g');
 }
 
-// Rewrites {oldId} / {oldId:X} tags to the new id, keeping any style letter (even one Discord doesn't know).
 /**
+ * Rewrites {oldLabel} / {oldLabel:X} tags to the new label, keeping any style letter (even one Discord doesn't know).
  * @param {string} text
- * @param {string} oldId
- * @param {string} newId
+ * @param {string} oldLabel
+ * @param {string} newLabel
  * @returns {string}
  */
-export function renameSlotTag(text, oldId, newId) {
-  return text.replace(tagPattern(oldId, 'a-zA-Z'), (_, style) => `{${newId}${style ? `:${style}` : ''}}`);
+export function renameSlotTag(text, oldLabel, newLabel) {
+  return text.replace(tagPattern(oldLabel, 'a-zA-Z'), (_, style) => `{${newLabel}${style ? `:${style}` : ''}}`);
+}
+
+/**
+ * @param {string} tag with its braces
+ * @param {Set<string>} known the slot labels
+ * @returns {'ok' | 'bad'} 'ok' when it names a known label, optionally with a valid :style
+ */
+function tagKind(tag, known) {
+  const inner = tag.slice(1, -1);
+  const colon = inner.lastIndexOf(':');
+  const styled = colon > 0 && inner.length - colon === 2
+    && known.has(inner.slice(0, colon)) && STYLE_LETTERS.includes(inner[colon + 1]);
+  return known.has(inner) || styled ? 'ok' : 'bad';
 }
 
 /**
  * Cuts a template into plain text and highlightable pieces: [{ text, kind }] where kind is 'text',
- * 'ok' (a `{tag}` naming a known label, optionally with a valid :style), 'bad' (any other `{tag}`)
+ * 'ok' (a `{tag}` naming a known label, optionally with a valid :style), 'bad' (any other `{tag}`),
  * 'mention' (`<@123>`, `<@!123>`, `<@&123>`, `@everyone` or `@here`: it pings people when sent) or 'ref'
  * (a channel `<#123>`, custom emoji `<:name:123>` / `<a:name:123>` or typed timestamp `<t:1767225600:R>`:
  * Discord syntax that pings no one) or 'spoiler-link' (a link inside `||...||`: in a message, Discord then
@@ -77,26 +91,14 @@ export function splitTemplate(text, labels, { spoilerLinks = false } = {}) {
   const parts = [];
   let last = 0;
   for (const match of text.matchAll(TEMPLATE_PIECES)) {
-    if (match.groups.link) {
-      // Inside a spoiler when an odd number of || come before it (a close enough reading of Discord's rule).
-      const inSpoiler = spoilerLinks && (text.slice(0, match.index).split('||').length - 1) % 2 === 1;
-      if (!inSpoiler) continue; // stays part of the surrounding text
-    }
+    const { tag, mention, link } = match.groups;
+    // Inside a spoiler when an odd number of || come before it (a close enough reading of Discord's rule).
+    const inSpoiler = link && spoilerLinks && (text.slice(0, match.index).split('||').length - 1) % 2 === 1;
+    if (link && !inSpoiler) continue; // stays part of the surrounding text
     if (match.index > last) parts.push({ text: text.slice(last, match.index), kind: 'text' });
     last = match.index + match[0].length;
-    if (match.groups.link) {
-      parts.push({ text: match[0], kind: 'spoiler-link' });
-      continue;
-    }
-    if (!match.groups.tag) {
-      parts.push({ text: match[0], kind: match.groups.mention ? 'mention' : 'ref' });
-      continue;
-    }
-    const inner = match[0].slice(1, -1);
-    const colon = inner.lastIndexOf(':');
-    const styled = colon > 0 && inner.length - colon === 2
-      && known.has(inner.slice(0, colon)) && STYLE_LETTERS.includes(inner[colon + 1]);
-    parts.push({ text: match[0], kind: known.has(inner) || styled ? 'ok' : 'bad' });
+    const kind = link ? 'spoiler-link' : mention ? 'mention' : tag ? tagKind(tag, known) : 'ref';
+    parts.push({ text: match[0], kind });
   }
   if (last < text.length) parts.push({ text: text.slice(last), kind: 'text' });
   return parts;

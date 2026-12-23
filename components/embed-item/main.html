@@ -17,10 +17,9 @@
     <input data-ref="imageInput" type="url" autocomplete="off" spellcheck="false"
         placeholder="Embed image URL (shown at the bottom of the embed)" title="Embed image URL" aria-label="Embed image URL" />
     <div class="embed-upload">
-        <button data-ref="fileBtn" type="button" class="btn-secondary">📎 Upload picture</button>
-        <span data-ref="fileName" class="upload-name" hidden></span>
-        <button data-ref="fileClear" type="button" class="btn-danger btn-ghost" aria-label="Remove the uploaded picture" title="Remove the uploaded picture" hidden>✕</button>
-        <input data-ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
+        <button data-ref="fileBtn" type="button" class="btn-secondary btn-sm">📎 Upload picture</button>
+        <span data-ref="fileName" class="upload-name truncate" hidden></span>
+        <button data-ref="fileClear" type="button" class="btn-danger btn-ghost btn-sm" aria-label="Remove the uploaded picture" title="Remove the uploaded picture" hidden>✕</button>
     </div>
     <p data-ref="fileNote" class="embed-warning" hidden>⚠️ The uploaded picture only goes out when you post the message to a webhook from this page. Copy Markdown and edit links leave it out. It isn't saved in presets or backups either, and is gone when you close the page. To keep or share it, use an image link instead.</p>
     <p data-ref="counts" class="embed-counts" aria-live="polite"></p>

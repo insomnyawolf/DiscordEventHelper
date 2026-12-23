@@ -91,17 +91,6 @@ live-preview {
     font-size: 15px;
   }
 
-  .app-badge {
-    padding: 0 0.375rem;
-    border-radius: 0.25rem;
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    background: var(--discord-blurple);
-    color: var(--discord-text);
-    letter-spacing: 0.05em;
-  }
-
   [data-ref="msgTime"] {
     font-size: 0.75rem;
     color: var(--discord-faint);
@@ -114,13 +103,12 @@ live-preview {
     overflow-wrap: break-word;
   }
 
-  /* Discord's embed: 520px at most, a coloured bar on the left. A click on it opens it for editing. */
+  /* Discord's embed: 520px at most, a bar on the left (it and the background get the embed's colour). A click on it opens it for editing. */
   .embed {
     cursor: pointer;
     margin-top: 0.375rem;
-    background: var(--discord-surface);
     border-radius: 0.25rem;
-    border-left: 4px solid var(--discord-blurple);
+    border-left: 4px solid;
     padding: 0.5rem 1rem 1rem 0.75rem;
     max-width: 520px;
   }
@@ -139,7 +127,10 @@ live-preview {
     overflow-wrap: break-word;
   }
 
-  .embed-image { max-width: 100%; margin-top: 1rem; border-radius: 0.25rem; }
+  /* A whole embed behind a spoiler: the card blurred (and inert) until revealed. */
+  .md-spoiler-embed { max-width: 520px; }
+  .md-spoiler-embed > .embed { margin-top: 0; }
+  .md-spoiler-embed:not(.revealed) > .embed { filter: blur(1rem); }
 
   .hidden-note {
     margin-top: 0.25rem;

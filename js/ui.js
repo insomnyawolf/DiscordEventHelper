@@ -28,3 +28,18 @@ export async function copyText(text, successMessage) {
     showToast(`Copy failed: ${err.message}`, true);
   }
 }
+
+/**
+ * Opens the browser's file picker. Call it from a click, browsers block it otherwise.
+ * @param {string} accept the input's accept list ('' = any file)
+ * @param {boolean} [multiple]
+ * @returns {Promise<File[]>} the chosen files, empty when cancelled
+ */
+export function pickFiles(accept, multiple = false) {
+  return new Promise((resolve) => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept, multiple });
+    input.addEventListener('change', () => resolve([...input.files]));
+    input.addEventListener('cancel', () => resolve([]));
+    input.click();
+  });
+}

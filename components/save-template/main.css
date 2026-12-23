@@ -1,9 +1,15 @@
 save-template {
   .subtitle {
     margin: 0 0 1rem;
+    font-size: 0.75rem;
+    color: var(--discord-muted);
   }
 
   label {
     margin-bottom: 1.25rem;
+  }
+
+  input {
+    margin-top: 0.25rem;
   }
 }

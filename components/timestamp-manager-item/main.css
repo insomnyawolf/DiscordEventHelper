@@ -36,13 +36,11 @@ timestamp-manager-item {
 
   .slot-actions button {
     padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
   }
 
   /* Compact controls: no labels above, hints live in the tooltips. */
   .slot-card input,
   .slot-card select {
-    margin-top: 0;
     padding: 0.3125rem 0.5rem;
     font-size: 0.8125rem;
     width: auto;
@@ -85,10 +83,6 @@ timestamp-manager-item {
   /* Resolved time of a relative slot, between the label and the buttons; gives way before the label does. */
   .slot-computed {
     flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-size: 0.6875rem;
     color: var(--discord-muted);
   }
@@ -114,7 +108,6 @@ timestamp-manager-item {
 
     .slot-actions {
       flex: 1 1 100%;
-      justify-content: flex-end;
     }
   }
 

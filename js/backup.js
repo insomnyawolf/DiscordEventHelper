@@ -1,4 +1,4 @@
-// The presets backup file: writing it, picking it and reading it back. Holds presets only (no webhooks).
+// The presets backup file: writing it and reading it back. Holds presets only (no webhooks).
 
 /**
  * Downloads the presets as a dated JSON file, e.g. discord-event-presets-2026-12-23.json.
@@ -13,22 +13,6 @@ export function downloadBackup(presets) {
   a.download = `discord-event-presets-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-/**
- * Opens the browser's file picker. Call it from a click, browsers block it otherwise.
- * @param {string} accept the input's accept list
- * @returns {Promise<File | null>} the chosen file, null when cancelled
- */
-export function pickFile(accept) {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = accept;
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
-    input.addEventListener('cancel', () => resolve(null));
-    input.click();
-  });
 }
 
 /**

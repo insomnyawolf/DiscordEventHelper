@@ -26,7 +26,6 @@ tag-editor {
   .editor-wrap textarea {
     flex: 1;
     min-height: 220px;
-    margin-top: 0;
   }
 
   .tag-overlay {
@@ -74,7 +73,7 @@ tag-editor {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--discord-yellow) 60%, transparent);
   }
 
-  /* compact: nine lines, no growing. */
+  /* compact: nine lines, or the --editor-height set around it; no growing. */
   &[compact] {
     flex: none;
     min-height: 0;
@@ -86,10 +85,11 @@ tag-editor {
     .editor-wrap textarea {
       flex: none;
       min-height: 0;
+      height: var(--editor-height, auto);
     }
   }
 
-  /* Single-column layout (small screens, or chosen with the layout button): the editor grows with its
+  /* Single-column layout (small screens, or chosen in Settings): the editor grows with its
      content instead of scrolling inside. */
   @media (max-width: 1023.98px) {
     .editor-wrap textarea {

@@ -1,6 +1,6 @@
 <section class="card">
     <div class="header">
-        <h2>Templates</h2>
+        <h2 class="panel-title">Templates</h2>
         <p class="hint">Override any tag's style inline, e.g. <code class="discord-inline-code">{Start:R}</code> or
             <code class="discord-inline-code">{Check-in:t}</code></p>
         <p data-ref="saveStatus" class="save-status" aria-live="polite" title="Every change is saved into the selected preset"></p>
@@ -20,7 +20,7 @@
     <!-- What sending this message would do that is easy to miss: who it pings, spoilered embeds. -->
     <ul data-ref="warnings" class="editor-warnings" aria-live="polite" hidden></ul>
     <!-- Shown only while the message or an embed has a typed <t:...> timestamp. -->
-    <button data-ref="convertTimestampsBtn" type="button" class="btn-secondary convert-timestamps" hidden
+    <button data-ref="convertTimestampsBtn" type="button" class="btn-secondary btn-sm convert-timestamps" hidden
         title="Turn typed &lt;t:...&gt; timestamps into timestamp slots and {tags}, keeping their style">Convert raw timestamps to slots</button>
 
     <message-attachments data-ref="attachments"></message-attachments>
@@ -56,8 +56,8 @@
             <button data-ref="addEmbedBtn" type="button" class="btn-secondary" title="Add an embed under the message (up to 10)" aria-label="Add an embed">+</button>
         </div>
 
-        <div data-ref="embedPanel" class="embed-panel" hidden>
-            <div data-ref="embedList" class="embed-list"></div>
+        <div data-ref="embedPanel" class="embed-panel pull-up" hidden>
+            <div data-ref="embedList"></div>
         </div>
     </div>
 </section>

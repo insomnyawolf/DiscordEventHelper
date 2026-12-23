@@ -9,24 +9,9 @@ message-attachments {
     gap: 0.375rem 0.75rem;
   }
 
-  [data-ref="addBtn"] {
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
-  }
-
   .attach-note {
     font-size: 11px;
     color: var(--discord-faint);
-
-    &[hidden] { display: none; }
-  }
-
-  .attach-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    &:empty { display: none; }
   }
 
   .attach-row {
@@ -38,10 +23,6 @@ message-attachments {
   }
 
   .attach-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--discord-text);
   }
 
@@ -53,12 +34,8 @@ message-attachments {
   }
 
   .option {
-    display: inline-flex;
     flex: none;
-    align-items: center;
-    gap: 0.375rem;
     margin-left: auto;
-    cursor: pointer;
   }
 
   .attach-row button {

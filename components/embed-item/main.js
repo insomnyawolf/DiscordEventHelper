@@ -1,8 +1,8 @@
 import Component from '../component.js';
 import { confirmAction } from '../../js/confirm.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
-import { LIMITS, UPLOAD_LIMIT } from '../../js/webhook.js';
-import { showToast } from '../../js/ui.js';
+import { LIMITS, UPLOAD_LIMIT, UPLOAD_LIMIT_TEXT } from '../../js/webhook.js';
+import { showToast, pickFiles } from '../../js/ui.js';
 import { hasMention } from '../../js/tags.js';
 
 // One embed of the message: title (and its link), colour, text, and a picture from a link or an upload.
@@ -54,6 +54,15 @@ export default class EmbedItem extends Component {
   /** The text box, so tags can be inserted, renamed and highlighted in it. */
   get Editor() { return this.DataRef.editor; }
 
+  /** Puts the cursor in the title. */
+  FocusTitle() { this.DataRef.titleInput.focus(); }
+
+  /** Where it is among the `count` embeds: the move buttons are off at the ends. */
+  SetPosition(index, count) {
+    this.DataRef.moveUpBtn.disabled = index === 0;
+    this.DataRef.moveDownBtn.disabled = index === count - 1;
+  }
+
   /** True when there is something in it worth asking about before removing it. */
   get HasContent() {
     const { title, url, description, image } = this.Data;
@@ -78,13 +87,11 @@ export default class EmbedItem extends Component {
       changed();
     });
 
-    dr.fileBtn.addEventListener('click', () => dr.fileInput.click());
-    dr.fileInput.addEventListener('change', () => {
-      const file = dr.fileInput.files?.[0];
-      dr.fileInput.value = ''; // picking the same file again still counts as a change
+    dr.fileBtn.addEventListener('click', async () => {
+      const [file] = await pickFiles('image/png,image/jpeg,image/gif,image/webp');
       if (!file) return;
       if (!file.type.startsWith('image/')) return showToast('That file is not a picture.', true);
-      if (file.size > UPLOAD_LIMIT) return showToast(`The picture is too big: webhooks take up to ${UPLOAD_LIMIT / 1024 / 1024} MB.`, true);
+      if (file.size > UPLOAD_LIMIT) return showToast(`The picture is too big: webhooks take up to ${UPLOAD_LIMIT_TEXT}.`, true);
       this.File = file;
       changed();
     });

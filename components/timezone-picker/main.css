@@ -1,19 +1,22 @@
 timezone-picker {
-  /* Its own wrappable block: label, zone and reset button go onto a new line rather than off the screen. */
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.25rem;
   max-width: 100%;
-  white-space: normal;
+  font-size: 0.75rem;
+  color: var(--discord-muted);
 
-  /* The label and the zone, as one button. */
+  /* The label and the zone, as one pill-shaped button. */
   .tz-button {
     anchor-name: --tz-button;
     display: inline-flex;
     align-items: baseline;
     gap: 0.25rem;
+    padding: 0.25rem 0.625rem;
     color: inherit;
+    background: var(--discord-bg);
+    border: 1px solid var(--discord-border);
+    border-radius: 9999px;
+
+    &:hover { border-color: var(--discord-blurple); }
   }
 
   .tz-zone {
@@ -40,8 +43,13 @@ timezone-picker {
     font-weight: 400;
   }
 
-  /* Phones: the button sits mid-screen, so neither of its edges leaves room; span the screen instead. */
+  /* Phones: the button shows only the zone. It sits mid-screen, so neither of its edges leaves room for the
+     list; that spans the screen instead. */
   @media (max-width: 639.98px) {
+    .tz-label {
+      display: none;
+    }
+
     .tz-menu {
       left: 0.5rem;
       right: 0.5rem;
@@ -51,7 +59,7 @@ timezone-picker {
 
   .tz-menu input {
     display: block;
-    margin: 0 0 0.25rem;
+    margin-bottom: 0.25rem;
   }
 
   .tz-list {

@@ -51,6 +51,12 @@ export default class TimestampEntry extends Component {
         this.#tag = this.Label.trim();
     }
 
+    /** Puts the cursor in the label, ready to be typed over. */
+    EditLabel() {
+        this.DataRef.label.focus();
+        this.DataRef.label.select();
+    }
+
     /** @type {string} the fixed instant as an ISO UTC string ('' = not set); the date field only shows it */
     #utc = '';
 

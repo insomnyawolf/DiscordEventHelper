@@ -4,6 +4,5 @@ confirm-modal {
     font-size: 0.875rem;
     color: var(--discord-muted);
     line-height: 1.625;
-    white-space: pre-line; /* keeps the line breaks of the message (e.g. the ping warning) */
   }
 }

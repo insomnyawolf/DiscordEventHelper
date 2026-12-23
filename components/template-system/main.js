@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { blankPreset, newPresetId, contentKey, normalizePreset, MAX_EMBEDS } from '../../js/presets.js';
+import { blankPreset, makePreset, newPresetId, contentKey, normalizePreset, MAX_EMBEDS } from '../../js/presets.js';
 import { uniqueName, moveSibling } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { LIMITS } from '../../js/webhook.js';
@@ -20,8 +20,6 @@ export default class TemplateSystem extends Component {
   #presets = [];
   /** @type {number} clears the "✓ Saved" status after a moment */
   #statusTimer = 0;
-  /** @type {string[]} the slot labels that count as known tags, for embeds added later */
-  #labels = [];
   /** @type {HTMLElement | null} the embed being edited: only it is shown, the others wait behind their tabs */
   #selectedEmbed = null;
 
@@ -51,7 +49,7 @@ export default class TemplateSystem extends Component {
       this.#selectedEmbed = this.#addEmbed();
       this.#refreshEmbeds();
       emitChange();
-      this.#selectedEmbed.DataRef.titleInput.focus();
+      this.#selectedEmbed.FocusTitle();
     });
     dr.embedList.addEventListener('embed-change', () => {
       this.#refreshEmbeds(); // a new title or colour shows on its tab
@@ -96,7 +94,7 @@ export default class TemplateSystem extends Component {
       deleteBtn: 'delete-preset-request',
     };
     for (const [ref, type] of Object.entries(requests)) {
-      dr[ref].addEventListener('click', () => this.Emit(type, { id: this.selectedId }));
+      dr[ref].addEventListener('click', () => this.Emit(type));
     }
   }
 
@@ -130,7 +128,7 @@ export default class TemplateSystem extends Component {
     const items = this.#embedItems;
     return {
       template: dr.editor.value,
-      // The uploaded picture rides along with its embed; presets keep only the saved fields (see cloneEmbeds).
+      // The uploaded picture rides along with its embed; presets keep only the saved fields (see normalizePreset).
       embeds: items.map(item => ({ ...item.Data, file: item.File })),
       // Files under the message: in memory only, like the embeds' uploads.
       attachments: dr.attachments.Files,
@@ -145,7 +143,6 @@ export default class TemplateSystem extends Component {
     const item = /** @type {any} */ (document.createElement('embed-item'));
     this.DataRef.embedList.append(item);
     item.Data = data;
-    item.Editor.Labels = this.#labels;
     return item;
   }
 
@@ -159,7 +156,7 @@ export default class TemplateSystem extends Component {
     if (!item) return;
     this.#selectedEmbed = item;
     this.#refreshEmbeds();
-    if (focus) item.DataRef.titleInput.focus();
+    if (focus) item.FocusTitle();
   }
 
   /**
@@ -182,13 +179,12 @@ export default class TemplateSystem extends Component {
       tab.ariaSelected = String(selected);
       tab.title = title.trim() || `Embed ${i + 1}`;
       tab.style.setProperty('--tab-color', color);
-      tab.append(Object.assign(document.createElement('span'), { textContent: tab.title }));
+      tab.append(Object.assign(document.createElement('span'), { className: 'truncate', textContent: tab.title }));
       return tab;
     }));
     items.forEach((item, i) => {
       item.hidden = item !== this.#selectedEmbed;
-      item.DataRef.moveUpBtn.disabled = i === 0;
-      item.DataRef.moveDownBtn.disabled = i === items.length - 1;
+      item.SetPosition(i, items.length);
     });
     dr.addEmbedBtn.disabled = items.length >= MAX_EMBEDS;
     dr.embedPanel.hidden = !items.length;
@@ -211,9 +207,11 @@ export default class TemplateSystem extends Component {
     this.#refreshEmbeds();
   }
 
-  renameTag(oldId, newId) {
-    if (oldId === newId) return;
-    for (const editor of this.#editors) editor.value = renameSlotTag(editor.value, oldId, newId);
+  renameTag(oldLabel, newLabel) {
+    for (const editor of this.#editors) {
+      const text = renameSlotTag(editor.value, oldLabel, newLabel);
+      if (text !== editor.value) editor.value = text; // setting it repaints the editor
+    }
   }
 
   /**
@@ -231,7 +229,6 @@ export default class TemplateSystem extends Component {
     dr.embedTotal.classList.toggle('over', total > LIMITS.embed);
   }
 
-  /** The slot labels that count as known tags in the editors; call whenever the slots change. */
   /** @param {string[]} warnings shown under the message editor, one per line (see messageWarnings) */
   showWarnings(warnings) {
     const list = this.DataRef.warnings;
@@ -244,8 +241,8 @@ export default class TemplateSystem extends Component {
     this.DataRef.convertTimestampsBtn.hidden = !show;
   }
 
+  /** The slot labels that count as known tags in the editors; call whenever the slots change. */
   setTagLabels(labels) {
-    this.#labels = labels;
     for (const editor of this.#editors) editor.Labels = labels;
   }
 
@@ -271,28 +268,24 @@ export default class TemplateSystem extends Component {
 
   /** Auto-save: writes the editor's content into the selected preset. Nothing changes (not even the list) unless the content did. */
   commit(data) {
-    const index = this.#presets.findIndex(p => p.id === this.selectedId);
-    const preset = this.#presets[index];
     const content = normalizePreset(data);
-    if (contentKey(preset) === JSON.stringify(content)) return;
-    this.#presets = this.#presets.with(index, { ...preset, ...content, updatedAt: Date.now() });
+    if (contentKey(this.selectedPreset) !== JSON.stringify(content)) this.#update(this.selectedId, content);
+  }
+
+  /** Changes some fields of one preset and stamps it as the newest version. */
+  #update(id, changes) {
+    this.#presets = this.#presets.map(p => (p.id === id ? { ...p, ...changes, updatedAt: Date.now() } : p));
   }
 
   /** Adds a preset built from `data` (an example, the current editor, nothing = blank) and selects it. */
-  createPreset(name, data = blankPreset()) {
-    const preset = {
-      ...normalizePreset(data),
-      id: newPresetId(),
-      name: this.#uniqueName(name),
-      updatedAt: Date.now(),
-    };
+  createPreset(name, data = {}) {
+    const preset = makePreset(this.#uniqueName(name), data);
     this.#presets = [...this.#presets, preset];
     return this.#render(preset.id);
   }
 
   renamePreset(id, name) {
-    const unique = this.#uniqueName(name, id);
-    this.#presets = this.#presets.map(p => (p.id === id ? { ...p, name: unique, updatedAt: Date.now() } : p));
+    this.#update(id, { name: this.#uniqueName(name, id) });
     return this.#render(id);
   }
 
@@ -351,13 +344,13 @@ export default class TemplateSystem extends Component {
       if (!item || typeof item.name !== 'string' || typeof item.template !== 'string') continue;
       const index = custom.findIndex(p => nameKey(p.name) === nameKey(item.name));
       if (index !== -1) {
-        last = custom[index] = { ...normalizePreset(item), id: custom[index].id, name: custom[index].name, updatedAt: Date.now() };
+        last = custom[index] = makePreset(custom[index].name, item, custom[index].id);
         updated++;
         continue;
       }
       const id = item.id && !taken.has(item.id) ? item.id : newPresetId();
       taken.add(id);
-      last = { ...normalizePreset(item), id, name: item.name, updatedAt: Date.now() };
+      last = makePreset(item.name, item, id);
       custom.push(last);
       added++;
     }
@@ -376,7 +369,6 @@ export default class TemplateSystem extends Component {
   /** Merges a single preset (e.g. from an edit link) and selects it; returns { preset, isNew }. */
   upsertPreset(item) {
     const { added, last } = this.#merge([item]);
-    if (!last) return null;
     return { preset: this.#render(last.id), isNew: added > 0 };
   }
 
@@ -395,7 +387,7 @@ export default class TemplateSystem extends Component {
 
   #render(wantedId) {
     const { select } = this.DataRef;
-    const preset = this.#presets.find(p => p.id === wantedId) ?? this.#presets[0];
+    const preset = this.getPreset(wantedId) ?? this.#presets[0];
     select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
     select.value = preset.id;
     return preset;
@@ -410,7 +402,6 @@ export default class TemplateSystem extends Component {
    * Returns { needsWrite, selectionChanged, conflict }.
    */
   mergeRemote({ customPresets, savedAt = 0 }) {
-    if (!Array.isArray(customPresets)) return { needsWrite: false, selectionChanged: false, conflict: null };
     const selectedId = this.selectedId;
     const remote = new Map(customPresets.map(p => [p.id, p]));
     const merged = [];
@@ -422,6 +413,7 @@ export default class TemplateSystem extends Component {
       const theirs = remote.get(local.id);
       remote.delete(local.id);
       const mine = local.updatedAt || 0;
+      const theirsAt = theirs?.updatedAt || 0;
       if (!theirs) {
         // Missing from their library: deleted there, unless it was touched here after they saved.
         if (mine <= savedAt) {
@@ -430,7 +422,7 @@ export default class TemplateSystem extends Component {
         }
         needsWrite = true;
         merged.push(local);
-      } else if ((theirs.updatedAt || 0) > mine) {
+      } else if (theirsAt > mine) {
         if (local.id === selectedId && contentKey(theirs) !== contentKey(local)) {
           conflict = theirs;
           merged.push(local);
@@ -439,7 +431,7 @@ export default class TemplateSystem extends Component {
           changed = true;
         }
       } else {
-        if (mine > (theirs.updatedAt || 0)) needsWrite = true;
+        if (mine > theirsAt) needsWrite = true;
         merged.push(local);
       }
     }
@@ -465,8 +457,7 @@ export default class TemplateSystem extends Component {
 
   /** The conflict answer "keep mine": stamps the open preset as the newest version. */
   keepMine() {
-    const id = this.selectedId;
-    this.#presets = this.#presets.map(p => (p.id === id ? { ...p, updatedAt: Date.now() } : p));
+    this.#update(this.selectedId, {});
   }
 
   // Names stay unique (case-insensitive) because imports and edit links match presets by name.

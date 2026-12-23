@@ -112,14 +112,7 @@ navigation-bar {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 0.625rem;
-    border-radius: 0.5rem;
-    font-size: 0.8125rem;
-    color: var(--discord-text);
     cursor: pointer;
-
-    &:hover { background: var(--discord-elevated); }
-    &[hidden] { display: none; }
   }
 
   .menu-note {
@@ -128,25 +121,9 @@ navigation-bar {
     color: var(--discord-muted);
   }
 
-  /* The time zone, as a pill at the end of the bar: the picker's button is the pill. */
-  timezone-picker {
-    font-size: 0.75rem;
-    color: var(--discord-muted);
-
-    .tz-button {
-      padding: 0.25rem 0.625rem;
-      border-radius: 9999px;
-      background: var(--discord-bg);
-      border: 1px solid var(--discord-border);
-
-      &:hover { border-color: var(--discord-blurple); }
-    }
-  }
-
-  /* Phones: a shorter name, and the pill shows only the zone, so everything fits on as few lines as it can. */
+  /* Phones: a shorter name (and the time zone pill drops its label), so everything fits on as few lines as it can. */
   @media (max-width: 639.98px) {
-    .brand-long,
-    timezone-picker [data-ref="label"] {
+    .brand-long {
       display: none;
     }
 

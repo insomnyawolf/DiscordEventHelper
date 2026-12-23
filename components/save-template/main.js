@@ -11,11 +11,11 @@ export default class SaveTemplateModal extends Modal {
   }
 
   /**
-   * @param {string} [initialName]
-   * @param {{ title?: string, hint?: string, confirm?: string }} [text] wording for what the name is for
+   * @param {string} initialName
+   * @param {{ title: string, hint?: string, confirm: string }} text wording for what the name is for
    * @returns {Promise<string | null>} the trimmed name, or null when cancelled
    */
-  open(initialName = '', { title = 'Preset Name', hint = '', confirm = 'Save' } = {}) {
+  open(initialName, { title, hint = '', confirm }) {
     return this.ask(() => {
       const dr = this.DataRef;
       dr.title.textContent = title;

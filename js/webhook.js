@@ -1,6 +1,5 @@
 import { formatDiscordTag } from './timestamps.js';
 import { tagPattern, DISCORD_SYNTAX } from './tags.js';
-import { DEFAULT_COLOR_INT } from './defaults.js';
 import { isHttpUrl, hexToInt } from './util.js';
 import { PING_KINDS } from './presets.js';
 import { renderDiscordMarkdown } from './discord-markdown.js';
@@ -8,21 +7,23 @@ import { renderDiscordMarkdown } from './discord-markdown.js';
 /**
  * A text with its slot tags resolved to Discord timestamps.
  * @param {import('./presets.js').PresetContent} state
- * @param {string} [template]
+ * @param {string} template
  * @returns {string}
  */
 function fillTags(state, template) {
-  let text = template || '';
+  let text = template;
   for (const slot of state.slots) {
     if (!slot.label) continue;
     text = text.replace(tagPattern(slot.label), (_, styleCode) =>
-      formatDiscordTag(slot, state.globalFormat, styleCode || slot.style || null));
+      formatDiscordTag(slot, styleCode || slot.style || state.globalFormat));
   }
   return text;
 }
 
 /** The biggest file a webhook accepts (on a server without boosts). */
 export const UPLOAD_LIMIT = 10 * 1024 * 1024;
+/** The upload limit as people read it, e.g. "10 MB". */
+export const UPLOAD_LIMIT_TEXT = `${UPLOAD_LIMIT / 1024 / 1024} MB`;
 
 /** The most files one message can carry, embed pictures included. */
 export const MAX_FILES = 10;
@@ -96,16 +97,16 @@ export function limitProblem(payload) {
  * @param {{ name: string, file: File } | null} upload a picture picked for it (wins over the image link)
  */
 function buildEmbed(state, data, upload) {
-  const title = (data.title || '').trim();
+  const title = data.title.trim();
   const description = fillTags(state, data.description);
-  const image = (data.image || '').trim();
+  const image = data.image.trim();
   const hasImage = Boolean(upload) || isHttpUrl(image);
   if (!title && !description.trim() && !hasImage) return null;
 
-  const embed = { color: hexToInt(data.color) ?? DEFAULT_COLOR_INT };
+  const embed = { color: hexToInt(data.color) };
   if (title) embed.title = title;
   // The link belongs to the title: without a title there is nothing to click.
-  const url = (data.url || '').trim();
+  const url = data.url.trim();
   if (title && isHttpUrl(url)) embed.url = url;
   if (description.trim()) embed.description = description;
   if (upload) embed.image = { url: `attachment://${upload.name}` };
@@ -128,7 +129,7 @@ export function buildWebhookPayload(state) {
   const embeds = [];
   const files = [];
   const sources = [];
-  (state.embeds || []).forEach((data, i) => {
+  state.embeds.forEach((data, i) => {
     const upload = data.file ? { name: uploadName(data.file, i), file: data.file } : null;
     const embed = buildEmbed(state, data, upload);
     if (!embed) return;
@@ -139,7 +140,7 @@ export function buildWebhookPayload(state) {
   if (embeds.length) Object.assign(payload, { embeds, sources });
   // Files attached to the message itself: Discord shows those no embed points at under the text.
   const used = new Set(files.map(f => f.name));
-  for (const { file, spoiler } of state.attachments ?? []) {
+  for (const { file, spoiler } of state.attachments) {
     files.push({ name: attachmentName(file, spoiler, used), file, attached: true });
   }
   if (files.length) payload.files = files;
@@ -147,8 +148,7 @@ export function buildWebhookPayload(state) {
   const flags = (state.silent ? FLAGS.SUPPRESS_NOTIFICATIONS : 0) | (state.hidePreviews ? FLAGS.SUPPRESS_EMBEDS : 0);
   if (flags) payload.flags = flags;
   // Left out when everything may ping: that is Discord's default anyway.
-  const pings = state.pings ?? PING_KINDS;
-  if (pings.length < PING_KINDS.length) payload.allowed_mentions = { parse: [...pings] };
+  if (state.pings.length < PING_KINDS.length) payload.allowed_mentions = { parse: state.pings };
   return payload;
 }
 
@@ -261,7 +261,8 @@ export function messageWarnings(payload) {
     warnings.push(`This message will mention: ${pings.join(', ')}${silently}.`);
   }
   const embedsShown = payload.embeds?.length && !(payload.flags & FLAGS.SUPPRESS_EMBEDS);
-  if (embedsShown && renderDiscordMarkdown(payload.content ?? '').spoilerLink) {
+  // Without a || there is no spoiler to look for.
+  if (embedsShown && payload.content.includes('||') && renderDiscordMarkdown(payload.content).spoilerLink) {
     warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
   }
   return warnings;

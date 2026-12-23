@@ -1,6 +1,6 @@
 import Component from "../component.js";
 import Slot from "../timestamp-manager-item/main.js";
-import { recomputeRelativeTimestamps } from "../../js/timestamps.js";
+import { recomputeRelativeTimestamps, nextSlotId } from "../../js/timestamps.js";
 import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName, moveSibling } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
@@ -46,6 +46,7 @@ export default class TimestampManager extends Component {
     }
 
     ComponentReady() {
+        document.addEventListener('timezone-change', () => this.RefreshZone());
         // Times pass while the page is open: check once a minute which are behind us.
         setInterval(() => this.#refresh(), 60 * 1000);
         const dr = this.DataRef;
@@ -93,12 +94,7 @@ export default class TimestampManager extends Component {
     }
 
     #nextSlotId(slots) {
-        const used = new Set(slots.map(s => s.SlotID));
-        let n = slots.length + 1;
-        while (used.has('t' + n)) {
-            n += 1;
-        }
-        return 't' + n;
+        return nextSlotId(new Set(slots.map(s => s.SlotID)), slots.length + 1);
     }
 
     AddSlot() {
@@ -143,8 +139,7 @@ export default class TimestampManager extends Component {
         this.RecomputeAll();
 
         copy.scrollIntoView({ block: 'nearest' });
-        copy.DataRef.label.focus();
-        copy.DataRef.label.select();
+        copy.EditLabel();
     }
 
     /** Slots with a date of their own (fixed and set); relative ones follow them. */
