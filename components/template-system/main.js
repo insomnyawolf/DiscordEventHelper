@@ -27,6 +27,7 @@ export default class TemplateSystem extends Component {
 
   ComponentReady() {
     const dr = this.DataRef;
+    dr.convertTimestampsBtn.addEventListener('click', () => this.Emit('convert-timestamps-request'));
 
     // Slots announce `insert-tag`: it goes into the text box that was last used (the message, unless an embed's was and is still there).
     let lastEditor = dr.editor;
@@ -233,6 +234,11 @@ export default class TemplateSystem extends Component {
     const list = this.DataRef.warnings;
     list.replaceChildren(...warnings.map(text => Object.assign(document.createElement('li'), { textContent: `⚠️ ${text}` })));
     list.hidden = !warnings.length;
+  }
+
+  /** @param {boolean} show whether to offer converting typed <t:...> timestamps (see hasRawTimestamps) */
+  showConvertTimestamps(show) {
+    this.DataRef.convertTimestampsBtn.hidden = !show;
   }
 
   setTagLabels(labels) {

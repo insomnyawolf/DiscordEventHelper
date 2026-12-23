@@ -107,17 +107,29 @@ template-system {
     color: var(--discord-text);
   }
 
+  /* The title row: the total takes the space between the title and the add button, centred in it;
+     the add button ends the row on the right, like Add Timestamp Slot. */
+  [data-ref="embedTotal"] {
+    flex: 1;
+    text-align: center;
+  }
+
   [data-ref="addEmbedBtn"] {
     padding: 0.125rem 0.625rem;
     font-size: 0.875rem;
   }
 
-  /* One tab per embed: a dot in its colour and its title; the selected one is lit. */
+  /* One tab per embed: a dot in its colour and its title; the selected one is lit. The tabs get their own
+     line under the title row ("Embeds", +, the total), so that row stays together however many there are. */
   .embed-tabs {
+    order: 1;
+    flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
     min-width: 0;
+
+    &:empty { display: none; }
   }
 
   .embed-tab {
@@ -172,6 +184,15 @@ template-system {
     list-style: none;
     font-size: 0.75rem;
     color: var(--discord-yellow);
+
+    &[hidden] { display: none; }
+  }
+
+  .convert-timestamps {
+    align-self: flex-start;
+    margin-top: 0.5rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
 
     &[hidden] { display: none; }
   }

@@ -19,6 +19,9 @@
 
     <!-- What sending this message would do that is easy to miss: who it pings, spoilered embeds. -->
     <ul data-ref="warnings" class="editor-warnings" aria-live="polite" hidden></ul>
+    <!-- Shown only while the message or an embed has a typed <t:...> timestamp. -->
+    <button data-ref="convertTimestampsBtn" type="button" class="btn-secondary convert-timestamps" hidden
+        title="Turn typed &lt;t:...&gt; timestamps into timestamp slots and {tags}, keeping their style">Convert raw timestamps to slots</button>
 
     <div class="message-options">
         <div class="option-group">
@@ -47,8 +50,8 @@
         <div class="embed-head">
             <span class="embed-heading">Embeds</span>
             <div data-ref="embedTabs" class="embed-tabs" role="tablist" aria-label="Embeds"></div>
-            <button data-ref="addEmbedBtn" type="button" class="btn-secondary" title="Add an embed under the message (up to 10)" aria-label="Add an embed">+</button>
             <span data-ref="embedTotal" class="embed-counts" aria-live="polite"></span>
+            <button data-ref="addEmbedBtn" type="button" class="btn-secondary" title="Add an embed under the message (up to 10)" aria-label="Add an embed">+</button>
         </div>
 
         <div data-ref="embedPanel" class="embed-panel" hidden>

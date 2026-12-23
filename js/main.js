@@ -6,6 +6,7 @@ import { libraryMerger } from './cross-tab.js';
 import { setupWebhookActions } from './webhook-actions.js';
 import { setupPresetActions } from './preset-actions.js';
 import { buildWebhookPayload, embedCounts, messageWarnings } from './webhook.js';
+import { hasRawTimestamps, convertRawTimestamps } from './timestamps.js';
 import { componentsReady } from '../components/main.js';
 
 /**
@@ -48,6 +49,7 @@ async function init() {
     lastSources = payload.sources ?? [];
     templateSystem.showEmbedCounts(embedCounts(payload), payload.sources);
     templateSystem.showWarnings(messageWarnings(payload));
+    templateSystem.showConvertTimestamps(hasRawTimestamps(state));
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
     templateSystem.setSaveStatus('saving');
@@ -62,6 +64,15 @@ async function init() {
     timestampManager.applyData(content);
     sync();
   };
+
+  // Typed <t:...> timestamps become slots and {tags}; loaded like a preset, so the embeds keep their uploads.
+  document.addEventListener('convert-timestamps-request', () => {
+    const state = getCurrentState();
+    const { converted, ...changes } = convertRawTimestamps(state);
+    if (!converted) return;
+    applyPreset({ ...state, ...changes });
+    showToast(`Converted ${converted} timestamp(s) into slots.`);
+  });
 
   // Initial hydration
   let initial = templateSystem.loadPresets(saved);

@@ -1,5 +1,6 @@
 import { DEFAULT_FORMAT } from './defaults.js';
 import { utcToUnix } from './timezone.js';
+import { DISCORD_SYNTAX } from './tags.js';
 /**
  * Fills in the `utc` of every relative slot from the slot it refers to (in place).
  * @param {import('./presets.js').SlotData[]} slots
@@ -88,4 +89,66 @@ export function formatDiscordTag(slot, globalFormat, styleOverride) {
   }
   const style = styleOverride || globalFormat || DEFAULT_FORMAT;
   return `<t:${unix}:${style}>`;
+}
+
+const RAW_TIMESTAMP = new RegExp(DISCORD_SYNTAX.timestamp, 'g');
+const HAS_RAW_TIMESTAMP = new RegExp(DISCORD_SYNTAX.timestamp);
+
+/**
+ * @param {{ template: string, embeds: { description: string }[] }} content
+ * @returns {boolean} whether the message or an embed has a typed Discord timestamp like <t:1767225600:F>
+ */
+export function hasRawTimestamps({ template, embeds }) {
+  return [template, ...embeds.map(e => e.description)].some(text => HAS_RAW_TIMESTAMP.test(text));
+}
+
+/**
+ * Turns typed Discord timestamps (<t:1767225600:F>) in the message and the embeds into slot tags. Each distinct
+ * time reuses a fixed slot already at that instant, or gets a new fixed slot "Time N". The style letter is kept;
+ * a tag without one keeps Discord's default (f), so the posted message reads the same.
+ * @param {{ template: string, embeds: import('./presets.js').EmbedData[], slots: import('./presets.js').SlotData[], globalFormat: string }} content
+ * @returns {{ template: string, embeds: import('./presets.js').EmbedData[], slots: import('./presets.js').SlotData[], converted: number }}
+ */
+export function convertRawTimestamps({ template, embeds, slots, globalFormat }) {
+  const result = [...slots];
+  /** @type {Map<number, import('./presets.js').SlotData>} */
+  const bySecond = new Map();
+  for (const slot of slots) {
+    const seconds = slot.mode === 'fixed' ? utcToUnix(slot.utc) : null;
+    if (seconds !== null && !bySecond.has(seconds)) bySecond.set(seconds, slot);
+  }
+  const ids = new Set(slots.map(s => s.id));
+  const labels = new Set(slots.map(s => s.label));
+  let converted = 0;
+
+  /** @param {number} seconds */
+  function slotAt(seconds) {
+    if (bySecond.has(seconds)) return bySecond.get(seconds);
+    let n = 1;
+    while (ids.has(`t${n}`)) n++;
+    let k = result.length + 1;
+    while (labels.has(`Time ${k}`)) k++;
+    const slot = { id: `t${n}`, label: `Time ${k}`, mode: 'fixed', style: '', utc: new Date(seconds * 1000).toISOString(), refId: '', offsetMinutes: 0 };
+    ids.add(slot.id);
+    labels.add(slot.label);
+    result.push(slot);
+    bySecond.set(seconds, slot);
+    return slot;
+  }
+
+  /** @param {string} text */
+  function convert(text) {
+    return text.replace(RAW_TIMESTAMP, (_, seconds, style = 'f') => {
+      converted++;
+      const { label } = slotAt(Number(seconds));
+      return style === globalFormat ? `{${label}}` : `{${label}:${style}}`;
+    });
+  }
+
+  return {
+    template: convert(template),
+    embeds: embeds.map(embed => ({ ...embed, description: convert(embed.description) })),
+    slots: result,
+    converted,
+  };
 }
