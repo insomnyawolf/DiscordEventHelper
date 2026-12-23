@@ -1,5 +1,5 @@
 import Component from '../component.js';
-import { limitProblem, embedCounts, LIMITS, FLAGS } from '../../js/webhook.js';
+import { limitProblem, embedCounts, LIMITS, FLAGS, PICTURE } from '../../js/webhook.js';
 import { renderDiscordMarkdown, imagesHtml, spoilerHtml, escapeHtml, link } from '../../js/discord-markdown.js';
 import { intToHex } from '../../js/util.js';
 import { copyText } from '../../js/ui.js';
@@ -53,7 +53,8 @@ export default class LivePreview extends Component {
       // Clicking a shown embed asks for it to be edited; a covered one is inert, so the click lands on its cover.
       const embed = e.target.closest('.embed');
       if (!embed || e.target.closest('.md-spoiler')) return reveal(e);
-      this.Emit('preview-embed-select', { index: Number(embed.dataset.source) });
+      const index = Number(embed.dataset.source);
+      if (index !== PICTURE) this.Emit('preview-embed-select', { index });
     });
     dr.renderedPane.addEventListener('keydown', (e) => {
       // Only on the spoiler itself: Enter on a link inside it opens the link.
@@ -186,17 +187,19 @@ export default class LivePreview extends Component {
     const main = renderDiscordMarkdown(payload.content);
     dr.plainContainer.hidden = !payload.content.trim();
     this.#draw(dr.plainContainer, main.html);
-    this.#draw(dr.pictureList, hidden ? '' : imagesHtml(main.images));
+    // Discord previews picture links only in a message without embeds; with them, the payload has an embed for each.
+    this.#draw(dr.pictureList, hidden || embeds.length ? '' : imagesHtml(main.images));
     this.#drawAttachments(payload.files);
 
-    // The avatar's letter circle takes the first embed's colour (if any).
-    dr.avatar.style.setProperty('--avatar-bg', embeds[0] ? intToHex(embeds[0].color) : null);
+    // The avatar's letter circle takes the colour of the first embed written in the editor (if any).
+    const first = embeds.find((_, i) => payload.sources[i] !== PICTURE);
+    dr.avatar.style.setProperty('--avatar-bg', first ? intToHex(first.color) : null);
 
     // Rebuilt on every change, keeping the pictures that are still there.
     const oldImages = Map.groupBy(dr.embedList.querySelectorAll('.embed img'), img => img.getAttribute('src'));
     const drawn = hidden ? [] : embeds.map((embed, index) => {
       const box = this.#embedElement(embed, payload.files, oldImages);
-      box.dataset.source = String(payload.sources[index]); // which embed of the editor it is
+      box.dataset.source = String(payload.sources[index]); // which embed of the editor it is, or PICTURE
       return box;
     });
     // A spoilered link in the message hides every embed behind a spoiler, as Discord does.
@@ -207,7 +210,7 @@ export default class LivePreview extends Component {
     dr.hiddenNote.hidden = !hidden || !(embeds.length || main.images.length);
 
     // The exact text that is posted (each embed's part labelled), and how full each part is.
-    const embedText = embeds.map((embed, i) => `[Embed ${i + 1}]\n` +
+    const embedText = embeds.map((embed, i) => `[${payload.sources[i] === PICTURE ? 'Picture' : `Embed ${payload.sources[i] + 1}`}]\n` +
       [embed.title, embed.url, embed.description, embed.image?.url].filter(Boolean).join('\n'));
     dr.rawOutput.textContent = [payload.content, ...embedText].filter(Boolean).join('\n\n');
     dr.charBadge.textContent = `${payload.content.length} / ${LIMITS.content} chars` +

@@ -83,7 +83,7 @@ function codeBlockHtml(code) {
  * @property {boolean} links whether bare and masked links are made (off inside a link label)
  * @property {boolean} inQuote whether we are inside a quote (Discord does not nest quotes)
  * @property {boolean} spoiler whether we are inside a spoiler (its pictures are hidden too)
- * @property {boolean} longItalic whether we are inside an italic of several lines: Discord then makes no spoilers and previews no pictures
+ * @property {boolean} longItalic whether we are inside an italic of several lines: Discord then makes no spoilers
  * @property {{ spoilerLink: boolean }} found shared by the whole parse: whether a bare link sat inside a spoiler
  */
 
@@ -217,11 +217,11 @@ export function spoilerHtml(cls, what, innerHtml) {
  * @param {ParseState} state image links found are pushed to its images
  * @returns {string} HTML
  */
-function autoLink(url, { images, spoiler, longItalic, found }) {
+function autoLink(url, { images, spoiler, found }) {
   const trail = url.match(/[.,!?;:'")\]|]+$/)?.[0] ?? '';
   const clean = url.slice(0, url.length - trail.length);
   if (spoiler) found.spoilerLink = true;
-  if (isImageUrl(clean) && !longItalic) images.push({ url: clean, spoiler });
+  if (isImageUrl(clean)) images.push({ url: clean, spoiler });
   const file = attachmentName(clean);
   const shown = file ? link(clean, PAPERCLIP + escapeHtml(file), 'md-attachment') : link(clean, escapeHtml(clean));
   return shown + escapeHtml(trail);

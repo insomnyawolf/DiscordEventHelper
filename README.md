@@ -24,7 +24,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * The editor tints known and unknown `{tags}` and every mention, with mentions that ping people in orange, and links inside a `||spoiler||` in yellow
 * Warnings under the editor: who the message will ping, and when a spoilered link would hide every embed behind a spoiler too
 * Character counters for Discord's limits (the message, each embed and the 6000 shared by all embeds), checked again before sending
-* Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored), and blurred when they are inside a `||spoiler||`
+* Image links are previewed when they end in png, apng, jpg, jpeg, gif, webp, avif or bmp (whatever comes after a `?` or a `#` is ignored), and blurred when they are inside a `||spoiler||`. Discord doesn't preview them in a message with embeds, so there each one is sent as an embed of its own, above yours, while there is room (10 in total)
 * Up to 10 embeds under the message, each with a title (with a link), colour, text and a picture from a link or uploaded from your computer, and a warning when a mention in one won't ping anyone
 * Embeds can be reordered, and clicking one in the preview opens it in the editor
 * Attach files under the message (pictures show in the preview), each one optionally as a spoiler

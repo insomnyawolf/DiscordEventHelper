@@ -1,7 +1,7 @@
 import { formatDiscordTag } from './timestamps.js';
 import { tagPattern, DISCORD_SYNTAX } from './tags.js';
 import { isHttpUrl, hexToInt } from './util.js';
-import { PING_KINDS } from './presets.js';
+import { MAX_EMBEDS, PING_KINDS } from './presets.js';
 import { renderDiscordMarkdown } from './discord-markdown.js';
 
 /**
@@ -77,11 +77,11 @@ export function embedCounts({ embeds = [] }) {
  * @returns {string}
  */
 export function limitProblem(payload) {
-  const { content, embeds = [], files = [] } = payload;
+  const { content, embeds = [], files = [], sources } = payload;
   if (files.length > MAX_FILES) return `The message has ${files.length} files (Discord's limit is ${MAX_FILES}, embed pictures included).`;
   if (content.length > LIMITS.content) return `The message is ${content.length} characters (Discord's limit is ${LIMITS.content}).`;
   const { embeds: counts, total } = embedCounts(payload);
-  const name = (i) => (embeds.length > 1 ? `Embed ${i + 1}'s` : 'The embed');
+  const name = (i) => (embeds.length > 1 ? `Embed ${(sources?.[i] ?? i) + 1}'s` : 'The embed');
   for (const [i, { title, description }] of counts.entries()) {
     if (title > LIMITS.title) return `${name(i)} title is ${title} characters (Discord's limit is ${LIMITS.title}).`;
     if (description > LIMITS.description) return `${name(i)} text is ${description} characters (Discord's limit is ${LIMITS.description}).`;
@@ -114,11 +114,27 @@ function buildEmbed(state, data, upload) {
   return embed;
 }
 
+/** The `sources` entry of an embed the app added for a picture link in the message. */
+export const PICTURE = -1;
+/** The bar beside those embeds: a plain grey. */
+const PICTURE_COLOR = 0x4e5058;
+
+/**
+ * The addresses of the pictures linked in a message, each one once.
+ * @param {string} content
+ * @returns {string[]}
+ */
+function linkedPictures(content) {
+  return [...new Set(renderDiscordMarkdown(content).images.map(image => image.url))];
+}
+
 /**
  * The JSON body posted to a webhook (and what the preview shows): the main text, the embeds that have
  * something in them, the message flags and who may be pinged.
  * An embed's uploaded picture (its `file`) travels in `files` and the embed points at it. `sources` says
  * which of `state.embeds` each sent embed is (empty ones are skipped); like `files`, it is not posted as JSON.
+ * Discord doesn't preview picture links in a message that has embeds, so each gets an embed of its own (PICTURE in
+ * `sources`), before the others and only while there is room.
  * Files attached to the message (`state.attachments`) go in `files` too, marked `attached`.
  * @param {import('./presets.js').PresetContent & { embeds: (import('./presets.js').EmbedData & { file?: File | null })[] }} state
  * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File }[], sources?: number[],
@@ -137,7 +153,11 @@ export function buildWebhookPayload(state) {
     sources.push(i);
     if (upload) files.push(upload);
   });
-  if (embeds.length) Object.assign(payload, { embeds, sources });
+  if (embeds.length) {
+    const pictures = state.hidePreviews ? [] : linkedPictures(payload.content).slice(0, MAX_EMBEDS - embeds.length);
+    payload.embeds = [...pictures.map(url => ({ color: PICTURE_COLOR, image: { url } })), ...embeds];
+    payload.sources = [...pictures.map(() => PICTURE), ...sources];
+  }
   // Files attached to the message itself: Discord shows those no embed points at under the text.
   const used = new Set(files.map(f => f.name));
   for (const { file, spoiler } of state.attachments) {
@@ -248,7 +268,8 @@ export function findPings({ content = '', allowed_mentions: allowed }) {
 }
 
 /**
- * What sending would do that is easy to miss, as sentences: who gets pinged, and embeds a spoilered link hides.
+ * What sending would do that is easy to miss, as sentences: who gets pinged, embeds a spoilered link hides,
+ * and picture links that won't show.
  * Shown under the message editor.
  * @param {ReturnType<typeof buildWebhookPayload>} payload
  * @returns {string[]} empty when there is nothing to point out
@@ -264,6 +285,10 @@ export function messageWarnings(payload) {
   // Without a || there is no spoiler to look for.
   if (embedsShown && payload.content.includes('||') && renderDiscordMarkdown(payload.content).spoilerLink) {
     warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
+  }
+  if (embedsShown) {
+    const left = linkedPictures(payload.content).length - payload.sources.filter(source => source === PICTURE).length;
+    if (left) warnings.push(`${left} picture link(s) in the message won't show as pictures: with embeds, each one takes an embed, and Discord allows ${MAX_EMBEDS}.`);
   }
   return warnings;
 }

@@ -113,6 +113,9 @@ live-preview {
     max-width: 520px;
   }
 
+  /* A picture link's own embed: nothing to edit there. */
+  .embed[data-source="-1"] { cursor: auto; }
+
   .embed-title {
     font-weight: 600;
     color: var(--discord-text);
