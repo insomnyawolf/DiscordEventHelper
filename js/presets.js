@@ -4,7 +4,7 @@ import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
 const SAMPLE_PICTURE = new URL('../res/sample1.jpg', import.meta.url).href;
 const SAMPLE_SPOILER_PICTURE = new URL('../res/sample2.jpg', import.meta.url).href;
 
-// Starting points offered from the nav bar's Examples menu; choosing one copies it into the user's own presets.
+// Starting points offered from the nav bar's Presets menu; choosing one copies it into the user's own presets.
 export const EXAMPLES = [
   {
     id: 'announcement',

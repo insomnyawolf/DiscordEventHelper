@@ -63,11 +63,11 @@ export default class TimezonePicker extends Component {
     return this.#zones;
   }
 
-  /** The button, the label and the reset button, from the zone in use. */
+  /** The button (its label and zone) and the reset button, from the zone in use. */
   #showZone() {
-    const { button, label, reset } = this.DataRef;
-    button.textContent = getZone();
-    button.classList.toggle('custom', !isLocalZone());
+    const { zone, label, reset } = this.DataRef;
+    zone.textContent = getZone();
+    zone.classList.toggle('custom', !isLocalZone());
     label.textContent = isLocalZone() ? 'Local timezone:' : 'Entering times in:';
     reset.disabled = isLocalZone();
   }

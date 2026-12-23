@@ -6,8 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Discord Event Poster - Organizer Tool</title>
     <link rel="stylesheet" href="./styles/app.css">
-    <!-- The chosen desktop layout (js/layout.js), applied before the first paint so the page does not jump. -->
-    <script>if (localStorage.getItem('dc_event_poster_layout_v1') === 'single') document.documentElement.classList.add('single-column');</script>
+    <!-- The layout choices (js/layout.js), applied before the first paint so the page does not jump. -->
+    <script>
+        if (localStorage.getItem('dc_event_poster_layout_v1') === 'single') document.documentElement.classList.add('single-column');
+        // The top bar is pinned unless unpinned; on phones it starts unpinned (it takes a lot of the screen there).
+        {
+            const pin = localStorage.getItem('dc_event_poster_pin_nav_v1');
+            if (pin === 'unpinned' || (!pin && matchMedia('(max-width: 639.98px)').matches)) document.documentElement.classList.add('nav-unpinned');
+        }
+    </script>
 </head>
 
 <body>
@@ -17,6 +24,9 @@
 
     <!-- Confirmation Modal (Replaces native confirm()) -->
     <confirm-modal></confirm-modal>
+
+    <!-- About: the README in a dialog (Help menu) -->
+    <about-modal></about-modal>
 
     <!-- Save / Rename Custom Template Modal -->
     <save-template></save-template>

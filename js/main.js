@@ -17,7 +17,6 @@ import { componentsReady } from '../components/main.js';
 async function init() {
   const [, saved] = await Promise.all([componentsReady, loadSavedState()]);
 
-  const navBar = document.querySelector('navigation-bar');
   const webhookInput = document.querySelector('webhook-input');
   const templateSystem = document.querySelector('template-system');
   const timestampManager = document.querySelector('timestamp-manager');
@@ -86,7 +85,6 @@ async function init() {
   }
   if (saved?.linkProblem) showToast(saved.linkProblem, true);
   const showWebhooks = () => {
-    navBar.setWebhookStatus(webhookInput.HasWebhook);
     livePreview.setIdentity(webhookInput.previewIdentity);
   };
   showWebhooks();
@@ -94,7 +92,6 @@ async function init() {
 
   // Editor + slot events
   document.addEventListener('timezone-change', () => timestampManager.RefreshZone());
-  document.addEventListener('show-webhooks-request', () => webhookInput.Reveal());
   document.addEventListener('webhook-change', showWebhooks);
   document.addEventListener('slots-change', sync);
   // No sync here: the slot announces `slots-change` right after this.

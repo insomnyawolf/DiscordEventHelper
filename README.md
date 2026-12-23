@@ -80,6 +80,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
 * [x] Spoiler option for uploaded pictures (as files attached to the message: Discord ignores it for embed pictures)
 * [ ] Code highlighting for code blocks with a language in the preview
+* [ ] Arrow keys (and Home/End) to move through the top bar menus
 
 ## Ai disclaimer
 

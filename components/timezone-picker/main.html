@@ -1,6 +1,8 @@
-<span data-ref="label">Local timezone:</span>
-<button data-ref="button" type="button" class="tz-button" aria-haspopup="listbox"
-    title="Choose the time zone you type dates in" aria-label="Time zone for typing dates"></button>
+<!-- One button for the whole picker, label included: the browser opens and closes the list for it. -->
+<button data-ref="button" type="button" class="tz-button" aria-haspopup="listbox" title="Choose the time zone you type dates in">
+    <span data-ref="label" class="tz-label">Local timezone:</span>
+    <span data-ref="zone" class="tz-zone"></span>
+</button>
 
 <!-- A popover: drawn above everything (no parent's clipping can cut it off); the browser closes it on an outside click or Escape. -->
 <div data-ref="menu" class="menu tz-menu" popover>

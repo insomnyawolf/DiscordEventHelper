@@ -62,16 +62,6 @@ export default class WebhookInput extends Component {
       this.#changed();
     });
 
-    // Opened from the nav bar's pill: stays open while focus is inside, closes when it leaves or on Escape.
-    this.addEventListener('focusout', (e) => {
-      if (!this.contains(e.relatedTarget)) this.removeAttribute('data-open');
-    });
-    this.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || !this.hasAttribute('data-open')) return;
-      this.removeAttribute('data-open');
-      document.activeElement?.blur();
-    });
-
     // Typing fires per keystroke; the list is saved and announced once things settle.
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {
       read: () => this.rows.map(row => row.Data),
@@ -119,13 +109,6 @@ export default class WebhookInput extends Component {
     this.#store.save();
   }
 
-  /** Brings the panel up and puts focus in it (the first webhook's name), e.g. from the nav bar's status pill. */
-  Reveal() {
-    this.setAttribute('data-open', '');
-    this.scrollIntoView({ block: 'nearest' });
-    this.rows[0]?.DataRef.nameInput.focus({ preventScroll: true });
-  }
-
   /** @returns {HTMLElement[]} every webhook-row, filled in or not */
   get rows() {
     return [...this.DataRef.webhookList.children];
@@ -163,11 +146,6 @@ export default class WebhookInput extends Component {
     dr.removeBtn.disabled = this.#busy || !selected.length;
     dr.selectAll.checked = selected.length === rows.length;
     dr.selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
-  }
-
-  /** True when at least one webhook has a URL. */
-  get HasWebhook() {
-    return this.rows.some(row => row.Url);
   }
 
   /** Who the preview should show as posting: the first ticked webhook with a name or picture (its override, else its own in Discord), else null. */

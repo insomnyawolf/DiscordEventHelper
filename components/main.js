@@ -8,6 +8,7 @@ const COMPONENTS = [
   'webhook-input',
   'live-preview',
   'confirm-modal',
+  'about-modal',
   'toast-stack',
   'save-template',
   'navigation-bar',

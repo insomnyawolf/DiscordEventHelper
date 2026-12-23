@@ -1,53 +1,64 @@
 import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
-import { isWideLayout, setSingleColumn } from '../../js/layout.js';
+import { isDesktop, isWideLayout, setSingleColumn, isNavPinned, setNavPinned } from '../../js/layout.js';
 
+/**
+ * The top bar: the name (back to the top), three menus and the time zone dates are typed in.
+ * - Presets: add an example, back up or restore every preset (js/preset-actions.js does the file work).
+ * - Settings: one or three columns (desktop), and pinning the bar.
+ * - Help: About (the README), Discord's webhook guide and the source on GitHub.
+ */
 export default class NavigationBar extends Component {
   ComponentReady() {
     const dr = this.DataRef;
-    this.#buildExamplesMenu();
-    // Backup/restore are handled in js/preset-actions.js, which owns the files.
-    dr.exportBtn.addEventListener('click', () => this.Emit('export-presets-request'));
-    dr.importBtn.addEventListener('click', () => this.Emit('import-presets-request'));
-    // The webhooks live in their own component; js/main.js brings them up.
-    dr.webhookPill.addEventListener('click', () => this.Emit('show-webhooks-request'));
-    dr.layoutBtn.addEventListener('click', () => setSingleColumn(isWideLayout()));
-    document.addEventListener('layout-change', () => this.#showLayout());
-    this.#showLayout();
+    // The browser opens and closes each menu (and keeps aria-expanded on its button in step).
+    dr.presetsBtn.popoverTargetElement = dr.presetsMenu;
+    dr.settingsBtn.popoverTargetElement = dr.settingsMenu;
+    dr.helpBtn.popoverTargetElement = dr.helpMenu;
+
+    this.#buildExamples();
+    const fromMenu = (menu, action) => () => { menu.hidePopover(); action(); };
+    dr.exportBtn.addEventListener('click', fromMenu(dr.presetsMenu, () => this.Emit('export-presets-request')));
+    dr.importBtn.addEventListener('click', fromMenu(dr.presetsMenu, () => this.Emit('import-presets-request')));
+    dr.aboutBtn.addEventListener('click', fromMenu(dr.helpMenu, () => document.querySelector('about-modal').open()));
+    dr.brand.addEventListener('click', scrollToTop);
+
+    dr.singleColumnInput.addEventListener('change', () => setSingleColumn(dr.singleColumnInput.checked));
+    dr.pinInput.addEventListener('change', () => setNavPinned(dr.pinInput.checked));
+    // The menu shows the current choices each time it opens (the layout can change with the window size).
+    dr.settingsMenu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') this.#showSettings(); });
   }
 
-  // The layout button names the layout it switches to.
-  #showLayout() {
-    const wide = isWideLayout();
-    this.DataRef.layoutBtn.textContent = wide ? '1 Column' : '3 Columns';
-    this.DataRef.layoutBtn.title = wide ? 'Stack the panels in one column' : 'Show the panels side by side in three columns';
+  #showSettings() {
+    const dr = this.DataRef;
+    dr.layoutOption.hidden = !isDesktop(); // one or three columns is a choice only where three fit
+    dr.singleColumnInput.checked = !isWideLayout();
+    dr.pinInput.checked = isNavPinned();
   }
 
   // Examples are not presets themselves: picking one adds a copy to the user's own presets.
-  #buildExamplesMenu() {
-    const { examplesBtn, examplesMenu } = this.DataRef;
-    const title = document.createElement('p');
-    title.className = 'menu-title';
-    title.textContent = 'Add an example as a new preset';
-    examplesMenu.append(title, ...EXAMPLES.map(example => {
+  #buildExamples() {
+    const { examplesList, presetsMenu } = this.DataRef;
+    examplesList.replaceChildren(...EXAMPLES.map(example => {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'menu-item';
       item.textContent = example.name;
       item.addEventListener('click', () => {
-        examplesMenu.hidePopover();
+        presetsMenu.hidePopover();
         this.Emit('example-select', { example });
       });
       return item;
     }));
-    // The browser opens and closes it (and keeps aria-expanded on the button in step).
-    examplesBtn.popoverTargetElement = examplesMenu;
   }
+}
 
-  /** @param {boolean} hasWebhook */
-  setWebhookStatus(hasWebhook) {
-    const dr = this.DataRef;
-    dr.dot.classList.toggle('ready', hasWebhook);
-    dr.text.textContent = hasWebhook ? 'Webhook Ready' : 'No Webhook Set';
+/** Back to the top: the page, and on the three-column layout every column and panel that scrolls on its own. */
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  for (const el of document.querySelectorAll('main *')) {
+    if (el.scrollTop > 0 && !(el instanceof HTMLTextAreaElement) && !el.classList.contains('tag-overlay')) {
+      el.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 }

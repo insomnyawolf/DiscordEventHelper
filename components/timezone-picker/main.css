@@ -7,31 +7,34 @@ timezone-picker {
   max-width: 100%;
   white-space: normal;
 
+  /* The label and the zone, as one button. */
   .tz-button {
     anchor-name: --tz-button;
-    padding: 0 0.25rem;
-    border-radius: 0.25rem;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    color: inherit;
+  }
+
+  .tz-zone {
     color: var(--discord-text);
     font-weight: 500;
   }
 
-  .tz-button::after {
+  .tz-zone::after {
     content: ' ▾';
   }
 
-  .tz-button:hover {
-    background: var(--discord-elevated);
-  }
-
   /* A zone other than the browser's own is in use. */
-  .tz-button.custom {
+  .tz-zone.custom {
     color: var(--discord-orange);
   }
 
-  /* The menu's look and placement are the shared .menu (styles/app.css). */
+  /* The menu's look and placement are the shared .menu (styles/app.css). The picker sits at the right end
+     of the top bar, so the list hangs from its right edge, staying on screen. */
   .tz-menu {
     position-anchor: --tz-button;
-    left: anchor(left);
+    right: anchor(right);
     width: 17rem;
     font-size: 0.8125rem;
     font-weight: 400;

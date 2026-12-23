@@ -1,0 +1,28 @@
+about-modal {
+  .about-card {
+    max-width: 48rem;
+    max-height: calc(100dvh - 2rem);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .about-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+
+    h3 { margin: 0; }
+
+    button { padding: 0.25rem 0.625rem; }
+  }
+
+  .about-body {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+
+    > .md-h:first-child { margin-top: 0; }
+  }
+}
