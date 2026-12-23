@@ -66,7 +66,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
 * [x] Move the nav bar to it's own component and rework it
     * [x] Rework how the backup and restore is made after this change
-    * [ ] Label the backup file (app name and version) so a wrong JSON file gets a clear error
+    * [x] Label the backup file (app name and version) so a wrong JSON file gets a clear error
 * [x] Merge Export / Easy Edit logic as much as possible
 * [x] Rework Interface to better use the space
 * [x] Move al logic that is part of a component into that component
@@ -77,7 +77,6 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Timezones ;-;
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
 * [x] Opcional 1 column layout on desktop
-* [ ] More embed parts: footer, author, thumbnail and fields
 * [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
 * [x] Spoiler option for uploaded pictures (as files attached to the message: Discord ignores it for embed pictures)
 * [ ] Code highlighting for code blocks with a language in the preview
@@ -96,6 +95,7 @@ Getting this project to a point where i am really happy with it will take time b
 * [ ] Ctrl+Enter to send: it would still need the confirm dialog, so it saves very little
 * [ ] Editing an already posted message through the webhook: it would need message ids kept per webhook (lost on reload) and a second code path, so deleting the message in Discord and sending it again is the way for now
 * [ ] Duplicate a group of relative timestamps in one go (for example to repeat the same schedule next week), this is usefull but how much compared to what it requieres?
+* [ ] More embed parts: footer, author, thumbnail and fields
 * [ ] Posting on forum channels (i don't hate myself enough yet)
 
 ## Other

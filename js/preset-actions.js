@@ -79,21 +79,19 @@ export function setupPresetActions({ templateSystem, saveModal, applyPreset, syn
   document.addEventListener('export-presets-request', () => downloadBackup(templateSystem.Presets));
 
   document.addEventListener('import-presets-request', async (e) => {
-    let list;
-    try {
-      list = await readBackup(e.detail.file);
-    } catch {
-      showToast('That file is not a presets backup', true);
+    const { presets, problem } = await readBackup(e.detail.file);
+    if (problem) {
+      showToast(problem, true);
       return;
     }
-    const replaced = templateSystem.replacedNames(list);
+    const replaced = templateSystem.replacedNames(presets);
     if (replaced.length) {
       const ok = await confirmAction('Restore Presets',
         `${replaced.length} of your presets will be replaced by the ones in the file: ${replaced.join(', ')}.`,
         { confirm: 'Restore' });
       if (!ok) return;
     }
-    const { added, updated } = templateSystem.importPresets(list);
+    const { added, updated } = templateSystem.importPresets(presets);
     // The selected preset may have just been updated: reload it so the editor can't overwrite it.
     applyPreset(templateSystem.selectedPreset);
     showToast(`Restored presets: ${added} new, ${updated} updated`);
