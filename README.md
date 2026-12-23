@@ -63,7 +63,6 @@ Just vanilla JS, no build step: serve the folder with any static server.
 ## ToDo
 
 * [x] Accesibility improvements
-* [ ] Cleanups (i'll probably never think it's clean enough i guess)
 * [x] Move the nav bar to it's own component and rework it
     * [x] Rework how the backup and restore is made after this change
     * [x] Label the backup file (app name and version) so a wrong JSON file gets a clear error
@@ -77,10 +76,11 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Timezones ;-;
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
 * [x] Opcional 1 column layout on desktop
-* [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
 * [x] Spoiler option for uploaded pictures (as files attached to the message: Discord ignores it for embed pictures)
+* [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
 * [ ] Code highlighting for code blocks with a language in the preview
 * [ ] Arrow keys (and Home/End) to move through the top bar menus
+* [ ] Cleanups (i'll probably never think it's clean enough i guess)
 
 ## Ai disclaimer
 
