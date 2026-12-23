@@ -44,7 +44,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Edit links that reopen a template for editing: copy one, or post it to a webhook
 * Back up and restore all your presets as a JSON file
 * Changes sync between open tabs
-* Examples to start from, plus an "Everything (Test)" one that uses every feature at once for testing
+* Examples to start from, plus two for testing: "Everything (Test)" uses nearly every feature at once, "Spoilers (Test)" shows how spoilers hide pictures and embeds
 
 ### Privacy
 

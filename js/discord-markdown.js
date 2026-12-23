@@ -5,9 +5,9 @@ import { isHttpUrl } from './util.js';
 
 // Turns a Discord message into safe HTML, the way Discord shows it: code blocks, headings, small text,
 // quotes, lists, links, spoilers, mentions, timestamps and the usual bold / italic / underline / strike.
-// A small recursive parser, like Discord's own: block rules split the text into blocks (a quote is parsed
-// again as blocks), then inline rules go through each block's text left to right, and formatting parses
-// its inside again. Plain text is escaped as it is copied; only the tags built here ever reach the page.
+// A small recursive parser, like Discord's own: it reads the text left to right, trying the block rules at the
+// start of each line and the inline rules everywhere else. Quotes and formatting parse their inside again, so
+// formatting left open runs on through the lists and headings after it, as in Discord. Plain text is escaped as it is copied; only the tags built here ever reach the page.
 
 /**
  * Text made safe to put in HTML, inside an element or a quoted attribute.
@@ -83,6 +83,7 @@ function codeBlockHtml(code) {
  * @property {boolean} links whether bare and masked links are made (off inside a link label)
  * @property {boolean} inQuote whether we are inside a quote (Discord does not nest quotes)
  * @property {boolean} spoiler whether we are inside a spoiler (its pictures are hidden too)
+ * @property {boolean} longItalic whether we are inside an italic of several lines: Discord then makes no spoilers and previews no pictures
  * @property {{ spoilerLink: boolean }} found shared by the whole parse: whether a bare link sat inside a spoiler
  */
 
@@ -123,6 +124,15 @@ function matchAt(rules, src, pos, state) {
  */
 function linksOn(state) {
   return state.links;
+}
+
+/**
+ * Rule condition: spoilers are made here (not inside an italic of several lines).
+ * @param {ParseState} state
+ * @returns {boolean}
+ */
+function spoilersOn(state) {
+  return !state.longItalic;
 }
 
 /**
@@ -175,16 +185,15 @@ const INLINE_RULES = [
   [new RegExp(`\\*\\*(${BODY})\\*\\*(?!\\*)`, 'y'), (m, st) => `<strong>${inline(m[1], st)}</strong>`],
   // __underline__
   [new RegExp(`__(${BODY})__(?!_)`, 'y'), (m, st) => `<u>${inline(m[1], st)}</u>`],
-  // *italic*, with no space just inside the stars; a ** inside is taken as a pair, never as the end (as in Discord)
-  [/\*(?=\S)((?:\*\*|\\[\s\S]|\s+(?:\\[\s\S]|[^\s*\\]|\*\*)|[^\s*\\])+?)\*(?!\*)/y, (m, st) => `<em>${inline(m[1], st)}</em>`],
+  // *italic*, with no space after the first star; a ** inside is taken as a pair, never as the end (as in Discord)
+  [/\*(?=\S)((?:\*\*|\\[\s\S]|[^*\\])+?)\*(?!\*)/y, (m, st) =>
+    `<em>${inline(m[1], { ...st, longItalic: st.longItalic || m[1].includes('\n') })}</em>`],
   // _italic_, only when not inside a word (snake_case_name stays as it is)
   [/\b_((?:__|\\[\s\S]|[^\\_])+?)_\b/y, (m, st) => `<em>${inline(m[1], st)}</em>`],
   // ~~strikethrough~~
   [new RegExp(`~~(${BODY})~~(?!~)`, 'y'), (m, st) => `<s>${inline(m[1], st)}</s>`],
   // ||spoiler||: hidden until clicked; picture links inside are hidden too
-  [new RegExp(`\\|\\|(${BODY})\\|\\|`, 'y'), (m, st) => spoilerHtml('md-spoiler', 'Spoiler', inline(m[1], { ...st, spoiler: true }))],
-  // a line break inside a paragraph
-  [/\n/y, () => '<br>'],
+  [new RegExp(`\\|\\|(${BODY})\\|\\|`, 'y'), (m, st) => spoilerHtml('md-spoiler', 'Spoiler', inline(m[1], { ...st, spoiler: true })), spoilersOn],
 ];
 
 // The characters an inline rule can start with; any other character is plain text, skipped over in one go.
@@ -203,35 +212,54 @@ export function spoilerHtml(cls, what, innerHtml) {
 
 /**
  * A bare link: shown as a paperclip and file name for Discord uploads, kept for the picture previews when
- * it points at an image. Punctuation right after it ("see https://x.png.") is not part of it.
+ * it points at an image. Punctuation right after it ("see https://x.png.") is not part of it, nor is a || that hides nothing.
  * @param {string} url the link as matched
  * @param {ParseState} state image links found are pushed to its images
  * @returns {string} HTML
  */
-function autoLink(url, { images, spoiler, found }) {
-  const trail = url.match(/[.,!?;:'")\]]+$/)?.[0] ?? '';
+function autoLink(url, { images, spoiler, longItalic, found }) {
+  const trail = url.match(/[.,!?;:'")\]|]+$/)?.[0] ?? '';
   const clean = url.slice(0, url.length - trail.length);
   if (spoiler) found.spoilerLink = true;
-  if (isImageUrl(clean)) images.push({ url: clean, spoiler });
+  if (isImageUrl(clean) && !longItalic) images.push({ url: clean, spoiler });
   const file = attachmentName(clean);
   const shown = file ? link(clean, PAPERCLIP + escapeHtml(file), 'md-attachment') : link(clean, escapeHtml(clean));
   return shown + escapeHtml(trail);
 }
 
 /**
- * Text without block syntax (it may span lines): escapes it and applies the inline rules.
+ * The inside of formatting, a heading, a list item...: text that starts in the middle of a line, though a line
+ * further on can still start a list, a heading or a quote.
  * @param {string} src
  * @param {ParseState} state
  * @returns {string} HTML
  */
 function inline(src, state) {
+  const { html, end } = paragraph(src, 0, state);
+  return end < src.length ? html + blocks(src.slice(end), state) : html;
+}
+
+/**
+ * Reads text with the inline rules, up to the end or to a line that a block rule takes.
+ * @param {string} src
+ * @param {number} pos where to start
+ * @param {ParseState} state
+ * @returns {{ html: string, end: number }} `end` is where that line starts (the line break before it is dropped)
+ */
+function paragraph(src, pos, state) {
   let html = '';
-  let plainStart = 0; // where the text not yet copied out starts
-  let pos = 0;
+  let plainStart = pos; // where the text not yet copied out starts
   for (;;) {
     INLINE_START.lastIndex = pos;
     if (!INLINE_START.exec(src)) break;
     pos = INLINE_START.lastIndex - 1;
+    if (src[pos] === '\n') {
+      html += escapeHtml(src.slice(plainStart, pos));
+      plainStart = ++pos;
+      if (matchAt(BLOCK_RULES, src, pos, state)) return { html, end: pos };
+      html += '<br>';
+      continue;
+    }
     const hit = matchAt(INLINE_RULES, src, pos, state);
     if (!hit) {
       pos++;
@@ -241,7 +269,7 @@ function inline(src, state) {
     pos += hit.m[0].length;
     plainStart = pos;
   }
-  return html + escapeHtml(src.slice(plainStart));
+  return { html: html + escapeHtml(src.slice(plainStart)), end: src.length };
 }
 
 /**
@@ -301,26 +329,6 @@ const BLOCK_RULES = [
 ];
 
 /**
- * Where the paragraph starting at `pos` ends: at the next line a block rule takes, except inside a code
- * block that is closed further on.
- * @param {string} src
- * @param {number} pos the start of a line
- * @param {ParseState} state
- * @returns {number} the index right after the paragraph's last line
- */
-function paragraphEnd(src, pos, state) {
-  let fences = 0;
-  for (;;) {
-    const nl = src.indexOf('\n', pos);
-    if (nl < 0) return src.length;
-    fences += src.slice(pos, nl).split('```').length - 1;
-    pos = nl + 1;
-    if (fences % 2 && src.includes('```', pos)) continue;
-    if (matchAt(BLOCK_RULES, src, pos, state)) return pos;
-  }
-}
-
-/**
  * Text with block syntax: code blocks, quotes, headings, small text, lists and paragraphs.
  * @param {string} src
  * @param {ParseState} state
@@ -336,9 +344,9 @@ function blocks(src, state) {
       pos += hit.m[0].length;
       continue;
     }
-    const end = paragraphEnd(src, pos, state);
-    html += `<div class="md-p">${inline(src.slice(pos, end).replace(/\n$/, ''), state)}</div>`;
-    pos = end;
+    const text = paragraph(src, pos, state);
+    html += `<div class="md-p">${text.html}</div>`;
+    pos = text.end;
   }
   return html;
 }
@@ -355,7 +363,7 @@ export function renderDiscordMarkdown(text) {
   if (!src) return { html: '', images: [], spoilerLink: false };
   // A message that is nothing but one picture link shows just the picture; Discord hides the link text.
   if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [{ url: src, spoiler: false }], spoilerLink: false };
-  const state = { images: [], links: true, inQuote: false, spoiler: false, found: { spoilerLink: false } };
+  const state = { images: [], links: true, inQuote: false, spoiler: false, longItalic: false, found: { spoilerLink: false } };
   return { html: blocks(src, state), images: state.images, spoilerLink: state.found.spoilerLink };
 }
 

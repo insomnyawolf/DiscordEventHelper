@@ -68,8 +68,6 @@ export const EXAMPLES = [
       '-# Small grey text with a {Start:R} timestamp\n' +
       'Plain text with **bold**, *italic*, _italic too_, __underline__, ~~strike~~ and ***bold italic***.\n' +
       'Nested: **bold with *italic* and __underline__ inside**, ||a spoiler with **bold** and `code`||.\n' +
-      'Overlapping: **bold *not italic** still*. Escaped: \\*not italic\\*, \\# not a heading.\n' +
-      'Words stay whole: snake_case_name and file_name_here.\n' +
       '**Bold that spans\nthree lines\nlike this**\n' +
       '\n' +
       'Inline `code with **no** formatting` and ``code with a ` backtick``.\n' +
@@ -78,7 +76,6 @@ export const EXAMPLES = [
       'Links: [masked **bold** link](https://example.com/page), <https://example.com/no-preview>, ' +
       'bare https://example.com/path?x=1&y=2. And an upload: https://cdn.discordapp.com/attachments/1/2/rules.pdf\n' +
       `A picture: ${SAMPLE_PICTURE}\n` +
-      `A spoilered picture: ||${SAMPLE_SPOILER_PICTURE}||\n` +
       '\n' +
       'Every style: {Start:t} | {Start:T} | {Start:d} | {Start:D} | {Start:f} | {Start:F} | {Start:R}\n' +
       'Default style: {Start} | Slot with its own style: {Doors} | Chained: {End} | Before: {Warmup}\n' +
@@ -111,7 +108,7 @@ export const EXAMPLES = [
     globalFormat: 'F',
     pings: [],
     embeds: [{
-      title: 'Everything (Test) embed',
+      title: 'First embed: formatting',
       url: 'https://example.com/event',
       color: '#5865f2',
       description:
@@ -122,40 +119,52 @@ export const EXAMPLES = [
       '  - Nested\n' +
       '[Masked link](https://example.com) | <@&123456789012345678>\n' +
       'Starts {Start:F} ({Start:R}), ends {End:t}\n' +
-      'Typed timestamp, no slot needed: <t:1767225600:F> (<t:1767225600:R>)\n' +
-      '\n' +
-      '-# Edge cases (in the embed, as the message is near Discord\'s 2000 characters): the next lines stay plain text unless they say otherwise\n' +
-      '#no space | #### four hashes\n' +
-      '-#no space\n' +
-      '>no space\n' +
-      '>>>no space\n' +
-      '-no space\n' +
-      '1.no space\n' +
-      '<b>not html</b> & &amp; stay as typed\n' +
-      'More escapes: \\_ \\~ \\| \\` \\@everyone (no ping)\n' +
-      'Not italic, spaces just inside: * spaced stars *\n' +
-      '`code with ||no spoiler|| and <@123> and **no bold**`\n' +
-      'Link edges: [masked with a title](https://example.com/titled "the title") | ' +
-      '(see https://example.com/page) | https://example.com/a.jpg. | ||[hidden masked link](https://example.com/secret)||\n' +
-      'Mixed: __underline with _italic_ inside__ | ~~strike with ||spoiler|| inside~~ | 🎉 **bold 🎉 emoji** 🎉\n' +
+      'Typed timestamp, no slot needed: <t:1767225600:F> (<t:1767225600:R>)',
+      image: SAMPLE_PICTURE,
+    }, {
+      title: 'Second embed: edge cases',
+      color: '#57f287',
+      description:
+      '-# Each line says what it should look like; "plain" means it stays as typed\n' +
+      '#no space after it: plain\n' +
+      '#### four hashes: plain\n' +
+      '-#no space after it: plain\n' +
+      '>no space after it: plain\n' +
+      '>>>no space after it: plain\n' +
+      '-no space after it: plain\n' +
+      '1.no space after it: plain\n' +
+      '\\# escaped heading: plain, without the backslash\n' +
+      '\\> escaped quote: plain, without the backslash\n' +
+      '\\- escaped list: plain, without the backslash\n' +
+      '\\*escaped stars\\*, \\_, \\~, \\| and \\`: plain, without the backslashes\n' +
+      '\\@everyone: plain, no ping\n' +
+      '<b>not html</b> & &amp;: plain\n' +
+      '* spaced stars * make a bullet, not italic\n' +
+      'snake_case_name and file_name_here: plain\n' +
+      '`||a|| <@123> **b**`: code, nothing formatted in it\n' +
+      '[masked with a title](https://example.com/titled "the title"): a link, the title only on hover\n' +
+      '(https://example.com/page): the parentheses are not part of the link\n' +
+      'https://example.com/a.jpg.: the last dot is not part of the link\n' +
+      '||[masked link](https://example.com/secret)||: a spoiler with a link in it\n' +
+      '__underline with _italic_ inside__: both\n' +
+      '~~strike with ||spoiler|| inside~~: both\n' +
+      '🎉 **bold 🎉 emoji** 🎉: an emoji inside and around bold\n' +
       '||A spoiler that spans\ntwo lines||\n' +
       'Three blank lines follow:\n' +
       '\n\n\n' +
       'A very long word: Supercalifragilisticexpialidocious' + 'Wordwithoutanyspaces'.repeat(3) + '\n' +
       'A very long link: https://example.com/' + 'very-long-path-segment/'.repeat(4) + 'end\n' +
       '```\nA code block with no language\n```',
-      image: SAMPLE_PICTURE,
     }, {
-      title: 'Second embed: the schedule',
-      color: '#57f287',
-      description:
-        '**Doors:** {Doors:t}\n' +
-        '**Warmup:** {Warmup:t}\n' +
-        '**Start:** {Start:t} ({Start:R})\n' +
-        '**End:** {End:t}',
-    }, {
+      // No title. Its last line leaves a * open, which Discord carries into whatever follows: keep it last.
       color: '#fee75c',
-      description: '-# Third embed: no title, a short text and a picture of its own',
+      description:
+      '-# Third embed: no title, the schedule and a picture\n' +
+      '**Doors:** {Doors:t}\n' +
+      '**Warmup:** {Warmup:t}\n' +
+      '**Start:** {Start:t} ({Start:R})\n' +
+      '**End:** {End:t}\n' +
+      'Overlapping: **bold *not italic** still*',
       image: SAMPLE_SPOILER_PICTURE,
     }],
     slots: [
@@ -164,6 +173,27 @@ export const EXAMPLES = [
       { id: 't3', label: 'Warmup', mode: 'relative', refId: 't2', offsetMinutes: -15 },
       { id: 't4', label: 'End', mode: 'relative', refId: 't1', offsetMinutes: 150 }
     ]
+  },
+  {
+    // Kept apart from "Everything": a spoilered link in the message makes Discord hide every embed behind a spoiler.
+    name: 'Spoilers (Test)',
+    template:
+      'Text: ||a spoiler with **bold** and `code`||\n' +
+      `A picture: ${SAMPLE_PICTURE}\n` +
+      `A spoilered picture: ||${SAMPLE_SPOILER_PICTURE}||\n` +
+      '-# The spoilered link hides both embeds below too',
+    globalFormat: DEFAULT_FORMAT,
+    pings: [],
+    embeds: [{
+      title: 'Hidden embed',
+      url: 'https://example.com/event',
+      description: 'Its [link](https://example.com) opens only once shown. ||A spoiler in a spoiler||',
+    }, {
+      title: 'Hidden embed with a picture',
+      color: '#ed4245',
+      image: SAMPLE_PICTURE,
+    }],
+    slots: [],
   }
 ];
 
