@@ -110,7 +110,6 @@ timestamp-manager {
   @media (min-width: 1024px) { :root:not(.single-column) & {
     display: flex;
     flex-direction: column;
-    min-height: 0;
 
     details,
     details::details-content {

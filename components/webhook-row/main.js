@@ -100,6 +100,12 @@ export default class WebhookRow extends Component {
   /** True when the last send to this webhook failed (and the URL hasn't been edited since). */
   get Failed() { return this.DataRef.status.dataset.state === 'error'; }
 
+  /**
+   * True while the last message sent here failed: what "Retry Failed" goes by. Apart from `Failed`, which an
+   * edit link sets too.
+   */
+  MessageFailed = false;
+
   /** Shows the outcome of a send: 'sending' | 'ok' (fades) | 'error' (stays, message in the tooltip) | ''. */
   SetStatus(state, message = '') {
     clearTimeout(this.#statusTimer);
@@ -158,6 +164,7 @@ export default class WebhookRow extends Component {
     dr.avatar.addEventListener('avatar-load', () => dr.avatarInput.classList.remove('invalid'));
     dr.identityBtn.addEventListener('click', () => { this.Expanded = dr.identity.hidden; });
     dr.urlInput.addEventListener('input', () => {
+      this.MessageFailed = false;
       if (this.Failed) this.SetStatus('');
       this.#markUrl();
       this.#checkSoon();

@@ -27,7 +27,7 @@ export default class PresetPicker extends Component {
       menu: dr.menu,
       search: dr.search,
       empty: dr.empty,
-      filter: words => this.#filter(words),
+      entries: () => this.#entries(),
       touchFocus: false, // the keyboard would cover the list, and most of the time it is one tap away
     });
 
@@ -83,16 +83,13 @@ export default class PresetPicker extends Component {
     }
   }
 
-  /** Shows the presets whose name has every word, and returns their buttons. */
-  #filter(words) {
-    const shown = [];
-    for (const row of this.DataRef.list.children) {
-      const pick = row.querySelector('.preset-pick');
-      const name = pick.textContent.toLowerCase();
-      row.hidden = !words.every(word => name.includes(word));
-      if (!row.hidden) shown.push(pick);
-    }
-    return shown;
+  /** What the search goes through: each preset's button, found by its name. */
+  #entries() {
+    return [...this.DataRef.list.children].map((row) => {
+      const option = row.querySelector('.preset-pick');
+      const name = option.textContent.toLowerCase();
+      return { option, row, matches: word => name.includes(word) };
+    });
   }
 }
 

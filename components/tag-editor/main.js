@@ -18,7 +18,7 @@ const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
  * With the `compact` attribute it is a nine-line box instead of filling the space it is given.
  *
  * API: `value`, `Labels` (the known tag names), `insertAtCursor(text)`. The `placeholder`
- * attribute is passed through. Native `input` events bubble out of the element as usual.
+ * and `label` (its name for screen readers) attributes are passed through. Native `input` events bubble out of the element as usual.
  */
 export default class TagEditor extends Component {
   /** @type {string[]} the slot labels that count as known tags (highlighted as valid) */
@@ -27,6 +27,7 @@ export default class TagEditor extends Component {
   ComponentReady() {
     const { textarea } = this.DataRef;
     if (this.hasAttribute('placeholder')) textarea.placeholder = this.getAttribute('placeholder');
+    textarea.ariaLabel = this.getAttribute('label');
 
     textarea.addEventListener('input', () => {
       this.#fit();

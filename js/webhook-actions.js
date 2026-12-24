@@ -35,20 +35,23 @@ async function buildEditLinkPayload(state) {
  * @returns {void}
  */
 export function setupWebhookActions({ webhookInput, getState }) {
-  async function send(rows, label, payload) {
+  async function send(rows, kind, payload) {
     if (webhookInput.Busy) return; // a send is already in flight
     webhookInput.Busy = true;
     try {
       rows.forEach(row => row.SetStatus('sending'));
       const errors = await postToTargets(rows.map(row => ({ url: row.Url, username: row.Username, avatarUrl: row.AvatarUrl })), payload);
-      rows.forEach((row, i) => row.SetStatus(errors[i] ? 'error' : 'ok', errors[i]?.message ?? ''));
+      rows.forEach((row, i) => {
+        if (kind === 'message') row.MessageFailed = Boolean(errors[i]);
+        row.SetStatus(errors[i] ? 'error' : 'ok', errors[i]?.message ?? '');
+      });
 
       const failed = errors.filter(Boolean);
       if (failed.length) {
         showToast(`Failed to send (${failed.length}/${rows.length}): ${failed[0].message}`, true);
       } else {
         const where = rows.length === 1 ? rows[0].DisplayName : `${rows.length} webhook(s)`;
-        showToast(`${label} sent to ${where}!`);
+        showToast(`${PAYLOADS[kind].label} sent to ${where}!`);
       }
     } catch (err) {
       rows.forEach(row => row.SetStatus(''));
@@ -78,7 +81,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
       showToast(tooLong(problem), true);
       return;
     }
-    const retry = rows.some(row => row.Failed);
+    const retry = kind === 'message' && rows.some(row => row.MessageFailed);
     const names = rows.map(row => row.DisplayName).join(', ');
     // A ping reaches real people, and cannot be taken back by deleting the message.
     const pings = findPings(payload);
@@ -87,7 +90,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
       `${retry ? 'Re-send to the' : 'Post to'} ${rows.length} webhook(s): ${names}?`,
       pings.length ? { confirm: 'Send and notify' } : undefined,
     );
-    if (ok) send(rows, label, payload);
+    if (ok) send(rows, kind, payload);
   });
 
   document.addEventListener('copy-edit-link', () => copyText(buildTemplateEditUrl(getState()), 'Edit link copied to clipboard!'));

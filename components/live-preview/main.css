@@ -11,7 +11,6 @@ live-preview {
     flex-wrap: wrap; /* the buttons drop to more lines rather than leaving the card */
     justify-content: flex-end;
     gap: 0.5rem;
-    background: var(--discord-surface);
   }
 
   /* Title on the left, the buttons and tabs packed on the right; whatever wraps stays right-aligned. */
@@ -132,8 +131,6 @@ live-preview {
 
   /* A whole embed behind a spoiler: the card blurred (and inert) until revealed. */
   .md-spoiler-embed { max-width: 520px; }
-  .md-spoiler-embed > .embed { margin-top: 0; }
-  .md-spoiler-embed:not(.revealed) > .embed { filter: blur(1rem); }
 
   .hidden-note {
     margin-top: 0.25rem;

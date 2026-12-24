@@ -19,7 +19,7 @@ export default class TimezonePicker extends Component {
   ComponentReady() {
     const { button, menu, search, empty, reset } = this.DataRef;
 
-    setupSearchMenu({ button, menu, search, empty, filter: words => this.#filter(words) });
+    setupSearchMenu({ button, menu, search, empty, entries: () => this.#entries() });
     reset.addEventListener('click', () => this.#choose(LOCAL_ZONE));
     // One listener for every option.
     this.DataRef.list.addEventListener('click', (e) => {
@@ -65,15 +65,12 @@ export default class TimezonePicker extends Component {
     this.Emit('timezone-change');
   }
 
-  /** Shows the zones that match every word, and returns their buttons. */
-  #filter(words) {
-    const shown = [];
-    for (const z of this.#loadZones()) {
-      z.item.hidden = !words.every(w => wordMatchesZone(w, z));
-      z.item.setAttribute('aria-selected', String(z.zone === getZone()));
-      if (!z.item.hidden) shown.push(z.item);
-    }
-    return shown;
+  /** What the search goes through: each zone's button, with the one in use marked. */
+  #entries() {
+    return this.#loadZones().map((z) => {
+      z.item.ariaSelected = String(z.zone === getZone());
+      return { option: z.item, matches: word => wordMatchesZone(word, z) };
+    });
   }
 }
 

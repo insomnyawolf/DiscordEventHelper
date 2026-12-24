@@ -4,8 +4,6 @@ template-system {
 
   /* Wide layout: the card fills its column; the editor grows, the card scrolls if it can't fit. */
   @media (min-width: 1024px) { :root:not(.single-column) & {
-    min-height: 0;
-
     .card {
       min-height: 0;
       overflow-y: auto;
@@ -86,7 +84,7 @@ template-system {
   }
 
   /* One tab per embed: a dot in its colour and its title; the selected one is lit. The tabs get their own
-     line under the title row ("Embeds", +, the total), so that row stays together however many there are. */
+     line under the title row ("Embeds", the total, +), so that row stays together however many there are. */
   .embed-tabs {
     order: 1;
     flex-basis: 100%;

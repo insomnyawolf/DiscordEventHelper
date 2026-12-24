@@ -5,9 +5,10 @@ import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName, moveSibling } from "../../js/util.js";
 import { DEFAULT_FORMAT } from "../../js/defaults.js";
 
-// Calendar dates as "YYYY-MM-DD" strings, worked out in UTC so no time zone or daylight saving gets in the way.
 // hours * minutes * seconds * milliseconds
-const DAY_MS = 24 * 60 * 60 * 1000; 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Calendar dates are "YYYY-MM-DD" strings, worked out in UTC so no time zone or daylight saving gets in the way.
 
 /**
  * @param {string} date "YYYY-MM-DD"

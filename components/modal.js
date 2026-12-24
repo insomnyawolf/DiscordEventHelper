@@ -6,8 +6,8 @@ import Component from './component.js';
  *
  * `ask(fill)` waits until any dialog already open here has been answered (so a second question can
  * never orphan the first), runs `fill` to set the texts, shows the overlay and resolves with whatever
- * `close(result)` is given. A click on the backdrop calls `dismiss()`, which closes with null;
- * override it to answer differently, or not at all.
+ * `close(result)` is given. A click on the backdrop or Escape calls `dismiss()`, which closes
+ * with null; override it to answer differently, or not at all.
  */
 export default class Modal extends Component {
   /** @type {((result: any) => void) | null} answers the question now open; null while closed */

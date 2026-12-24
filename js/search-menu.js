@@ -7,12 +7,12 @@
  * @param {HTMLElement} parts.menu the popover
  * @param {HTMLInputElement} parts.search
  * @param {HTMLElement} parts.empty shown when nothing matches
- * @param {(words: string[]) => HTMLElement[]} parts.filter shows only the options that match every word (all of them
- *   for no words), and returns those
+ * @param {() => { option: HTMLElement, row?: HTMLElement, matches: (word: string) => boolean }[]} parts.entries every
+ *   option, the row to hide with it (itself, unless given) and whether it matches a searched word (lower case)
  * @param {boolean} [parts.touchFocus] false: opening it on a touch screen leaves the on-screen keyboard closed
  * @returns {{ refresh: () => void }} refresh: filters again, after the options changed
  */
-export function setupSearchMenu({ button, menu, search, empty, filter, touchFocus = true }) {
+export function setupSearchMenu({ button, menu, search, empty, entries, touchFocus = true }) {
   /** @type {HTMLElement[]} the options the search leaves visible */
   let shown = [];
   /** @type {number} index in `shown` of the highlighted one (-1 = none) */
@@ -32,7 +32,11 @@ export function setupSearchMenu({ button, menu, search, empty, filter, touchFocu
   function refresh() {
     highlight(-1); // the highlight belongs to the old list
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    shown = filter(words);
+    shown = [];
+    for (const { option, row = option, matches } of entries()) {
+      row.hidden = !words.every(matches);
+      if (!row.hidden) shown.push(option);
+    }
     empty.hidden = shown.length > 0;
     // Not searching: start where we are. Searching: the first match (if any).
     const selected = words.length ? -1 : shown.findIndex(option => option.ariaSelected === 'true');

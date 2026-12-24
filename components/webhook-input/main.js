@@ -116,7 +116,7 @@ export default class WebhookInput extends Component {
   /** Who a send posts to: selected rows with a URL; for the message, only the ones that failed last time if any did. */
   targetRows(kind) {
     const targets = this.rows.filter(row => row.Url && row.Included);
-    const failed = kind === 'message' ? targets.filter(row => row.Failed) : [];
+    const failed = kind === 'message' ? targets.filter(row => row.MessageFailed) : [];
     return failed.length ? failed : targets;
   }
 
@@ -133,7 +133,7 @@ export default class WebhookInput extends Component {
     const rows = this.rows;
     const selected = rows.filter(row => row.Included);
     const withUrl = selected.filter(row => row.Url);
-    const failed = withUrl.filter(row => row.Failed).length;
+    const failed = withUrl.filter(row => row.MessageFailed).length;
 
     dr.sendBtn.textContent = failed ? `↻ Retry Failed (${failed})` : `➤ Send (${withUrl.length})`;
     dr.sendBtn.title = failed

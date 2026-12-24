@@ -121,11 +121,11 @@ const PICTURE_COLOR = 0x4e5058;
 
 /**
  * The addresses of the pictures linked in a message, each one once.
- * @param {string} content
+ * @param {{ url: string }[]} images from renderDiscordMarkdown()
  * @returns {string[]}
  */
-function linkedPictures(content) {
-  return [...new Set(renderDiscordMarkdown(content).images.map(image => image.url))];
+function pictureUrls(images) {
+  return [...new Set(images.map(image => image.url))];
 }
 
 /**
@@ -136,8 +136,9 @@ function linkedPictures(content) {
  * Discord doesn't preview picture links in a message that has embeds, so each gets an embed of its own (PICTURE in
  * `sources`), before the others and only while there is room.
  * Files attached to the message (`state.attachments`) go in `files` too, marked `attached`.
- * @param {import('./presets.js').PresetContent & { embeds: (import('./presets.js').EmbedData & { file?: File | null })[] }} state
- * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File }[], sources?: number[],
+ * @param {import('./presets.js').PresetContent & { embeds: (import('./presets.js').EmbedData & { file?: File | null })[],
+ *   attachments: { file: File, spoiler: boolean }[] }} state
+ * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File, attached?: boolean }[], sources?: number[],
  *   flags?: number, allowed_mentions?: { parse: import('./presets.js').PingKind[] } }}
  */
 export function buildWebhookPayload(state) {
@@ -154,7 +155,7 @@ export function buildWebhookPayload(state) {
     if (upload) files.push(upload);
   });
   if (embeds.length) {
-    const pictures = state.hidePreviews ? [] : linkedPictures(payload.content).slice(0, MAX_EMBEDS - embeds.length);
+    const pictures = state.hidePreviews ? [] : pictureUrls(renderDiscordMarkdown(payload.content).images).slice(0, MAX_EMBEDS - embeds.length);
     payload.embeds = [...pictures.map(url => ({ color: PICTURE_COLOR, image: { url } })), ...embeds];
     payload.sources = [...pictures.map(() => PICTURE), ...sources];
   }
@@ -281,13 +282,10 @@ export function messageWarnings(payload) {
     const silently = payload.flags & FLAGS.SUPPRESS_NOTIFICATIONS ? ' (silently: no push or desktop notification)' : '';
     warnings.push(`This message will mention: ${pings.join(', ')}${silently}.`);
   }
-  const embedsShown = payload.embeds?.length && !(payload.flags & FLAGS.SUPPRESS_EMBEDS);
-  // Without a || there is no spoiler to look for.
-  if (embedsShown && payload.content.includes('||') && renderDiscordMarkdown(payload.content).spoilerLink) {
-    warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
-  }
-  if (embedsShown) {
-    const left = linkedPictures(payload.content).length - payload.sources.filter(source => source === PICTURE).length;
+  if (payload.embeds?.length && !(payload.flags & FLAGS.SUPPRESS_EMBEDS)) {
+    const { images, spoilerLink } = renderDiscordMarkdown(payload.content);
+    if (spoilerLink) warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
+    const left = pictureUrls(images).length - payload.sources.filter(source => source === PICTURE).length;
     if (left) warnings.push(`${left} picture link(s) in the message won't show as pictures: with embeds, each one takes an embed, and Discord allows ${MAX_EMBEDS}.`);
   }
   return warnings;
