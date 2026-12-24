@@ -58,12 +58,14 @@ export function setupPresetActions({ templateSystem, presetPicker, saveModal, ap
     const { id, name } = templateSystem.getPreset(e.detail.id);
     const ok = await confirmAction('Delete Preset', `Delete preset "${name}"?`);
     if (ok) {
+      // Another preset than the open one: the editor stays as it is, there is only the list to save.
+      const show = id === templateSystem.selectedId ? applyPreset : sync;
       const { next, restore } = templateSystem.deletePreset(id);
-      applyPreset(next);
+      show(next);
       showToast(`Deleted "${name}"`, false, {
         label: 'Undo',
         onClick: () => {
-          applyPreset(restore());
+          show(restore());
           showToast(`Restored "${name}"`);
         },
       });

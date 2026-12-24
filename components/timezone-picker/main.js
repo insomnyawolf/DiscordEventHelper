@@ -15,6 +15,7 @@ export default class TimezonePicker extends Component {
   #zones = [];
   /** @type {string[] | null} the zones still to build (null: not started) */
   #todo = null;
+
   ComponentReady() {
     const { button, menu, search, empty, reset } = this.DataRef;
 

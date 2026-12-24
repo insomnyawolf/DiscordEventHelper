@@ -140,7 +140,7 @@ body {
   font-size: 0.85em;
 }
 
-/* ---------- Drop-down menus (the top bar's menus, the time zone picker) ---------- */
+/* ---------- Drop-down menus (everything in the top bar, "Move all") ---------- */
 
 .menu {
   padding: 0.375rem;
@@ -171,6 +171,14 @@ body {
   color: var(--discord-faint);
 }
 
+/* A line or two of explanation in a menu. */
+.menu-note {
+  padding: 0.25rem 0.625rem 0.375rem;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--discord-faint);
+}
+
 .menu-item {
   display: block;
   width: 100%;
@@ -184,10 +192,32 @@ body {
 .menu-item:hover,
 .menu-item.active { background: var(--discord-elevated); }
 
+.menu-item[aria-selected="true"] { color: var(--discord-orange); }
+
 .menu-sep {
   margin: 0.375rem 0.25rem;
   border: 0;
   border-top: 1px solid var(--discord-border);
+}
+
+/* A menu with a searchable list (js/search-menu.js). On phones it spans the screen; the doubled class
+   outweighs the placement each menu gives itself. */
+.search-menu input {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.menu-list {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 639.98px) {
+  .menu.search-menu {
+    left: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+  }
 }
 
 /* Said instead of a list when the search matches nothing. */

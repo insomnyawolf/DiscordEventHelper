@@ -5,13 +5,13 @@
 </button>
 
 <!-- A popover: drawn above everything (no parent's clipping can cut it off); the browser closes it on an outside click or Escape. -->
-<div data-ref="menu" class="menu tz-menu" popover>
+<div data-ref="menu" class="menu search-menu tz-menu" popover>
     <p class="menu-title">Type dates in</p>
     <input data-ref="search" type="search" autocomplete="off" spellcheck="false"
         placeholder="Search: Tokyo, CEST, GMT+9, -6..." aria-label="Search time zones"
         role="combobox" aria-expanded="true" aria-controls="tzList" aria-autocomplete="list" />
-    <div data-ref="list" id="tzList" class="tz-list" role="listbox" aria-label="Time zones"></div>
+    <div data-ref="list" id="tzList" class="menu-list tz-list" role="listbox" aria-label="Time zones"></div>
     <p data-ref="empty" class="menu-empty" hidden>No time zone matches.</p>
     <button data-ref="reset" type="button" class="menu-item tz-item">↺ Reset to my timezone</button>
-    <p class="tz-note">Only changes how you type dates. Everything is saved and posted as UTC, and Discord shows every reader their own time. Resets when the page reloads.</p>
+    <p class="menu-note">Only changes how you type dates. Everything is saved and posted as UTC, and Discord shows every reader their own time. Resets when the page reloads.</p>
 </div>

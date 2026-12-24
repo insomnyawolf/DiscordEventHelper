@@ -91,7 +91,7 @@ export default class TemplateSystem extends Component {
   }
 
   get selectedPreset() {
-    return this.getPreset(this.selectedId);
+    return this.getPreset(this.#selectedId);
   }
 
   // ---- editor state -------------------------------------------------------
@@ -239,7 +239,7 @@ export default class TemplateSystem extends Component {
   /** What main.js persists. Presets are never edited in place: any change replaces the list. */
   get persistable() {
     return {
-      selectedPresetId: this.selectedId,
+      selectedPresetId: this.#selectedId,
       customPresets: this.#presets,
     };
   }
@@ -250,44 +250,49 @@ export default class TemplateSystem extends Component {
 
   /** Loads the library once at startup (an empty one gets a blank preset); returns the selected preset. */
   loadPresets(saved) {
-    this.#presets = saved?.customPresets?.length ? saved.customPresets : [blankPreset()];
-    return this.selectPreset(saved?.selectedPresetId);
+    return this.#setLibrary(saved?.customPresets?.length ? saved.customPresets : [blankPreset()], saved?.selectedPresetId);
   }
 
   /**
-   * Selects a preset (the first one when there is none with that id) and announces the list as it is now.
-   * It does not load it into the editor: the caller does.
-   * @param {string} [id]
+   * Every change the preset picker shows goes through here: takes the new list, selects a preset (the first
+   * one when there is none with that id) and announces both.
+   * It does not load the preset into the editor: the caller does.
+   * @param {import('../../js/presets.js').Preset[]} presets
+   * @param {string} [selectedId] the one already selected, unless given
    * @returns {import('../../js/presets.js').Preset} the selected preset
    */
-  selectPreset(id) {
-    const preset = this.getPreset(id) ?? this.#presets[0];
+  #setLibrary(presets, selectedId = this.#selectedId) {
+    this.#presets = presets;
+    const preset = this.getPreset(selectedId) ?? presets[0];
     this.#selectedId = preset.id;
-    this.Emit('library-change', { presets: this.#presets, selectedId: preset.id });
+    this.Emit('library-change', { presets, selectedId: preset.id });
     return preset;
+  }
+
+  /** Selects a preset and returns it, for the caller to load. */
+  selectPreset(id) {
+    return this.#setLibrary(this.#presets, id);
   }
 
   /** Auto-save: writes the editor's content into the selected preset. Nothing changes (not even the list) unless the content did. */
   commit(data) {
     const content = normalizePreset(data);
-    if (contentKey(this.selectedPreset) !== JSON.stringify(content)) this.#update(this.selectedId, content);
+    if (contentKey(this.selectedPreset) !== JSON.stringify(content)) this.#presets = this.#withChanges(this.#selectedId, content);
   }
 
-  /** Changes some fields of one preset and stamps it as the newest version. */
-  #update(id, changes) {
-    this.#presets = this.#presets.map(p => (p.id === id ? { ...p, ...changes, updatedAt: Date.now() } : p));
+  /** The list with some fields of one preset changed, and that preset stamped as the newest version. */
+  #withChanges(id, changes) {
+    return this.#presets.map(p => (p.id === id ? { ...p, ...changes, updatedAt: Date.now() } : p));
   }
 
-  /** Adds a preset built from `data` (an example, the current editor, nothing = blank) and selects it. */
+  /** Adds a preset built from `data` (an example, another preset, nothing = blank) and selects it. */
   createPreset(name, data = {}) {
     const preset = makePreset(this.#uniqueName(name), data);
-    this.#presets = [...this.#presets, preset];
-    return this.selectPreset(preset.id);
+    return this.#setLibrary([...this.#presets, preset], preset.id);
   }
 
   renamePreset(id, name) {
-    this.#update(id, { name: this.#uniqueName(name, id) });
-    this.selectPreset(this.selectedId);
+    this.#setLibrary(this.#withChanges(id, { name: this.#uniqueName(name, id) }));
     return this.getPreset(id);
   }
 
@@ -297,14 +302,13 @@ export default class TemplateSystem extends Component {
    * deleted one back, open again if it was, and also returns the preset to show.
    */
   deletePreset(id) {
-    const wasOpen = id === this.selectedId;
+    const wasOpen = id === this.#selectedId;
     const index = this.#presets.findIndex(p => p.id === id);
     const removed = this.#presets[index];
     const rest = this.#presets.filter(p => p.id !== id);
     const placeholder = rest.length ? null : blankPreset();
-    this.#presets = placeholder ? [placeholder] : rest;
     return {
-      next: this.selectPreset(this.selectedId),
+      next: this.#setLibrary(placeholder ? [placeholder] : rest),
       restore: () => this.#restore(removed, index, wasOpen, placeholder?.id),
     };
   }
@@ -314,13 +318,13 @@ export default class TemplateSystem extends Component {
     const list = this.#presets.filter(p => p.id !== placeholderId || p.template || p.slots.length);
     const restored = { ...preset, name: this.#uniqueName(preset.name) };
     list.splice(Math.min(index, list.length), 0, restored);
-    this.#presets = list;
-    return this.selectPreset(open ? restored.id : this.selectedId);
+    return this.#setLibrary(list, open ? restored.id : undefined);
   }
 
   /**
    * Upserts presets by name: a preset with the same name (case-insensitive) is
    * updated in place, anything else is added as new (ids re-issued on collision).
+   * Returns the merged list for the caller to set, how many were added and updated, and the last one.
    */
   #merge(list) {
     const custom = [...this.#presets];
@@ -344,21 +348,20 @@ export default class TemplateSystem extends Component {
       added++;
     }
 
-    this.#presets = custom;
-    return { added, updated, last };
+    return { presets: custom, added, updated, last };
   }
 
   /** Merges a backup file's presets; returns { added, updated }. */
   importPresets(list) {
-    const { added, updated } = this.#merge(list);
-    this.selectPreset(this.selectedId);
+    const { presets, added, updated } = this.#merge(list);
+    this.#setLibrary(presets);
     return { added, updated };
   }
 
   /** Merges a single preset (e.g. from an edit link) and selects it; returns { preset, isNew }. */
   upsertPreset(item) {
-    const { added, last } = this.#merge([item]);
-    return { preset: this.selectPreset(last.id), isNew: added > 0 };
+    const { presets, added, last } = this.#merge([item]);
+    return { preset: this.#setLibrary(presets, last.id), isNew: added > 0 };
   }
 
   /** @returns {import('../../js/presets.js').Preset[]} every preset, for a backup */
@@ -381,7 +384,7 @@ export default class TemplateSystem extends Component {
    * Returns { needsWrite, selectionChanged, conflict }.
    */
   mergeRemote({ customPresets, savedAt = 0 }) {
-    const selectedId = this.selectedId;
+    const selectedId = this.#selectedId;
     const remote = new Map(customPresets.map(p => [p.id, p]));
     const merged = [];
     let conflict = null;
@@ -420,23 +423,24 @@ export default class TemplateSystem extends Component {
     }
 
     if (changed) {
-      this.#presets = merged.length ? merged : [blankPreset()];
-      if (!merged.length) needsWrite = true;
-      this.selectPreset(selectedId);
+      if (!merged.length) {
+        merged.push(blankPreset());
+        needsWrite = true;
+      }
+      this.#setLibrary(merged);
     }
-    const selectionChanged = this.selectedId !== selectedId;
+    const selectionChanged = this.#selectedId !== selectedId;
     return { needsWrite, selectionChanged, conflict: selectionChanged ? null : conflict };
   }
 
   /** Takes the other tab's version of a preset (the conflict answer "load theirs"); returns it. */
   adoptRemote(theirs) {
-    this.#presets = this.#presets.map(p => (p.id === theirs.id ? theirs : p));
-    return this.selectPreset(theirs.id);
+    return this.#setLibrary(this.#presets.map(p => (p.id === theirs.id ? theirs : p)), theirs.id);
   }
 
   /** The conflict answer "keep mine": stamps the open preset as the newest version. */
   keepMine() {
-    this.#update(this.selectedId, {});
+    this.#presets = this.#withChanges(this.#selectedId, {});
   }
 
   // Names stay unique (case-insensitive) because imports and edit links match presets by name.

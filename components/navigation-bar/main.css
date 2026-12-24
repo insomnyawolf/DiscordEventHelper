@@ -129,12 +129,6 @@ navigation-bar {
     cursor: pointer;
   }
 
-  .menu-note {
-    padding: 0.25rem 0.625rem 0.5rem;
-    font-size: 0.75rem;
-    color: var(--discord-muted);
-  }
-
   /* Where the bar has no room for everything it takes two lines: the name and the menus, then the preset and the time zone. */
   @media (max-width: 1023.98px) {
     .nav-actions {

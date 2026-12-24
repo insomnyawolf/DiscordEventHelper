@@ -54,15 +54,6 @@ preset-picker {
     overflow-y: auto;
   }
 
-  .preset-menu input {
-    margin-bottom: 0.25rem;
-  }
-
-  .preset-list {
-    max-height: 14rem;
-    overflow-y: auto;
-  }
-
   .preset-row {
     display: flex;
     align-items: center;
@@ -77,7 +68,6 @@ preset-picker {
 
     &[aria-selected="true"] {
       font-weight: 600;
-      color: var(--discord-orange); /* like the time zone in use */
     }
   }
 
@@ -109,15 +99,6 @@ preset-picker {
   @media (hover: hover) {
     .preset-row:not(:hover, :has(.active, :focus-visible)) .preset-actions {
       opacity: 0.35;
-    }
-  }
-
-  /* Phones: the menu spans the screen, like the time zones. */
-  @media (max-width: 639.98px) {
-    .preset-menu {
-      left: 0.5rem;
-      right: 0.5rem;
-      width: auto;
     }
   }
 }
