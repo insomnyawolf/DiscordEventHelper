@@ -12,6 +12,7 @@ const COMPONENTS = [
   'toast-stack',
   'save-template',
   'navigation-bar',
+  'preset-picker',
   'timezone-picker',
   'timestamp-manager',
   'timestamp-manager-item',

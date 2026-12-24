@@ -14,19 +14,7 @@
           <option value="R">R - Relative Countdown</option>
         </select>
       </label>
-      <select data-ref="shiftSelect" aria-label="Move every fixed time"
-        title="Move every fixed time (relative ones follow), keeping the same clock time in your time zone">
-        <option value="" selected>Move all...</option>
-        <option value="today" title="The earliest fixed date becomes today; the others keep their distance from it">To today</option>
-        <option value="days:1">+1 day</option>
-        <option value="days:7">+1 week</option>
-        <option value="days:15">+15 days</option>
-        <option value="months:1">+1 month</option>
-        <option value="days:-1">-1 day</option>
-        <option value="days:-7">-1 week</option>
-        <option value="days:-15">-15 days</option>
-        <option value="months:-1">-1 month</option>
-      </select>
+      <button data-ref="moveBtn" type="button" class="btn-secondary" aria-haspopup="dialog" title="Move every fixed time to another date (relative ones follow)">Move all ▾</button>
       <!-- Times that have already passed (say, a preset reused without moving its dates); shares the Add button's line. -->
       <div class="add-row">
         <p data-ref="pastNote" class="past-note" aria-live="polite" hidden></p>
@@ -42,3 +30,25 @@
 
   <div data-ref="TimestampList"></div>
 </details>
+
+<!-- A popover: it stays open while its buttons are used; the browser closes it on an outside click or Escape. -->
+<div data-ref="moveMenu" class="menu move-menu" popover role="dialog" aria-label="Move every fixed time">
+  <p class="menu-title">Move every fixed time</p>
+  <div class="move-row">
+    <label title="The earliest fixed time moves to this date; the others keep their distance from it">
+      First one on
+      <input data-ref="firstDate" type="date" min="2000-01-01" max="9999-12-31" />
+    </label>
+    <button data-ref="todayBtn" type="button" class="btn-secondary">Today</button>
+  </div>
+  <div data-ref="moveDays" class="move-row">
+    <button data-days="-30" type="button" class="btn-secondary" title="30 days earlier">-30</button>
+    <button data-days="-7" type="button" class="btn-secondary" title="1 week earlier">-7</button>
+    <button data-days="-1" type="button" class="btn-secondary" title="1 day earlier">-1</button>
+    <span>days</span>
+    <button data-days="1" type="button" class="btn-secondary" title="1 day later">+1</button>
+    <button data-days="7" type="button" class="btn-secondary" title="1 week later">+7</button>
+    <button data-days="30" type="button" class="btn-secondary" title="30 days later">+30</button>
+  </div>
+  <p class="move-note">Clock times stay the same; relative times follow.</p>
+</div>

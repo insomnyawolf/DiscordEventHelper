@@ -1,6 +1,6 @@
 // Page layout choices, kept per browser (index.html applies them before the first paint, same keys):
 // - the desktop layout: three columns side by side, or the one column small screens use;
-// - whether the top bar stays pinned while scrolling (by default pinned, except on phones).
+// - whether the top bar stays pinned while scrolling (it does by default).
 const LAYOUT_KEY = 'dc_event_poster_layout_v1';
 const PIN_KEY = 'dc_event_poster_pin_nav_v1';
 const DESKTOP = window.matchMedia('(min-width: 1024px)');
@@ -41,5 +41,6 @@ export function isNavPinned() {
  */
 export function setNavPinned(pinned) {
   root.classList.toggle('nav-unpinned', !pinned);
-  localStorage.setItem(PIN_KEY, pinned ? 'pinned' : 'unpinned');
+  if (pinned) localStorage.removeItem(PIN_KEY);
+  else localStorage.setItem(PIN_KEY, 'unpinned');
 }

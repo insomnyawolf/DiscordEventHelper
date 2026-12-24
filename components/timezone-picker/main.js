@@ -1,4 +1,5 @@
 import Component from '../component.js';
+import { setupSearchMenu } from '../../js/search-menu.js';
 import { LOCAL_ZONE, getZone, setZone, isLocalZone, listZones, zoneTags, wordMatchesZone } from '../../js/timezone.js';
 
 /**
@@ -14,33 +15,10 @@ export default class TimezonePicker extends Component {
   #zones = [];
   /** @type {string[] | null} the zones still to build (null: not started) */
   #todo = null;
-  /** @type {HTMLButtonElement[]} the buttons the search leaves visible */
-  #shown = [];
-  /** @type {number} index in #shown of the keyboard-highlighted one (-1 = none) */
-  #active = -1;
-
   ComponentReady() {
-    const { button, menu, search, reset } = this.DataRef;
+    const { button, menu, search, empty, reset } = this.DataRef;
 
-    // The browser opens and closes the menu (and keeps aria-expanded on the button in step).
-    button.popoverTargetElement = menu;
-    menu.addEventListener('beforetoggle', (e) => {
-      if (e.newState === 'open') {
-        search.value = '';
-        this.#render();
-      } else if (menu.contains(document.activeElement)) {
-        button.focus(); // do not strand keyboard focus in the closed menu
-      }
-    });
-    menu.addEventListener('toggle', (e) => { if (e.newState === 'open') search.focus(); });
-    search.addEventListener('input', () => this.#render());
-    search.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') this.#highlight(Math.min(this.#active + 1, this.#shown.length - 1));
-      else if (e.key === 'ArrowUp') this.#highlight(Math.max(this.#active - 1, 0));
-      else if (e.key === 'Enter') this.#shown[this.#active]?.click();
-      else return;
-      e.preventDefault();
-    });
+    setupSearchMenu({ button, menu, search, empty, filter: words => this.#filter(words) });
     reset.addEventListener('click', () => this.#choose(LOCAL_ZONE));
     // One listener for every option.
     this.DataRef.list.addEventListener('click', (e) => {
@@ -86,28 +64,15 @@ export default class TimezonePicker extends Component {
     this.Emit('timezone-change');
   }
 
-  /** Lists the zones that match the search (all of them when it is empty). */
-  #render() {
-    this.#highlight(-1); // the highlight belongs to the old list
-    const words = this.DataRef.search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    this.#shown = [];
+  /** Shows the zones that match every word, and returns their buttons. */
+  #filter(words) {
+    const shown = [];
     for (const z of this.#loadZones()) {
       z.item.hidden = !words.every(w => wordMatchesZone(w, z));
       z.item.setAttribute('aria-selected', String(z.zone === getZone()));
-      if (!z.item.hidden) this.#shown.push(z.item);
+      if (!z.item.hidden) shown.push(z.item);
     }
-    this.DataRef.empty.hidden = this.#shown.length > 0;
-    this.#highlight(this.#shown.length ? 0 : -1);
-  }
-
-  #highlight(index) {
-    this.#shown[this.#active]?.classList.remove('active');
-    this.#active = index;
-    this.#shown[index]?.classList.add('active');
-    // The search box keeps focus, so tell assistive tech which option the arrows are on.
-    if (this.#shown[index]) this.DataRef.search.setAttribute('aria-activedescendant', this.#shown[index].id);
-    else this.DataRef.search.removeAttribute('aria-activedescendant');
-    this.#shown[index]?.scrollIntoView({ block: 'nearest' });
+    return shown;
   }
 }
 

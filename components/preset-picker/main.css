@@ -1,0 +1,123 @@
+preset-picker {
+  /* The save status shares the button's cell, over its right end. */
+  display: grid;
+  align-items: center;
+  min-width: 0;
+
+  .preset-button,
+  .save-status {
+    grid-area: 1 / 1;
+  }
+
+  .preset-button {
+    anchor-name: --preset-button;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.3125rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--discord-text);
+    background: var(--discord-input);
+    border: 1px solid var(--discord-border);
+    border-radius: 0.5rem;
+
+    &:hover,
+    &:has(~ .menu:popover-open) { border-color: var(--discord-blurple); }
+
+    &::after {
+      content: '▾';
+      margin-left: auto;
+      padding-left: 4rem; /* where the save status shows, so a long name never runs under it */
+    }
+  }
+
+  .save-status {
+    justify-self: end;
+    margin-right: 2rem;
+    font-size: 11px;
+    color: var(--discord-faint);
+    pointer-events: none;
+  }
+
+  .save-status[data-state="saved"] {
+    color: var(--discord-green);
+  }
+
+  /* As wide as its button, but never too narrow for the names; it scrolls when the window is short. */
+  .preset-menu {
+    position-anchor: --preset-button;
+    left: anchor(left);
+    width: max(anchor-size(width), 20rem);
+    max-height: calc(100dvh - anchor-size(height) - 1.5rem);
+    overflow-y: auto;
+  }
+
+  .preset-menu input {
+    margin-bottom: 0.25rem;
+  }
+
+  .preset-list {
+    max-height: 14rem;
+    overflow-y: auto;
+  }
+
+  .preset-row {
+    display: flex;
+    align-items: center;
+    border-radius: 0.5rem;
+
+    &:hover,
+    &:has(.active) { background: var(--discord-elevated); }
+  }
+
+  .preset-pick {
+    flex: 1;
+
+    &[aria-selected="true"] {
+      font-weight: 600;
+      color: var(--discord-orange); /* like the time zone in use */
+    }
+  }
+
+  .preset-actions {
+    flex: none;
+    display: flex;
+  }
+
+  .preset-action {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    color: var(--discord-muted);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--discord-text);
+      background: var(--discord-border);
+    }
+
+    /* Away from the others: the one that is a nuisance to hit by accident. */
+    &[data-action="delete"] {
+      margin-left: 0.5rem;
+      color: var(--discord-red);
+    }
+  }
+
+  /* With a mouse the buttons stay dim until their line is pointed at or reached with the keyboard. */
+  @media (hover: hover) {
+    .preset-row:not(:hover, :has(.active, :focus-visible)) .preset-actions {
+      opacity: 0.35;
+    }
+  }
+
+  /* Phones: the menu spans the screen, like the time zones. */
+  @media (max-width: 639.98px) {
+    .preset-menu {
+      left: 0.5rem;
+      right: 0.5rem;
+      width: auto;
+    }
+  }
+}

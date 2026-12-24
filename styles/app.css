@@ -46,7 +46,10 @@
 [hidden] { display: none !important; }
 
 html {
+  /* What the browser draws itself (date icons and pickers, dropdown lists) goes dark too. */
+  color-scheme: dark;
   line-height: 1.5;
+  /* Keeps iPhones from enlarging text in landscape; Safari only knows the prefixed name. */
   -webkit-text-size-adjust: 100%;
   tab-size: 4;
   font-family: var(--font-sans);
@@ -69,15 +72,10 @@ button, input, select, textarea {
 button { background: transparent; border-radius: 6px; cursor: pointer; }
 :disabled { cursor: default; }
 textarea { resize: vertical; }
-[type="search"] { -webkit-appearance: textfield; outline-offset: -2px; }
+[type="search"] { appearance: textfield; outline-offset: -2px; }
 ::placeholder { opacity: 1; color: #9ca3af; }
 img, svg { display: block; vertical-align: middle; }
 img { max-width: 100%; height: auto; }
-
-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.85);
-  cursor: pointer;
-}
 
 /* Text that grows (a browser translating the page, a big font) wraps rather than pushing things
    off the screen; a word too long for its box breaks. */
@@ -185,6 +183,18 @@ body {
 
 .menu-item:hover,
 .menu-item.active { background: var(--discord-elevated); }
+
+.menu-sep {
+  margin: 0.375rem 0.25rem;
+  border: 0;
+  border-top: 1px solid var(--discord-border);
+}
+
+/* Said instead of a list when the search matches nothing. */
+.menu-empty {
+  padding: 0.5rem 0.625rem;
+  color: var(--discord-muted);
+}
 
 /* ---------- Checkboxes ---------- */
 

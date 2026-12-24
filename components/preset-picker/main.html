@@ -1,0 +1,20 @@
+<!-- The preset the page is editing; the whole button opens the menu. -->
+<button data-ref="button" type="button" class="preset-button" aria-haspopup="dialog" title="The preset you are editing: its message, embeds and timestamps. Click to change it or manage your presets">
+    <span data-ref="name" class="truncate"></span>
+</button>
+<!-- Drawn over the right end of the button. -->
+<span data-ref="saveStatus" class="save-status" aria-live="polite"></span>
+
+<!-- A popover: the browser closes it on an outside click or Escape. -->
+<div data-ref="menu" class="menu preset-menu" popover>
+    <p class="menu-title">Your presets</p>
+    <input data-ref="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search your presets..."
+        aria-label="Search your presets" role="combobox" aria-expanded="true" aria-controls="presetList"
+        aria-haspopup="grid" aria-autocomplete="list" />
+    <div data-ref="list" id="presetList" class="preset-list" role="grid" aria-label="Your presets"></div>
+    <p data-ref="empty" class="menu-empty" hidden>No preset matches.</p>
+    <button data-ref="newBtn" type="button" class="menu-item" title="Create an empty preset">+ New preset</button>
+    <hr class="menu-sep" />
+    <button data-ref="exportBtn" type="button" class="menu-item" title="Download all your presets as a JSON backup file">Backup presets</button>
+    <button data-ref="importBtn" type="button" class="menu-item" title="Restore presets from a backup JSON file">Restore presets</button>
+</div>

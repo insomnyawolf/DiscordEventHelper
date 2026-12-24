@@ -18,38 +18,13 @@ template-system {
     flex-direction: column;
   }
 
-  /* Slim title row: the title on the left, the auto-save status on the right. */
+  /* Slim title row: the title, then the hint. */
   .header {
     gap: 0.75rem;
     margin-bottom: 0.625rem;
   }
 
-  .selector-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-  }
-
-  /* Auto-save feedback; it reserves its width so the title row never shifts. */
-  .save-status {
-    min-width: 5rem;
-    text-align: right;
-    font-size: 11px;
-    color: var(--discord-faint);
-  }
-
-  .save-status[data-state="saved"] {
-    color: var(--discord-green);
-  }
-
-  [data-ref="select"] {
-    flex: 1;
-    min-width: 200px;
-  }
-
-  /* Sits between the title and the save status, taking the free space of the title row. */
+  /* Takes the free space of the title row. */
   .hint {
     flex: 1;
     min-width: 0;
@@ -196,26 +171,14 @@ template-system {
     }
   }}
 
-  /* Phones: the hint gets its own line; the preset buttons fill their rows in equal parts. */
+  /* Phones: the hint gets its own line. */
   @media (max-width: 640px) {
     .header {
       flex-wrap: wrap;
     }
 
     .hint {
-      order: 1;
       flex-basis: 100%;
-    }
-
-    .selector-bar select {
-      flex: 1 1 60%;
-      min-width: 0;
-    }
-
-    [data-ref="duplicateBtn"],
-    [data-ref="renameBtn"],
-    [data-ref="deleteBtn"] {
-      flex: 1 1 28%;
     }
   }
 }

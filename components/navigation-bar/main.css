@@ -70,6 +70,28 @@ navigation-bar {
     color: color-mix(in srgb, var(--discord-text) 80%, var(--discord-blurple));
   }
 
+  preset-picker {
+    flex: 1;
+    max-width: 36rem;
+  }
+
+  /* Three columns: the preset sits right above the middle one, where its message is edited. */
+  @media (min-width: 1280px) { :root:not(.single-column) & {
+    .nav-inner {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 1rem; /* the same as between the columns */
+    }
+
+    preset-picker {
+      max-width: none;
+    }
+
+    .nav-actions {
+      justify-content: flex-end;
+    }
+  }}
+
   /* The buttons wrap onto more lines rather than running off the screen. */
   .nav-actions {
     display: flex;
@@ -80,11 +102,10 @@ navigation-bar {
   }
 
   /* Each menu hangs under its button, right edges lined up (the shared .menu in styles/app.css does the rest). */
-  [data-ref="presetsBtn"] { anchor-name: --presets-button; }
   [data-ref="settingsBtn"] { anchor-name: --settings-button; }
   [data-ref="helpBtn"] { anchor-name: --help-button; }
 
-  .menu {
+  .nav-actions > .menu {
     right: anchor(right);
     min-width: min(15rem, calc(100vw - 1rem));
     max-width: min(22rem, calc(100vw - 1rem));
@@ -97,15 +118,8 @@ navigation-bar {
     color: var(--discord-text);
   }
 
-  .presets-menu { position-anchor: --presets-button; }
   .settings-menu { position-anchor: --settings-button; }
   .help-menu { position-anchor: --help-button; }
-
-  .menu-sep {
-    margin: 0.375rem 0.25rem;
-    border: 0;
-    border-top: 1px solid var(--discord-border);
-  }
 
   /* A setting in a menu: a checkbox and its text, the whole line clickable. */
   .menu-option {
@@ -121,6 +135,27 @@ navigation-bar {
     color: var(--discord-muted);
   }
 
+  /* Where the bar has no room for everything it takes two lines: the name and the menus, then the preset and the time zone. */
+  @media (max-width: 1023.98px) {
+    .nav-actions {
+      display: contents;
+    }
+
+    .brand {
+      margin-right: auto;
+    }
+
+    preset-picker,
+    timezone-picker {
+      order: 1;
+    }
+
+    preset-picker {
+      flex: 1 1 calc(100% - 14rem); /* the rest is for the time zone */
+      max-width: none;
+    }
+  }
+
   /* Phones: a shorter name (and the time zone pill drops its label), so everything fits on as few lines as it can. */
   @media (max-width: 639.98px) {
     .brand-long {
@@ -129,10 +164,7 @@ navigation-bar {
 
     .nav-inner {
       padding-inline: 0.5rem;
-    }
-
-    .nav-actions {
-      gap: 0.375rem;
+      column-gap: 0.375rem;
     }
   }
 }

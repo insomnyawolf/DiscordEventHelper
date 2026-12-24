@@ -18,6 +18,7 @@ async function init() {
   const [, { shared, problem }] = await Promise.all([componentsReady, takeSharedTemplate()]);
 
   const webhookInput = document.querySelector('webhook-input');
+  const presetPicker = document.querySelector('preset-picker');
   const templateSystem = document.querySelector('template-system');
   const timestampManager = document.querySelector('timestamp-manager');
   const livePreview = document.querySelector('live-preview');
@@ -36,7 +37,7 @@ async function init() {
     // `savedAt` is when, not what: it alone changing is nothing to write.
     same: (a, b) => a.selectedPresetId === b?.selectedPresetId && (a.customPresets === b?.customPresets || sameJSON(a.customPresets, b?.customPresets)),
     onRemote: (remote) => mergeRemote(remote),
-    onSave: () => templateSystem.setSaveStatus('saved'),
+    onSave: () => presetPicker.setSaveStatus('saved'),
   });
 
   const sync = () => {
@@ -48,7 +49,7 @@ async function init() {
     templateSystem.showConvertTimestamps(hasRawTimestamps(state));
     templateSystem.setTagLabels(state.slots.map(s => s.label));
     templateSystem.commit(state);
-    templateSystem.setSaveStatus('saving');
+    presetPicker.setSaveStatus('saving');
     library.save();
   };
 
@@ -60,6 +61,9 @@ async function init() {
     timestampManager.applyData(content);
     sync();
   };
+
+  // Before the first load, which already announces the list.
+  document.addEventListener('library-change', (e) => presetPicker.showPresets(e.detail));
 
   // Initial hydration
   let initial = templateSystem.loadPresets(library.stored);
@@ -82,12 +86,12 @@ async function init() {
   // No sync here: the slot announces `slots-change` right after this.
   document.addEventListener('slot-label-change', (e) => templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel));
   document.addEventListener('template-change', sync);
-  document.addEventListener('preset-select', (e) => applyPreset(e.detail.preset));
+  document.addEventListener('preset-select', (e) => applyPreset(templateSystem.selectPreset(e.detail.id)));
   document.addEventListener('preview-embed-select', (e) => templateSystem.SelectEmbed(e.detail.index, { focus: true }));
 
   const mergeRemote = libraryMerger({ templateSystem, library, applyPreset, sync });
 
-  setupPresetActions({ templateSystem, saveModal, applyPreset, sync, getState: getCurrentState });
+  setupPresetActions({ templateSystem, presetPicker, saveModal, applyPreset, sync, getState: getCurrentState });
   setupWebhookActions({ webhookInput, getState: getCurrentState });
 }
 

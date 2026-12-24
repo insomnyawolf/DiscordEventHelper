@@ -14,12 +14,13 @@ function nameKey(name) {
 }
 
 // Owns the preset library and the template editor. Every preset is the user's own, and edits
-// are saved straight into the selected one (see `commit`). Examples live in the nav bar.
+// are saved straight into the selected one (see `commit`).
+// The preset picker shows the list: every change to it (or to which preset is selected) is announced as `library-change`.
 export default class TemplateSystem extends Component {
   /** @type {import('../../js/presets.js').Preset[]} the library; replaced (never changed in place) on every edit */
   #presets = [];
-  /** @type {number} clears the "✓ Saved" status after a moment */
-  #statusTimer = 0;
+  /** @type {string} the id of the preset being edited */
+  #selectedId = '';
   /** @type {HTMLElement | null} the embed being edited: only it is shown, the others wait behind their tabs */
   #selectedEmbed = null;
 
@@ -36,8 +37,6 @@ export default class TemplateSystem extends Component {
     document.addEventListener('insert-tag', (e) => {
       (lastEditor.isConnected ? lastEditor : dr.editor).insertAtCursor(`{${e.detail.tag}}`);
     });
-
-    dr.select.addEventListener('change', () => this.Emit('preset-select', { preset: this.selectedPreset }));
 
     const emitChange = () => this.Emit('template-change');
     dr.editor.addEventListener('input', emitChange);
@@ -85,21 +84,10 @@ export default class TemplateSystem extends Component {
       e.preventDefault();
     });
     this.#refreshEmbeds();
-
-    // Buttons that only ask js/preset-actions.js to do something (it owns modals, toasts and files).
-    const requests = {
-      newBtn: 'new-preset-request',
-      duplicateBtn: 'duplicate-preset-request',
-      renameBtn: 'rename-preset-request',
-      deleteBtn: 'delete-preset-request',
-    };
-    for (const [ref, type] of Object.entries(requests)) {
-      dr[ref].addEventListener('click', () => this.Emit(type));
-    }
   }
 
   get selectedId() {
-    return this.DataRef.select.value;
+    return this.#selectedId;
   }
 
   get selectedPreset() {
@@ -263,7 +251,20 @@ export default class TemplateSystem extends Component {
   /** Loads the library once at startup (an empty one gets a blank preset); returns the selected preset. */
   loadPresets(saved) {
     this.#presets = saved?.customPresets?.length ? saved.customPresets : [blankPreset()];
-    return this.#render(saved?.selectedPresetId);
+    return this.selectPreset(saved?.selectedPresetId);
+  }
+
+  /**
+   * Selects a preset (the first one when there is none with that id) and announces the list as it is now.
+   * It does not load it into the editor: the caller does.
+   * @param {string} [id]
+   * @returns {import('../../js/presets.js').Preset} the selected preset
+   */
+  selectPreset(id) {
+    const preset = this.getPreset(id) ?? this.#presets[0];
+    this.#selectedId = preset.id;
+    this.Emit('library-change', { presets: this.#presets, selectedId: preset.id });
+    return preset;
   }
 
   /** Auto-save: writes the editor's content into the selected preset. Nothing changes (not even the list) unless the content did. */
@@ -281,52 +282,40 @@ export default class TemplateSystem extends Component {
   createPreset(name, data = {}) {
     const preset = makePreset(this.#uniqueName(name), data);
     this.#presets = [...this.#presets, preset];
-    return this.#render(preset.id);
+    return this.selectPreset(preset.id);
   }
 
   renamePreset(id, name) {
     this.#update(id, { name: this.#uniqueName(name, id) });
-    return this.#render(id);
+    this.selectPreset(this.selectedId);
+    return this.getPreset(id);
   }
 
   /**
    * Deletes a preset (a blank one stands in if the library would be empty).
-   * Returns the preset to show next and `restore()`, which puts the deleted one back and returns it.
+   * Returns the preset to show next (the open one, unless that was deleted) and `restore()`, which puts the
+   * deleted one back, open again if it was, and also returns the preset to show.
    */
   deletePreset(id) {
+    const wasOpen = id === this.selectedId;
     const index = this.#presets.findIndex(p => p.id === id);
     const removed = this.#presets[index];
     const rest = this.#presets.filter(p => p.id !== id);
     const placeholder = rest.length ? null : blankPreset();
     this.#presets = placeholder ? [placeholder] : rest;
     return {
-      next: this.#render(),
-      restore: () => this.#restore(removed, index, placeholder?.id),
+      next: this.selectPreset(this.selectedId),
+      restore: () => this.#restore(removed, index, wasOpen, placeholder?.id),
     };
   }
 
-  #restore(preset, index, placeholderId) {
+  #restore(preset, index, open, placeholderId) {
     // The stand-in blank preset goes away again, unless it has been used in the meantime.
     const list = this.#presets.filter(p => p.id !== placeholderId || p.template || p.slots.length);
     const restored = { ...preset, name: this.#uniqueName(preset.name) };
     list.splice(Math.min(index, list.length), 0, restored);
     this.#presets = list;
-    return this.#render(restored.id);
-  }
-
-  /** Shows 'saving' while a write is pending and 'saved' (briefly) once it landed. */
-  setSaveStatus(state) {
-    const dr = this.DataRef;
-    if (state === 'saving' && dr.saveStatus.dataset.state === 'saving') return; // already says so
-    clearTimeout(this.#statusTimer);
-    dr.saveStatus.dataset.state = state;
-    dr.saveStatus.textContent = state === 'saving' ? 'Saving...' : '✓ Saved';
-    if (state === 'saved') {
-      this.#statusTimer = setTimeout(() => {
-        dr.saveStatus.dataset.state = '';
-        dr.saveStatus.textContent = '';
-      }, 2500);
-    }
+    return this.selectPreset(open ? restored.id : this.selectedId);
   }
 
   /**
@@ -362,14 +351,14 @@ export default class TemplateSystem extends Component {
   /** Merges a backup file's presets; returns { added, updated }. */
   importPresets(list) {
     const { added, updated } = this.#merge(list);
-    this.#render(this.selectedId);
+    this.selectPreset(this.selectedId);
     return { added, updated };
   }
 
   /** Merges a single preset (e.g. from an edit link) and selects it; returns { preset, isNew }. */
   upsertPreset(item) {
     const { added, last } = this.#merge([item]);
-    return { preset: this.#render(last.id), isNew: added > 0 };
+    return { preset: this.selectPreset(last.id), isNew: added > 0 };
   }
 
   /** @returns {import('../../js/presets.js').Preset[]} every preset, for a backup */
@@ -381,16 +370,6 @@ export default class TemplateSystem extends Component {
   replacedNames(list) {
     const keys = new Set(list.map(item => typeof item?.name === 'string' && nameKey(item.name)));
     return this.#presets.filter(p => keys.has(nameKey(p.name))).map(p => p.name);
-  }
-
-  // ---- internals ----------------------------------------------------------
-
-  #render(wantedId) {
-    const { select } = this.DataRef;
-    const preset = this.getPreset(wantedId) ?? this.#presets[0];
-    select.replaceChildren(...this.#presets.map(p => new Option(p.name, p.id)));
-    select.value = preset.id;
-    return preset;
   }
 
   // ---- other tabs ---------------------------------------------------------
@@ -443,7 +422,7 @@ export default class TemplateSystem extends Component {
     if (changed) {
       this.#presets = merged.length ? merged : [blankPreset()];
       if (!merged.length) needsWrite = true;
-      this.#render(selectedId);
+      this.selectPreset(selectedId);
     }
     const selectionChanged = this.selectedId !== selectedId;
     return { needsWrite, selectionChanged, conflict: selectionChanged ? null : conflict };
@@ -452,7 +431,7 @@ export default class TemplateSystem extends Component {
   /** Takes the other tab's version of a preset (the conflict answer "load theirs"); returns it. */
   adoptRemote(theirs) {
     this.#presets = this.#presets.map(p => (p.id === theirs.id ? theirs : p));
-    return this.#render(theirs.id);
+    return this.selectPreset(theirs.id);
   }
 
   /** The conflict answer "keep mine": stamps the open preset as the newest version. */

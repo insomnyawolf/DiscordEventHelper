@@ -13,7 +13,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Duplicate, reorder and remove slots; two slots with the same label are flagged
 * Insert a slot as a `{tag}` with one click; every Discord display style, as a default or per slot or per tag (`{Start:R}`)
 * Pick the time zone you type dates in (everything is saved as UTC)
-* Move all fixed times at once (by days, weeks or months, or so the earliest lands on today), keeping their clock time
+* Move all fixed times at once (so the earliest lands on a date you pick, or by 1, 7 or 30 days), keeping their clock time
 * A note lists the times that are already in the past
 * Typed Discord timestamps (`<t:1767225600:F>`) can be converted into slots and `{tags}` with one click
 
@@ -40,7 +40,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 
 ### Presets and sharing
 
-* Presets saved as you type, with new, duplicate, rename and delete
+* Presets saved as you type, in a searchable list with new, duplicate, rename and delete
 * Edit links that reopen a template for editing: copy one, or post it to a webhook
 * Back up and restore all your presets as a JSON file
 * Changes sync between open tabs
@@ -77,7 +77,8 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
 * [x] Opcional 1 column layout on desktop
 * [x] Spoiler option for uploaded pictures (as files attached to the message: Discord ignores it for embed pictures)
-* [ ] Undo instead of a confirm dialog when deleting a preset or a webhook (maybe?)
+* [ ] Undo for what the browser's own Ctrl+Z can't (move all, convert timestamps, removing things), instead of confirm dialogs (maybe?)
+* [ ] Maybe extend the backup to include everything (webhooks and settings too), with optional simple password protection
 * [ ] Code highlighting for code blocks with a language in the preview
 * [ ] Arrow keys (and Home/End) to move through the top bar menus
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)

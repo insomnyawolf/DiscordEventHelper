@@ -8,13 +8,14 @@ import { convertRawTimestamps } from './timestamps.js';
  * TemplateSystem owns the data; this asks for names, confirms, loads the result and says what happened.
  * @param {object} deps
  * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
+ * @param {HTMLElement & Record<string, any>} deps.presetPicker the <preset-picker> element
  * @param {HTMLElement & Record<string, any>} deps.saveModal the <save-template> name dialog
  * @param {(preset: object) => void} deps.applyPreset loads a preset into the editor
  * @param {() => void} deps.sync refreshes everything from the editor
  * @param {() => object} deps.getState the current editor state
  * @returns {void}
  */
-export function setupPresetActions({ templateSystem, saveModal, applyPreset, sync, getState }) {
+export function setupPresetActions({ templateSystem, presetPicker, saveModal, applyPreset, sync, getState }) {
   document.addEventListener('example-select', (e) => {
     const preset = templateSystem.createPreset(e.detail.example.name, e.detail.example);
     applyPreset(preset);
@@ -29,42 +30,45 @@ export function setupPresetActions({ templateSystem, saveModal, applyPreset, syn
     showToast(`Created preset "${preset.name}"`);
   });
 
-  document.addEventListener('duplicate-preset-request', async () => {
-    const current = templateSystem.selectedPreset;
+  document.addEventListener('duplicate-preset-request', async (e) => {
+    const current = templateSystem.getPreset(e.detail.id);
     const name = await saveModal.open(`${current.name} (copy)`, {
       title: 'Duplicate Preset',
       hint: 'Copies the template, timestamps and embed settings.',
       confirm: 'Duplicate',
     });
     if (!name) return;
-    const preset = templateSystem.createPreset(name, getState());
+    const preset = templateSystem.createPreset(name, current);
     applyPreset(preset);
     showToast(`Duplicated as "${preset.name}"`);
   });
 
-  document.addEventListener('rename-preset-request', async () => {
-    const current = templateSystem.selectedPreset;
-    const name = await saveModal.open(current.name, { title: 'Rename Preset', confirm: 'Rename' });
-    if (!name) return;
-    const preset = templateSystem.renamePreset(current.id, name);
-    sync();
-    showToast(`Renamed preset to "${preset.name}"`);
+  document.addEventListener('rename-preset-request', async (e) => {
+    const { id, name: oldName } = templateSystem.getPreset(e.detail.id);
+    const name = await saveModal.open(oldName, { title: 'Rename Preset', confirm: 'Rename' });
+    if (name) {
+      const preset = templateSystem.renamePreset(id, name);
+      sync();
+      showToast(`Renamed preset to "${preset.name}"`);
+    }
+    presetPicker.open();
   });
 
-  document.addEventListener('delete-preset-request', async () => {
-    const target = templateSystem.selectedPreset;
-    const ok = await confirmAction('Delete Preset', `Delete preset "${target.name}"?`);
-    if (!ok) return;
-    const { next, restore } = templateSystem.deletePreset(target.id);
-    applyPreset(next);
-    showToast(`Deleted "${target.name}"`, false, {
-      label: 'Undo',
-      onClick: () => {
-        const back = restore();
-        applyPreset(back);
-        showToast(`Restored "${back.name}"`);
-      },
-    });
+  document.addEventListener('delete-preset-request', async (e) => {
+    const { id, name } = templateSystem.getPreset(e.detail.id);
+    const ok = await confirmAction('Delete Preset', `Delete preset "${name}"?`);
+    if (ok) {
+      const { next, restore } = templateSystem.deletePreset(id);
+      applyPreset(next);
+      showToast(`Deleted "${name}"`, false, {
+        label: 'Undo',
+        onClick: () => {
+          applyPreset(restore());
+          showToast(`Restored "${name}"`);
+        },
+      });
+    }
+    presetPicker.open();
   });
 
   // Typed <t:...> timestamps become slots and {tags}; loaded like a preset, so the embeds keep their uploads.

@@ -12,17 +12,11 @@
             <h1><span class="brand-long">Discord </span>Event Poster</h1>
         </button>
 
-        <div class="nav-actions">
-            <!-- Each menu is a popover: the browser closes it on an outside click or Escape. -->
-            <button data-ref="presetsBtn" type="button" class="btn-secondary" aria-haspopup="true">Presets ▾</button>
-            <div data-ref="presetsMenu" class="menu presets-menu" popover>
-                <button data-ref="exportBtn" type="button" class="menu-item" title="Download all your presets as a JSON backup file">Backup presets</button>
-                <button data-ref="importBtn" type="button" class="menu-item" title="Restore presets from a backup JSON file">Restore presets</button>
-                <hr class="menu-sep" />
-                <p class="menu-title">Add an example as a new preset</p>
-                <div data-ref="examplesList"></div>
-            </div>
+        <!-- What the whole page is editing, and everything there is to do with presets. -->
+        <preset-picker></preset-picker>
 
+        <!-- Each menu is a popover: the browser closes it on an outside click or Escape. -->
+        <div class="nav-actions">
             <button data-ref="settingsBtn" type="button" class="btn-secondary" aria-haspopup="true">Settings ▾</button>
             <div data-ref="settingsMenu" class="menu settings-menu" popover>
                 <p class="menu-title">Settings</p>
@@ -42,6 +36,9 @@
                     target="_blank" rel="noopener noreferrer" title="Opens Discord's guide to creating a webhook (new tab)">Webhook guide ↗</a>
                 <a class="menu-item" href="https://github.com/insomnyawolf/DiscordEventHelper"
                     target="_blank" rel="noopener noreferrer" title="View the source code on GitHub, so you can check what this page does (new tab)">GitHub ↗</a>
+                <hr class="menu-sep" />
+                <p class="menu-title">Add an example as a new preset</p>
+                <div data-ref="examplesList"></div>
             </div>
 
             <!-- The time zone dates are typed in, as a pill; it opens its own searchable list. -->

@@ -19,24 +19,21 @@ function addDays(date, days) {
 }
 
 /**
- * The same day of the month, `months` later; a day the target month lacks becomes its last day (Jan 31 + 1 = Feb 28/29).
- * @param {string} date "YYYY-MM-DD"
- * @param {number} months may be negative
- * @returns {string} "YYYY-MM-DD"
- */
-function addMonths(date, months) {
-    const [year, month, day] = date.split('-').map(Number);
-    const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
-}
-
-/**
  * @param {string} from "YYYY-MM-DD"
  * @param {string} to "YYYY-MM-DD"
  * @returns {number} whole days from `from` to `to`
  */
 function daysBetween(from, to) {
     return Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / DAY_MS);
+}
+
+/**
+ * The calendar date of an instant, in the zone dates are typed in.
+ * @param {string} utc ISO UTC string
+ * @returns {string} "YYYY-MM-DD"
+ */
+function dateOf(utc) {
+    return utcToInput(utc).slice(0, 10);
 }
 
 export default class TimestampManager extends Component {
@@ -59,19 +56,19 @@ export default class TimestampManager extends Component {
         list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
         list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
         dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
-        // Options are "today" or "<unit>:<amount>", e.g. "days:7" or "months:-1".
-        dr.shiftSelect.addEventListener('change', () => {
-            const choice = dr.shiftSelect.value;
-            dr.shiftSelect.value = '';
-            if (choice === 'today') this.ShiftToToday();
-            else if (choice) {
-                const [unit, amount] = choice.split(':');
-                this.ShiftAll(Number(amount), /** @type {'days' | 'months'} */ (unit));
-            }
+        dr.moveBtn.popoverTargetElement = dr.moveMenu;
+        // A date still being typed is not valid yet (the year goes 0002, 0020...): it moves nothing.
+        dr.firstDate.addEventListener('change', () => {
+            if (dr.firstDate.value && dr.firstDate.validity.valid) this.MoveFirstTo(dr.firstDate.value);
+        });
+        dr.todayBtn.addEventListener('click', () => this.MoveFirstTo(dateOf(nowUtc())));
+        dr.moveDays.addEventListener('click', (e) => {
+            const button = e.target.closest('button');
+            if (button) this.MoveAll(Number(button.dataset.days));
         });
 
-        // Using the select shouldn't open/close the section
-        dr.DefaultStylePicker.addEventListener('click', e => e.preventDefault());
+        // Clicks around the controls shouldn't open/close the section (on the buttons themselves they don't).
+        dr.DefaultStylePicker.addEventListener('click', (e) => { if (!e.target.closest('button')) e.preventDefault(); });
     }
 
     get globalFormat() {
@@ -148,33 +145,30 @@ export default class TimestampManager extends Component {
     }
 
     /**
-     * Gives every dated slot a new calendar date, keeping its clock time in the zone dates are typed in
+     * Moves every dated slot by whole days, keeping its clock time in the zone dates are typed in
      * (so a daylight saving change in between doesn't move an event by an hour).
-     * @param {(date: string) => string} newDate "YYYY-MM-DD" to "YYYY-MM-DD"
+     * @param {number} days may be negative
      */
-    #moveDates(newDate) {
+    MoveAll(days) {
         for (const slot of this.#datedSlots) {
             const [date, time] = utcToInput(slot.Utc).split('T');
-            slot.Utc = inputToUtc(`${newDate(date)}T${time}`);
+            slot.Utc = inputToUtc(`${addDays(date, days)}T${time}`);
         }
         this.RecomputeAll();
     }
 
-    /**
-     * Moves every dated slot by whole days or months.
-     * @param {number} amount may be negative
-     * @param {'days' | 'months'} unit
-     */
-    ShiftAll(amount, unit) {
-        this.#moveDates(date => unit === 'months' ? addMonths(date, amount) : addDays(date, amount));
+    /** The date of the earliest dated slot, "YYYY-MM-DD" (empty when there is none). */
+    get #firstDate() {
+        return this.#datedSlots.map(slot => dateOf(slot.Utc)).sort()[0] ?? '';
     }
 
-    /** Moves every dated slot by the same number of days so the earliest lands on today; the gaps between them stay. */
-    ShiftToToday() {
-        const dates = this.#datedSlots.map(slot => utcToInput(slot.Utc).slice(0, 10)).sort();
-        if (!dates.length) return;
-        const days = daysBetween(dates[0], utcToInput(nowUtc()).slice(0, 10));
-        if (days) this.ShiftAll(days, 'days');
+    /**
+     * Moves every dated slot by the same number of days so the earliest lands on `date`; the gaps between them stay.
+     * @param {string} date "YYYY-MM-DD"
+     */
+    MoveFirstTo(date) {
+        const days = daysBetween(this.#firstDate, date);
+        if (days) this.MoveAll(days);
     }
 
     /** @param {Slot} Slot */
@@ -234,8 +228,10 @@ export default class TimestampManager extends Component {
         this.Emit('slots-change');
     }
 
-    // Each slot shows its resolved time and whether another slot has the same label; the panel lists times already past.
+    // Each slot shows its resolved time and whether another slot has the same label; the panel lists times already
+    // past, and "Move all" the earliest date.
     #refresh() {
+        this.DataRef.firstDate.value = this.#firstDate;
         const items = this.Slots;
         const slots = this.getSlots();
         const labelCounts = new Map();
