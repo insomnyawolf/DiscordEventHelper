@@ -17,6 +17,9 @@ function formatWhen(date) {
 }
 
 export default class TimestampEntry extends Component {
+    /** Puts out the slot that is lit up, if any. */
+    static #putOut = () => {};
+
     /** @type {string} stable internal key (used by "relative to" links); the label is the template tag */
     SlotID = '';
     /** @type {string} the label as last announced, so a rename can tell the old tag from the new */
@@ -115,13 +118,19 @@ export default class TimestampEntry extends Component {
         else this.Utc = new Date(minutes * 60 * 1000).toISOString();
     }
 
-    /** Scrolls to the slot and lights it up until the next click or key press. */
+    /** Scrolls to the slot and lights it up. */
     Reveal() {
         this.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        this.classList.add('is-revealed');
+        this.LightUp();
+    }
+
+    /** Lights the slot up until the next click or key press, or until another one is lit. */
+    LightUp() {
+        TimestampEntry.#putOut();
         const lit = new AbortController();
-        const putOut = () => { this.classList.remove('is-revealed'); lit.abort(); };
-        for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, putOut, { capture: true, signal: lit.signal });
+        TimestampEntry.#putOut = () => { this.classList.remove('is-lit'); lit.abort(); };
+        this.classList.add('is-lit');
+        for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => TimestampEntry.#putOut(), { capture: true, signal: lit.signal });
     }
 
     get Style() { return this.DataRef.style.value; }
@@ -168,8 +177,6 @@ export default class TimestampEntry extends Component {
 
         dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.#tag }));
         // The list itself belongs to <timestamp-manager>, which answers these.
-        dr.MoveUp.addEventListener('click', () => this.Emit('slot-move', { delta: -1 }));
-        dr.MoveDown.addEventListener('click', () => this.Emit('slot-move', { delta: 1 }));
         dr.DuplicateSlot.addEventListener('click', () => this.Emit('slot-duplicate'));
         dr.RemoveSlot.addEventListener('click', async () => {
             if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Emit('slot-remove');

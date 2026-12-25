@@ -12,10 +12,10 @@ timestamp-manager-item {
     container-type: inline-size; /* lets the date column and the offset react to the card's own width */
   }
 
-  /* Picked on the timeline. */
-  &.is-revealed .slot-card {
-    background: color-mix(in srgb, var(--discord-blurple) 30%, var(--discord-elevated));
-    outline: 3px solid var(--discord-blurple);
+  /* Picked on the timeline, or just sorted into another place: in the colour of its edge. */
+  &.is-lit .slot-card {
+    background: color-mix(in srgb, var(--slot-accent) 30%, var(--discord-elevated));
+    outline: 3px solid var(--slot-accent);
     outline-offset: -3px;
   }
 
