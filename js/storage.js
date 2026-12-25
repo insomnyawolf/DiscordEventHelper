@@ -10,8 +10,7 @@ export const STORAGE_STATE_KEY = 'dc_event_poster_state_v1';
  */
 function readJSON(key) {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
+    return JSON.parse(localStorage.getItem(key)); // a missing key is null, and so is that parsed
   } catch {
     return null;
   }
@@ -52,8 +51,8 @@ export function sameJSON(a, b) {
  *   key is missing); returns undefined for one to ignore
  * @param {(a: any, b: any) => boolean} [options.same] whether two values hold the same content
  *   (default: same JSON)
- * @param {(value: any, pending: boolean) => void} [options.onRemote] hears another tab's change
- * @param {() => void} [options.onSave] runs after every scheduled save, written or not
+ * @param {(value: any, pending: boolean) => void} options.onRemote hears another tab's change
+ * @param {() => void} options.onSave runs after every scheduled save, written or not
  * @returns {{ stored: any, save: () => void }}
  */
 export function createStore(key, { read, accept, same = sameJSON, onRemote, onSave }) {
@@ -67,7 +66,7 @@ export function createStore(key, { read, accept, same = sameJSON, onRemote, onSa
       writeJSON(key, value);
       stored = value;
     }
-    onSave?.();
+    onSave();
   }, 300);
   window.addEventListener('pagehide', write.flush);
 
@@ -75,13 +74,13 @@ export function createStore(key, { read, accept, same = sameJSON, onRemote, onSa
     if (e.key !== key) return;
     let value;
     try {
-      value = accept(e.newValue === null ? null : JSON.parse(e.newValue));
+      value = accept(JSON.parse(e.newValue));
     } catch {
       return; // corrupt entry: ignore
     }
     if (value === undefined) return;
     stored = value;
-    if (!same(value, read())) onRemote?.(value, pending);
+    if (!same(value, read())) onRemote(value, pending);
   });
 
   return {

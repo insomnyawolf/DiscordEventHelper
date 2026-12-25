@@ -171,7 +171,7 @@ const INLINE_RULES = [
   // <#123>: a channel mention
   [new RegExp(DISCORD_SYNTAX.channel, 'y'), () => '<span class="md-mention">#channel</span>'],
   // <:name:123> or <a:name:123>: a custom emoji (animated with a:)
-  [new RegExp(DISCORD_SYNTAX.emoji, 'y'), (m) => `<span class="md-emoji">:${escapeHtml(m[1])}:</span>`],
+  [new RegExp(DISCORD_SYNTAX.emoji, 'y'), (m) => `:${escapeHtml(m[1])}:`],
   // @everyone or @here, not inside a word or an email address
   [new RegExp(DISCORD_SYNTAX.everyone, 'y'), (m) => `<span class="md-mention">@${m[1]}</span>`],
   // <https://...>: a link without a preview
@@ -359,8 +359,7 @@ function blocks(src, state) {
  *   embed of the message behind a spoiler too, as it can't tell which one the link was)
  */
 export function renderDiscordMarkdown(text) {
-  const src = String(text ?? '').replace(/\r\n?/g, '\n').trim();
-  if (!src) return { html: '', images: [], spoilerLink: false };
+  const src = text.replace(/\r\n?/g, '\n').trim();
   // A message that is nothing but one picture link shows just the picture; Discord hides the link text.
   if (isHttpUrl(src) && isImageUrl(src)) return { html: '', images: [{ url: src, spoiler: false }], spoilerLink: false };
   const state = { images: [], links: true, inQuote: false, spoiler: false, longItalic: false, found: { spoilerLink: false } };

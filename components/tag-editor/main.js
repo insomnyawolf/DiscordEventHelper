@@ -1,9 +1,6 @@
 import Component from '../component.js';
 import { splitTemplate } from '../../js/tags.js';
-import { isWideLayout } from '../../js/layout.js';
 import { sameJSON } from '../../js/storage.js';
-
-const AUTO_SIZES_ITSELF = CSS.supports('field-sizing', 'content');
 
 /**
  * A plain-text editor that tints the {tags} in it: blue when they name a timestamp, red when they
@@ -29,30 +26,14 @@ export default class TagEditor extends Component {
     if (this.hasAttribute('placeholder')) textarea.placeholder = this.getAttribute('placeholder');
     textarea.ariaLabel = this.getAttribute('label');
 
-    textarea.addEventListener('input', () => {
-      this.#fit();
-      this.#paint();
-    });
+    textarea.addEventListener('input', () => this.#paint());
     textarea.addEventListener('scroll', () => { this.DataRef.overlay.scrollTop = textarea.scrollTop; });
     new ResizeObserver(() => this.#syncBox()).observe(textarea);
-  }
-
-  // Listens to the page only while it is on it, so a removed editor can be freed.
-  #onLayoutChange = () => this.#fit();
-
-  connectedCallback() {
-    super.connectedCallback();
-    document.addEventListener('layout-change', this.#onLayoutChange);
-  }
-
-  disconnectedCallback() {
-    document.removeEventListener('layout-change', this.#onLayoutChange);
   }
 
   get value() { return this.DataRef.textarea.value; }
   set value(text) {
     this.DataRef.textarea.value = text ?? '';
-    this.#fit();
     this.#paint();
   }
 
@@ -89,21 +70,9 @@ export default class TagEditor extends Component {
   // Same box as the textarea's text area: its width without the scrollbar, its height, its scroll.
   #syncBox() {
     const { textarea, overlay } = this.DataRef;
-    overlay.style.width = `${textarea.clientWidth + 2}px`; // + the textarea's 1px borders
-    overlay.style.height = `${textarea.offsetHeight}px`;
-    overlay.scrollTop = textarea.scrollTop;
-  }
-
-  // Narrow layout only: size the editor to its content (browsers without `field-sizing` need this).
-  // On the wide layout the editor fills the column, so any inline height is cleared.
-  #fit() {
-    const ta = this.DataRef.textarea;
-    if (isWideLayout()) {
-      ta.style.height = '';
-      return;
-    }
-    if (AUTO_SIZES_ITSELF) return;
-    ta.style.height = 'auto';
-    ta.style.height = `${ta.scrollHeight}px`;
+    const { clientWidth, offsetHeight, scrollTop } = textarea; // all read before writing: one layout, not two
+    overlay.style.width = `${clientWidth + 2}px`; // + the textarea's 1px borders
+    overlay.style.height = `${offsetHeight}px`;
+    overlay.scrollTop = scrollTop;
   }
 }

@@ -8,17 +8,6 @@ export default class Component extends HTMLElement {
   #Rendered = false;
   /** @type {RefDictionary} the elements marked data-ref in the template, by name */
   #DataRef = {};
-  /** @type {[string, any][]} properties set before the class was defined, re-applied after rendering */
-  #Early;
-
-  constructor() {
-    super();
-    // An element created before its class was defined (by a parent defined first, say) was a plain
-    // element, so properties set on it then are its own and would hide the class's accessors (or be
-    // reset by its fields). Lift them off now; Render re-applies them once the component is ready.
-    this.#Early = Object.entries(this);
-    for (const [key] of this.#Early) delete this[key];
-  }
 
   /** Render once, on first need (connect, refs access) */
   Render() {
@@ -38,7 +27,6 @@ export default class Component extends HTMLElement {
 
     this.#CollectRefs();
     this.ComponentReady();
-    for (const [key, value] of this.#Early) this[key] = value;
   }
 
   /** One-time setup hook: override in your component */

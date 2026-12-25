@@ -40,7 +40,6 @@ export default class WebhookInput extends Component {
 
     dr.webhookList.addEventListener('webhook-row-change', () => this.#changed());
     dr.webhookList.addEventListener('webhook-row-identity', () => this.Emit('webhook-change'));
-    dr.webhookList.addEventListener('webhook-row-status', () => this.#updateToolbar());
     dr.webhookList.addEventListener('webhook-row-copy-setup', (e) => this.#copySetup(e.target));
     dr.selectAll.addEventListener('change', () => {
       this.rows.forEach(row => { row.Included = dr.selectAll.checked; });
@@ -75,8 +74,6 @@ export default class WebhookInput extends Component {
     const imported = this.#importSetupLink(this.#store.stored ?? []);
     this.#renderRows(imported ?? this.#store.stored ?? []);
     if (imported) this.#store.save();
-    // The rows' class may load after this one; until then they can't be counted.
-    customElements.whenDefined('webhook-row').then(() => this.#updateToolbar());
 
     dr.addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
@@ -96,8 +93,7 @@ export default class WebhookInput extends Component {
       `This link contains the secret URL of the webhook "${row.DisplayName}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
     );
     if (!ok) return;
-    const { name, url, username, avatarUrl } = row.Data;
-    const entry = { name, url, username, avatarUrl };
+    const { included, ...entry } = row.Data;
     const link = pageLink(`webhooks=${encodeURIComponent(JSON.stringify([entry]))}`);
     await copyText(link, 'Setup link copied!');
   }

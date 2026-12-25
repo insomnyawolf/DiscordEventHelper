@@ -1,9 +1,9 @@
 import Component from "../component.js";
-import Slot from "../timestamp-manager-item/main.js";
 import { recomputeRelativeTimestamps, nextSlotId } from "../../js/timestamps.js";
 import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName, moveSibling } from "../../js/util.js";
-import { DEFAULT_FORMAT } from "../../js/defaults.js";
+
+/** @typedef {import("../timestamp-manager-item/main.js").default} Slot */
 
 // hours * minutes * seconds * milliseconds
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -81,23 +81,22 @@ export default class TimestampManager extends Component {
         dr.DefaultStylePicker.addEventListener('click', (e) => { if (!e.target.closest('button')) e.preventDefault(); });
     }
 
-    get globalFormat() {
-        return this.DataRef.styleSelect.value;
-    }
-
-    set globalFormat(val) {
-        this.DataRef.styleSelect.value = val || DEFAULT_FORMAT;
-    }
-
     /** This panel's part of the editor state. */
     get state() {
-        return { globalFormat: this.globalFormat, slots: this.getSlots() };
+        return { globalFormat: this.DataRef.styleSelect.value, slots: this.getSlots() };
     }
 
-    /** Loads a preset's default style and (a copy of) its slots. */
-    applyData({ globalFormat, slots }) {
-        this.globalFormat = globalFormat;
-        this.setSlots(slots);
+    /** Loads a preset's default style and (a copy of) its slots. It is silent: no `slots-change` fires, so the caller syncs afterwards. */
+    applyData({ globalFormat, slots: slotsData }) {
+        this.DataRef.styleSelect.value = globalFormat;
+        this.DataRef.TimestampList.replaceChildren();
+        for (const data of slotsData) this.#createSlot(data);
+        // Second pass, now that every slot exists: a slot can be relative to one further down the list.
+        const slots = this.Slots;
+        slotsData.forEach((data, i) => {
+            slots[i].ReferenceSlot = slots.find(s => s.SlotID === data.refId);
+        });
+        this.#refresh();
     }
 
     /** @returns {Slot} */
@@ -181,12 +180,12 @@ export default class TimestampManager extends Component {
         if (days) this.MoveAll(days);
     }
 
-    /** @param {Slot} Slot */
-    RemoveSlot(Slot) {
-        Slot.remove();
+    /** @param {Slot} slot */
+    RemoveSlot(slot) {
+        slot.remove();
         // Slots that counted from it keep their time, as fixed ones; the others refill their list when it next gets focus.
         for (const s of this.Slots) {
-            if (s.ReferenceSlot === Slot) s.MakeFixed();
+            if (s.ReferenceSlot === slot) s.MakeFixed();
         }
         this.RecomputeAll();
     }
@@ -198,20 +197,6 @@ export default class TimestampManager extends Component {
     MoveSlot(slot, delta) {
         moveSibling(slot, delta);
         this.RecomputeAll();
-    }
-
-    /** Replaces all slots. Loading is silent: no `slots-change` fires, so the caller syncs afterwards. */
-    setSlots(slotsData) {
-        this.DataRef.TimestampList.replaceChildren();
-        for (const data of slotsData) {
-            this.#createSlot(data);
-        }
-        // Second pass, now that every slot exists: a slot can be relative to one further down the list.
-        const slots = this.Slots;
-        slotsData.forEach((data, i) => {
-            slots[i].ReferenceSlot = slots.find(s => s.SlotID === data.refId);
-        });
-        this.#refresh();
     }
 
     /** The slots' data, relative times resolved (a fresh copy on every call). */

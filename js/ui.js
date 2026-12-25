@@ -9,9 +9,7 @@
  * @returns {void}
  */
 export function showToast(message, isError = false, action = null) {
-  // Waits for the component, so a toast asked for while the page is still loading is not lost.
-  customElements.whenDefined('toast-stack')
-    .then(() => document.querySelector('toast-stack').Show(message, isError, action));
+  document.querySelector('toast-stack').Show(message, isError, action);
 }
 
 /**

@@ -107,7 +107,6 @@ template-system {
     background: var(--discord-input);
     border: 1px solid var(--discord-border);
     border-radius: 999px;
-    cursor: pointer;
   }
 
   .embed-tab::before {

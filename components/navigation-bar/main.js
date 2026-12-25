@@ -1,7 +1,7 @@
 import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
 import {
-  isDesktop, isWideLayout, setSingleColumn, isNavPinned, setNavPinned, isTimelineShown, setTimelineShown,
+  isDesktop, isSingleColumn, setSingleColumn, isNavPinned, setNavPinned, isTimelineShown, setTimelineShown,
   canDragTimeline, setTimelineDrag,
 } from '../../js/layout.js';
 
@@ -39,7 +39,7 @@ export default class NavigationBar extends Component {
   #showSettings() {
     const dr = this.DataRef;
     dr.layoutOption.hidden = !isDesktop(); // one or three columns is a choice only where three fit
-    dr.singleColumnInput.checked = !isWideLayout();
+    dr.singleColumnInput.checked = isSingleColumn();
     dr.pinInput.checked = isNavPinned();
     dr.timelineInput.checked = isTimelineShown();
     dr.timelineDragInput.checked = canDragTimeline();
@@ -50,8 +50,6 @@ export default class NavigationBar extends Component {
 function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   for (const el of document.querySelectorAll('main *')) {
-    if (el.scrollTop > 0 && !(el instanceof HTMLTextAreaElement) && !el.classList.contains('tag-overlay')) {
-      el.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    if (el.scrollTop > 0 && !el.closest('tag-editor')) el.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }

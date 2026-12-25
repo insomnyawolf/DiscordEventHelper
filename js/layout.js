@@ -6,7 +6,6 @@ const LAYOUT_KEY = 'dc_event_poster_layout_v1';
 const PIN_KEY = 'dc_event_poster_pin_nav_v1';
 const TIMELINE_KEY = 'dc_event_poster_timeline_v1';
 const TIMELINE_DRAG_KEY = 'dc_event_poster_timeline_drag_v1';
-const DESKTOP = window.matchMedia('(min-width: 1024px)');
 const root = document.documentElement;
 
 /**
@@ -24,25 +23,21 @@ function setChoice(className, key, value, on) {
 
 /** @returns {boolean} whether the screen is wide enough to offer the three-column layout */
 export function isDesktop() {
-  return DESKTOP.matches;
+  return matchMedia('(min-width: 1024px)').matches;
 }
 
-/** @returns {boolean} whether the three columns are showing right now */
-export function isWideLayout() {
-  return DESKTOP.matches && !root.classList.contains('single-column');
+/** @returns {boolean} whether one column was chosen over three */
+export function isSingleColumn() {
+  return root.classList.contains('single-column');
 }
 
 /**
- * Switches between one and three columns on desktop, and remembers it. Fires `layout-change` on document.
+ * Switches between one and three columns on desktop, and remembers it.
  * @param {boolean} single
  */
 export function setSingleColumn(single) {
   setChoice('single-column', LAYOUT_KEY, 'single', single);
-  document.dispatchEvent(new Event('layout-change'));
 }
-
-// Resizing across the breakpoint changes the layout too.
-DESKTOP.addEventListener('change', () => document.dispatchEvent(new Event('layout-change')));
 
 /** @returns {boolean} whether the top bar stays at the top while the page scrolls */
 export function isNavPinned() {

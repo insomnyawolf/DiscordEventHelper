@@ -12,7 +12,7 @@ import { clamp } from './util.js';
  * @param {() => { option: HTMLElement, row?: HTMLElement, matches: (word: string) => boolean }[]} parts.entries every
  *   option, the row to hide with it (itself, unless given) and whether it matches a searched word (lower case)
  * @param {boolean} [parts.touchFocus] false: opening it on a touch screen leaves the on-screen keyboard closed
- * @returns {{ refresh: () => void }} refresh: filters again, after the options changed
+ * @returns {{ refresh: () => void }} refresh: filters again if it is open, after the options changed
  */
 export function setupSearchMenu({ button, menu, search, empty, entries, touchFocus = true }) {
   /** @type {HTMLElement[]} the options the search leaves visible */
@@ -69,5 +69,6 @@ export function setupSearchMenu({ button, menu, search, empty, entries, touchFoc
     e.preventDefault();
   });
 
-  return { refresh };
+  // Closed, there is nothing to filter: opening it does that.
+  return { refresh: () => { if (menu.matches(':popover-open')) refresh(); } };
 }

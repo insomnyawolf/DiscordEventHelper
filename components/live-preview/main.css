@@ -1,5 +1,6 @@
 live-preview {
   .card {
+    padding: 0; /* its header and body go edge to edge */
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -170,7 +171,6 @@ live-preview {
     border-radius: 0.5rem;
     padding: 0.875rem;
     font-size: 0.75rem;
-    font-family: var(--font-mono);
     color: var(--discord-text);
     white-space: pre-wrap;
     overflow-wrap: break-word;

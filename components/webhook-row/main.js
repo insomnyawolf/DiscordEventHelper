@@ -119,7 +119,6 @@ export default class WebhookRow extends Component {
     errorLine.hidden = state !== 'error';
     errorLine.textContent = state === 'error' ? (message || 'Sending failed.') : '';
     if (state === 'ok') this.#statusTimer = setTimeout(() => this.SetStatus(''), 5000);
-    this.Emit('webhook-row-status');
   }
 
   /** Opens or closes the settings line (URL, name and avatar, setup link). */

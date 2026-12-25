@@ -1,6 +1,6 @@
 import { load } from './define.js';
 
-// Every component folder under components/.
+// Every component folder under components/. They register in this order: webhook-input fills webhook-rows as it sets itself up.
 const COMPONENTS = [
   'avatar-badge',
   'webhook-row',

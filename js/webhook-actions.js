@@ -40,7 +40,7 @@ export function setupWebhookActions({ webhookInput, getState }) {
     webhookInput.Busy = true;
     try {
       rows.forEach(row => row.SetStatus('sending'));
-      const errors = await postToTargets(rows.map(row => ({ url: row.Url, username: row.Username, avatarUrl: row.AvatarUrl })), payload);
+      const errors = await postToTargets(rows.map(row => row.Data), payload);
       rows.forEach((row, i) => {
         if (kind === 'message') row.MessageFailed = Boolean(errors[i]);
         row.SetStatus(errors[i] ? 'error' : 'ok', errors[i]?.message ?? '');

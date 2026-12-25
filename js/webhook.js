@@ -81,7 +81,7 @@ export function limitProblem(payload) {
   if (files.length > MAX_FILES) return `The message has ${files.length} files (Discord's limit is ${MAX_FILES}, embed pictures included).`;
   if (content.length > LIMITS.content) return `The message is ${content.length} characters (Discord's limit is ${LIMITS.content}).`;
   const { embeds: counts, total } = embedCounts(payload);
-  const name = (i) => (embeds.length > 1 ? `Embed ${(sources?.[i] ?? i) + 1}'s` : 'The embed');
+  const name = (i) => (embeds.length > 1 ? `Embed ${sources[i] + 1}'s` : 'The embed');
   for (const [i, { title, description }] of counts.entries()) {
     if (title > LIMITS.title) return `${name(i)} title is ${title} characters (Discord's limit is ${LIMITS.title}).`;
     if (description > LIMITS.description) return `${name(i)} text is ${description} characters (Discord's limit is ${LIMITS.description}).`;

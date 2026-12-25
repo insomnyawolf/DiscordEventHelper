@@ -28,26 +28,23 @@ export function splitMinutes(total) {
 
 /**
  * Trailing-edge debounce; call .flush() to run a pending call immediately.
- * @template {(...args: any[]) => void} F
- * @param {F} fn
+ * @param {() => void} fn
  * @param {number} ms
- * @returns {F & { flush: () => void }}
+ * @returns {(() => void) & { flush: () => void }}
  */
 export function debounce(fn, ms) {
   let timer = null;
-  let args = null;
-  const run = () => {
+  function flush() {
     if (timer === null) return;
     clearTimeout(timer);
     timer = null;
-    fn(...args);
-  };
-  const debounced = (...a) => {
-    args = a;
+    fn();
+  }
+  function debounced() {
     clearTimeout(timer);
-    timer = setTimeout(run, ms);
-  };
-  debounced.flush = run;
+    timer = setTimeout(flush, ms);
+  }
+  debounced.flush = flush;
   return debounced;
 }
 
@@ -93,13 +90,12 @@ export function takeFragment(pattern) {
 }
 
 /**
- * '#5865f2' -> 0x5865f2; null when it is not a hex colour.
- * @param {string | null | undefined} hex with or without the '#'
- * @returns {number | null}
+ * '#5865f2' -> 0x5865f2.
+ * @param {string} hex "#rrggbb"
+ * @returns {number}
  */
 export function hexToInt(hex) {
-  const n = parseInt(String(hex ?? '').replace('#', ''), 16);
-  return Number.isNaN(n) ? null : n;
+  return parseInt(hex.slice(1), 16);
 }
 
 /**

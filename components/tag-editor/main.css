@@ -26,6 +26,7 @@ tag-editor {
   .editor-wrap textarea {
     flex: 1;
     min-height: 220px;
+    field-sizing: content; /* one column: it grows with its text instead of scrolling inside */
   }
 
   .tag-overlay {
@@ -89,15 +90,8 @@ tag-editor {
     }
   }
 
-  /* Single-column layout (small screens, or chosen in Settings): the editor grows with its
-     content instead of scrolling inside. */
-  @media (max-width: 1023.98px) {
-    .editor-wrap textarea {
-      field-sizing: content;
-    }
-  }
-
-  :root.single-column & .editor-wrap textarea {
-    field-sizing: content;
-  }
+  /* Three columns: it fills its panel and scrolls. */
+  @media (min-width: 1024px) { :root:not(.single-column) & {
+    .editor-wrap textarea { field-sizing: fixed; }
+  }}
 }

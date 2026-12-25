@@ -383,7 +383,7 @@ export default class TemplateSystem extends Component {
    * version comes back as `conflict` for the caller to ask about (then `adoptRemote` or `keepMine`).
    * Returns { needsWrite, selectionChanged, conflict }.
    */
-  mergeRemote({ customPresets, savedAt = 0 }) {
+  mergeRemote({ customPresets, savedAt }) {
     const selectedId = this.#selectedId;
     const remote = new Map(customPresets.map(p => [p.id, p]));
     const merged = [];
@@ -394,27 +394,19 @@ export default class TemplateSystem extends Component {
     for (const local of this.#presets) {
       const theirs = remote.get(local.id);
       remote.delete(local.id);
-      const mine = local.updatedAt || 0;
-      const theirsAt = theirs?.updatedAt || 0;
-      if (!theirs) {
-        // Missing from their library: deleted there, unless it was touched here after they saved.
-        if (mine <= savedAt) {
-          changed = true;
-          continue;
-        }
+      if (!theirs && local.updatedAt <= savedAt) {
+        changed = true; // missing from their library, and not touched here since they saved: deleted there
+      } else if (!theirs || theirs.updatedAt < local.updatedAt) {
+        merged.push(local);
         needsWrite = true;
+      } else if (theirs.updatedAt === local.updatedAt) {
         merged.push(local);
-      } else if (theirsAt > mine) {
-        if (local.id === selectedId && contentKey(theirs) !== contentKey(local)) {
-          conflict = theirs;
-          merged.push(local);
-        } else {
-          merged.push(theirs);
-          changed = true;
-        }
+      } else if (local.id === selectedId && contentKey(theirs) !== contentKey(local)) {
+        merged.push(local);
+        conflict = theirs;
       } else {
-        if (mine > theirsAt) needsWrite = true;
-        merged.push(local);
+        merged.push(theirs);
+        changed = true;
       }
     }
     for (const theirs of remote.values()) {

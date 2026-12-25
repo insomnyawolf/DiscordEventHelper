@@ -23,8 +23,6 @@ export const EXAMPLES = [
       '\n' +
       '> Can\'t make it? Let us know below so we can plan the teams.\n' +
       '-# Times show in your own time zone.',
-    globalFormat: DEFAULT_FORMAT,
-    embeds: [],
     slots: [
       { id: 't1', label: 'Start', mode: 'fixed' },
       { id: 't2', label: 'Doors', mode: 'relative', refId: 't1', offsetMinutes: -15 },
@@ -35,7 +33,6 @@ export const EXAMPLES = [
     name: 'Event with Embed',
     // The message line is where mentions go (they only ping from the message); the embed holds the details.
     template: '⚔️ **Raid Night starts {Start:R}!** Details below.',
-    globalFormat: DEFAULT_FORMAT,
     embeds: [{
       title: 'Raid Night',
       color: '#ed4245',
@@ -197,7 +194,6 @@ export const EXAMPLES = [
       `A picture: ${SAMPLE_PICTURE}\n` +
       `A spoilered picture: ||${SAMPLE_SPOILER_PICTURE}||\n` +
       '-# The spoilered link hides both embeds below too',
-    globalFormat: DEFAULT_FORMAT,
     pings: [],
     embeds: [{
       title: 'Hidden embed',
@@ -208,7 +204,6 @@ export const EXAMPLES = [
       color: '#ed4245',
       image: SAMPLE_PICTURE,
     }],
-    slots: [],
   }
 ];
 

@@ -55,7 +55,7 @@ html {
   font-family: var(--font-sans);
 }
 
-body, h1, h2, h3, p, pre, figure, blockquote { margin: 0; }
+body, h1, h2, h3, p, pre, blockquote { margin: 0; }
 h1, h2, h3 { font-size: inherit; font-weight: inherit; }
 a { color: inherit; text-decoration: inherit; }
 b, strong { font-weight: bolder; }
@@ -136,7 +136,6 @@ body {
   border: 1px solid #26282c;
   padding: 1px 5px;
   border-radius: 4px;
-  font-family: var(--font-mono);
   font-size: 0.85em;
 }
 
@@ -196,7 +195,6 @@ body {
 
 .menu-sep {
   margin: 0.375rem 0.25rem;
-  border: 0;
   border-top: 1px solid var(--discord-border);
 }
 
@@ -238,32 +236,26 @@ input[type="checkbox"] {
 
 /* ---------- The panels' shared look: card surface, title row and section title ---------- */
 
-:is(live-preview, template-system, timestamp-manager, webhook-input) {
-  .card {
-    background: var(--discord-surface);
-    border: 1px solid var(--discord-border);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
-  }
-
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .panel-title {
-    font-size: 0.875rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--discord-text);
-  }
+.card {
+  padding: var(--card-pad-y) var(--card-pad-x);
+  background: var(--discord-surface);
+  border: 1px solid var(--discord-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
-/* The editing panels pad their card; the preview lays out its own header and body edge to edge. */
-:is(template-system, timestamp-manager, webhook-input) .card {
-  padding: var(--card-pad-y) var(--card-pad-x);
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--discord-text);
 }
 
 /* Text cut with an ellipsis when it doesn't fit its line. */
@@ -373,7 +365,7 @@ input:disabled {
   color: var(--discord-muted);
 }
 
-/* Shared button system: base look + variants (+ .btn-sm / .btn-lg / .btn-ghost modifiers) */
+/* Shared button system: base look + variants (+ .btn-sm / .btn-lg modifiers) */
 .btn-primary,
 .btn-secondary,
 .btn-danger {
@@ -401,18 +393,9 @@ input:disabled {
 }
 .btn-secondary:hover { background: var(--discord-border); }
 
-.btn-danger {
-  background: var(--discord-elevated);
-  border-color: var(--discord-border);
-  color: var(--discord-red);
-}
+.btn-danger { color: var(--discord-red); }
 .btn-danger:hover { background: color-mix(in srgb, var(--discord-red) 20%, transparent); }
 :is(.btn-primary, .btn-secondary, .btn-danger):disabled { opacity: 0.4; cursor: not-allowed; }
-
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-}
 
 .btn-sm { padding: 0.25rem 0.625rem; }
 
@@ -476,17 +459,14 @@ input:disabled {
     background: var(--discord-surface);
     border: 1px solid var(--discord-input);
     border-radius: 0.25rem;
-    font-family: var(--font-mono);
     font-size: 0.875em;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .md-codeblock code { font: inherit; }
   .md-code {
     padding: 0.125em 0.25em;
     background: var(--discord-input);
     border-radius: 0.25rem;
-    font-family: var(--font-mono);
     font-size: 0.875em;
   }
   .md-timestamp { padding: 0 0.125rem; background: rgba(255, 255, 255, 0.1); border-radius: 0.1875rem; }

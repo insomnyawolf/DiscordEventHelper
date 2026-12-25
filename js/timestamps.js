@@ -24,7 +24,7 @@ export function recomputeRelativeTimestamps(slots) {
       if (!ref || !ref.utc) continue;
       const refMs = Date.parse(ref.utc);
       if (Number.isNaN(refMs)) continue;
-      const offsetMs = (Number(slot.offsetMinutes) || 0) * 60 * 1000;
+      const offsetMs = slot.offsetMinutes * 60 * 1000;
       slot.utc = new Date(refMs + offsetMs).toISOString();
       changed = true;
     }
