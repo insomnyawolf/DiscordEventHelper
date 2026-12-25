@@ -242,7 +242,7 @@ function cloneSlots(slots) {
     mode: slot.mode === 'relative' ? 'relative' : 'fixed',
     style: slot.style || '',
     utc: slot.utc || '',
-    refId: slot.refId || '',
+    refId: (slot.mode === 'relative' && slot.refId) || '', // a fixed slot counts from nothing
     offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0,
   }));
 }

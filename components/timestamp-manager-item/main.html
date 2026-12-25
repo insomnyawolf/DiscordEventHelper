@@ -1,7 +1,22 @@
 <div class="slot-card">
     <div class="slot-top">
-        <input data-ref="label" type="text" placeholder="Label" aria-label="Timestamp label" title="Label (also the {tag} name used in the template)" />
-        <span data-ref="Computed" class="slot-computed truncate" hidden></span>
+        <input data-ref="label" type="text" placeholder="Label" aria-label="Timestamp label" />
+        <!-- When it is: a date to edit, or (read-only) the time a relative slot works out to. The same field for both, so the browser writes them alike. -->
+        <div class="slot-time">
+            <input data-ref="DateTimeInput" type="datetime-local" aria-label="Date and time" />
+            <label data-ref="LocalHint" class="slot-hint" title="The same moment in your local time zone" hidden>Local: <input data-ref="LocalTime" type="datetime-local" readonly tabindex="-1" /></label>
+        </div>
+    </div>
+
+    <div class="slot-tools">
+        <select data-ref="style" aria-label="Display style" title="Display style for this timestamp">
+            <option value="">Default style</option>
+            <option value="F">F - Full</option>
+            <option value="f">f - Short Date &amp; Time</option>
+            <option value="t">t - Short Time</option>
+            <option value="d">d - Short Date</option>
+            <option value="R">R - Relative</option>
+        </select>
         <div class="slot-actions">
             <button data-ref="InsertTag" type="button" class="btn-primary" title="Insert this timestamp at the cursor in the template">Insert</button>
             <button data-ref="MoveUp" type="button" class="btn-secondary" title="Move up" aria-label="Move this timestamp up">↑</button>
@@ -11,40 +26,31 @@
         </div>
     </div>
 
-    <div class="slot-mode">
-        <select data-ref="Mode" aria-label="Fixed or relative" title="Fixed date, or relative to another timestamp">
-            <option value="fixed">Fixed</option>
-            <option value="relative">Relative</option>
-        </select>
-        <select data-ref="style" aria-label="Display style" title="Display style for this timestamp">
-            <option value="">Default style</option>
-            <option value="F">F - Full</option>
-            <option value="f">f - Short Date &amp; Time</option>
-            <option value="t">t - Short Time</option>
-            <option value="d">d - Short Date</option>
-            <option value="R">R - Relative</option>
-        </select>
+    <!-- What sets it, read as a sentence: "30m before Start", or just "Fixed date". -->
+    <div class="slot-source">
+        <div data-ref="RelativeGroup">
+            <!-- Looks like one field. A zero is left empty, so it shows as a dim placeholder and is typed straight over. -->
+            <div class="offset-field">
+                <label title="Days"><input data-ref="OffsetDays" type="number" min="0" max="999" step="1" placeholder="0" aria-label="Offset days" />d</label>
+                <label title="Hours"><input data-ref="OffsetHours" type="number" min="-1" max="24" step="1" placeholder="0" aria-label="Offset hours" />h</label>
+                <label title="Minutes"><input data-ref="OffsetMinutes" type="number" min="-5" max="60" step="5" placeholder="0" aria-label="Offset minutes" />m</label>
+                <button data-ref="QuickBtn" type="button" class="quick-btn" aria-haspopup="true" aria-label="Common offsets" title="Common offsets">▾</button>
+                <div data-ref="QuickMenu" class="menu quick-menu" popover>
+                    <button data-minutes="15" type="button" class="btn-secondary">15m</button>
+                    <button data-minutes="30" type="button" class="btn-secondary">30m</button>
+                    <button data-minutes="45" type="button" class="btn-secondary">45m</button>
+                    <button data-minutes="60" type="button" class="btn-secondary">1h</button>
+                    <button data-minutes="90" type="button" class="btn-secondary">1h 30m</button>
+                    <button data-minutes="120" type="button" class="btn-secondary">2h</button>
+                    <button data-minutes="180" type="button" class="btn-secondary">3h</button>
+                    <button data-minutes="1440" type="button" class="btn-secondary">1d</button>
+                </div>
+            </div>
+            <select data-ref="OffsetSignSelect" aria-label="Before or after">
+                <option value="-1">before</option>
+                <option value="+1">after</option>
+            </select>
+        </div>
+        <select data-ref="Reference" aria-label="Fixed date, or relative to another timestamp" title="A fixed date, or relative to another timestamp"></select>
     </div>
-
-    <!-- Fixed mode -->
-    <div data-ref="FixedGroup">
-        <input data-ref="DateTimeInput" type="datetime-local" aria-label="Date and time" title="Date & time (in the time zone chosen in the nav bar)" />
-        <span data-ref="LocalHint" class="slot-hint" hidden></span>
-    </div>
-
-    <!-- Relative mode -->
-    <div data-ref="RelativeGroup">
-        <select data-ref="Reference" title="Relative to" aria-label="Relative to"></select>
-        <select data-ref="OffsetSignSelect" title="Before or after" aria-label="Before or after">
-            <option value="+1">+</option>
-            <option value="-1">-</option>
-        </select>
-        <input data-ref="OffsetDays" type="number" min="0" max="999" step="1" title="Days" aria-label="Offset days" />
-        <span>d</span>
-        <input data-ref="OffsetHours" type="number" min="-1" max="24" step="1" title="Hours" aria-label="Offset hours" />
-        <span>h</span>
-        <input data-ref="OffsetMinutes" type="number" min="-1" max="60" step="1" title="Minutes" aria-label="Offset minutes" />
-        <span>m</span>
-    </div>
-
 </div>

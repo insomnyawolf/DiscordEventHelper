@@ -2,6 +2,8 @@
 
 A small web page to write Discord event announcements with timestamps that show in everyone's own time zone, preview them the way Discord will, and post them through webhooks. It runs fully in your browser.
 
+[Open the tool](https://insomnyawolf.github.io/DiscordEventHelper/)
+
 ## What it does
 
 Write your Discord event message once, add timestamp slots, and post it to your webhooks.
@@ -14,7 +16,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Insert a slot as a `{tag}` with one click; every Discord display style, as a default or per slot or per tag (`{Start:R}`)
 * Pick the time zone you type dates in (everything is saved as UTC)
 * Move all fixed times at once (so the earliest lands on a date you pick, or by 1, 7 or 30 days), keeping their clock time
-* A note lists the times that are already in the past
+* Times that are already in the past are marked on their slot, and counted at the top
 * Typed Discord timestamps (`<t:1767225600:F>`) can be converted into slots and `{tags}` with one click
 
 ### Writing
@@ -81,6 +83,8 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [ ] Maybe extend the backup to include everything (webhooks and settings too), with optional simple password protection
 * [ ] Code highlighting for code blocks with a language in the preview
 * [ ] Arrow keys (and Home/End) to move through the top bar menus
+* [ ] A visual timeline of the slots
+    * [ ] Dragging the slots on the timeline to move them (this will also update the slots depending on them)
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
 
 ## Ai disclaimer

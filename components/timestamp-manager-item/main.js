@@ -2,29 +2,17 @@ import Component from "../component.js";
 import { confirmAction } from "../../js/confirm.js";
 import { LOCAL_ZONE, getZone, isLocalZone, utcToInput, inputToUtc } from "../../js/timezone.js";
 
-const SlotMode = Object.freeze({
-    Fixed: 'fixed',
-    Relative: 'relative',
-});
-
-const WHEN = {
-    short: { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' },
-    full: { dateStyle: 'full', timeStyle: 'long' },
-};
-
-const formatters = new Map(); // one formatter per style and zone, built on first use
+const formatters = new Map(); // one formatter per zone, built on first use
 
 /**
- * A date the way a person reads it, on the clock of `zone` (the one dates are typed in, by default).
+ * A date in full, the way a person reads it, on the clock of the zone dates are typed in.
  * @param {Date} date
- * @param {keyof typeof WHEN} style 'short' | 'full'
- * @param {string} [zone] an IANA time zone
  * @returns {string}
  */
-function formatWhen(date, style, zone = getZone()) {
-    const key = `${style}|${zone}`;
-    if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat([], { ...WHEN[style], timeZone: zone }));
-    return formatters.get(key).format(date);
+function formatWhen(date) {
+    const zone = getZone();
+    if (!formatters.has(zone)) formatters.set(zone, new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'long', timeZone: zone }));
+    return formatters.get(zone).format(date);
 }
 
 export default class TimestampEntry extends Component {
@@ -32,17 +20,28 @@ export default class TimestampEntry extends Component {
     SlotID = '';
     /** @type {string} the label as last announced, so a rename can tell the old tag from the new */
     #tag = '';
-    /** @type {TimestampEntry | undefined} the slot a relative one counts from */
-    ReferenceSlot = undefined;
+    /** @type {TimestampEntry | undefined} see ReferenceSlot */
+    #reference = undefined;
+    /** @type {string} the slot's time as last computed (ISO UTC, '' = none) */
+    #resolved = '';
 
-    get Mode() { return this.DataRef.Mode.value; }
-    set Mode(value) {
+    /** The slot this one counts from; without one it is a fixed slot, with a date of its own. */
+    get ReferenceSlot() { return this.#reference; }
+    set ReferenceSlot(slot) {
         const dr = this.DataRef;
-        const next = value === SlotMode.Relative ? SlotMode.Relative : SlotMode.Fixed;
-        dr.Mode.value = next;
-        this.dataset.mode = next;
-        dr.FixedGroup.hidden = next !== SlotMode.Fixed;
-        dr.RelativeGroup.hidden = next !== SlotMode.Relative;
+        this.#reference = slot;
+        this.dataset.mode = this.Mode;
+        dr.DateTimeInput.readOnly = Boolean(slot);
+        dr.RelativeGroup.hidden = !slot;
+        this.FillReferenceOptions();
+    }
+
+    get Mode() { return this.#reference ? 'relative' : 'fixed'; }
+
+    /** Makes a relative slot fixed, at the time it works out to now. */
+    MakeFixed() {
+        this.ReferenceSlot = undefined;
+        this.Utc = this.#resolved;
     }
 
     get Label() { return this.DataRef.label.value; }
@@ -57,7 +56,7 @@ export default class TimestampEntry extends Component {
         this.DataRef.label.select();
     }
 
-    /** @type {string} the fixed instant as an ISO UTC string ('' = not set); the date field only shows it */
+    /** @type {string} the fixed instant as an ISO UTC string ('' = not set); the date field only shows it, or `#resolved` in a relative slot */
     #utc = '';
 
     /** The instant of a fixed slot, as an ISO UTC string (empty when not set). */
@@ -67,9 +66,9 @@ export default class TimestampEntry extends Component {
         this.RefreshZone();
     }
 
-    /** Redisplays the instant on the clock of the zone dates are typed in. */
+    /** Redisplays the slot's time on the clock of the zone dates are typed in. */
     RefreshZone() {
-        this.DataRef.DateTimeInput.value = utcToInput(this.#utc);
+        this.DataRef.DateTimeInput.value = utcToInput(this.#reference ? this.#resolved : this.#utc);
     }
 
     /** 60 minutes become 1 hour, 24 hours 1 day (and back down when stepping below 0); days stop at 999. */
@@ -79,12 +78,12 @@ export default class TimestampEntry extends Component {
         this.#writeOffset(Math.min(Math.max(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0), 999 * 1440 + 1439));
     }
 
-    /** Splits a non-negative number of minutes into the days / hours / minutes fields. */
+    /** Splits a non-negative number of minutes into the days / hours / minutes fields (empty for 0). */
     #writeOffset(total) {
         const dr = this.DataRef;
-        dr.OffsetDays.value = String(Math.floor(total / 1440));
-        dr.OffsetHours.value = String(Math.floor(total % 1440 / 60));
-        dr.OffsetMinutes.value = String(total % 60);
+        dr.OffsetDays.value = String(Math.floor(total / 1440) || '');
+        dr.OffsetHours.value = String(Math.floor(total % 1440 / 60) || '');
+        dr.OffsetMinutes.value = String(total % 60 || '');
     }
 
     /** The days / hours / minutes fields as numbers (NaN while one is empty or being retyped). */
@@ -111,24 +110,29 @@ export default class TimestampEntry extends Component {
     }
 
     /**
-     * Shows the slot's resolved time (an ISO UTC string): next to a relative slot's label, and under a
-     * fixed slot's date field when dates are typed in a zone other than the browser's own.
+     * The slot's resolved time (an ISO UTC string): a relative slot shows it in the date field, and a fixed one
+     * shows it under that field when dates are typed in a zone other than the browser's own.
+     * A time already behind us is tinted, and says so in its tooltip.
      */
     set ComputedTime(val) {
-        const date = val ? new Date(val) : null;
-        const valid = Boolean(date) && !isNaN(date);
-        const { Computed, LocalHint } = this.DataRef;
-        const relative = this.Mode === SlotMode.Relative;
+        this.#resolved = val;
+        const relative = Boolean(this.#reference);
+        if (relative) this.RefreshZone();
 
-        const show = relative && valid;
-        Computed.hidden = !show;
-        Computed.textContent = show ? `-> ${formatWhen(date, 'short')}` : '';
-        Computed.title = show ? `Resolves to ${formatWhen(date, 'full')}` : '';
+        const date = new Date(val);
+        const valid = !isNaN(date);
+        const past = date < Date.now(); // never for an invalid date
+        const { DateTimeInput, LocalHint, LocalTime } = this.DataRef;
+        this.classList.toggle('is-past', past);
+        const about = relative && valid ? `Resolves to ${formatWhen(date)}` : 'Date & time (in the time zone chosen in the top bar)';
+        DateTimeInput.title = `${past ? 'Already in the past. ' : ''}${about}`;
 
-        const echo = !relative && valid && !isLocalZone();
-        LocalHint.hidden = !echo;
-        LocalHint.textContent = echo ? `= ${formatWhen(date, 'short', LOCAL_ZONE)} your time` : '';
+        LocalHint.hidden = relative || !valid || isLocalZone();
+        LocalTime.value = utcToInput(val, LOCAL_ZONE);
     }
+
+    /** Whether its time is already behind us (as of the last ComputedTime). */
+    get Past() { return this.classList.contains('is-past'); }
 
     /** Flags a label shared with another slot: only the first one would resolve in the template. */
     set Duplicate(isDuplicate) {
@@ -150,11 +154,6 @@ export default class TimestampEntry extends Component {
         dr.RemoveSlot.addEventListener('click', async () => {
             if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Emit('slot-remove');
         });
-        dr.Mode.addEventListener('change', () => {
-            this.Mode = dr.Mode.value;
-            this.FillReferenceOptions();
-            this.#edited();
-        });
 
         // The label is the tag used in the template; renaming it rewrites the template's tags.
         // An empty label keeps the previous tag until a new one is typed.
@@ -173,7 +172,7 @@ export default class TimestampEntry extends Component {
         });
         dr.style.addEventListener('change', () => this.#edited());
         dr.OffsetSignSelect.addEventListener('change', () => this.#edited());
-        // The fields run one step past their range (min -1, max 24 / 60) so the spinner can carry over.
+        // The fields run one step past their range (hours -1 to 24, minutes -5 to 60) so stepping can carry over.
         for (const input of [dr.OffsetDays, dr.OffsetHours, dr.OffsetMinutes]) {
             input.addEventListener('input', () => {
                 this.#carryOffset();
@@ -181,29 +180,39 @@ export default class TimestampEntry extends Component {
             });
         }
 
+        // A common offset: the length only, before or after stays as it is.
+        dr.QuickBtn.popoverTargetElement = dr.QuickMenu;
+        dr.QuickMenu.addEventListener('click', (e) => {
+            const button = e.target.closest('button');
+            if (!button) return;
+            this.#writeOffset(Number(button.dataset.minutes));
+            dr.QuickMenu.hidePopover();
+            this.#edited();
+        });
+
         dr.Reference.addEventListener('focus', () => this.FillReferenceOptions());
         dr.Reference.addEventListener('change', () => {
-            const selectedOpt = dr.Reference.selectedOptions[0];
-            this.ReferenceSlot = selectedOpt ? selectedOpt.refValue : undefined;
+            const slot = this.#others.find(other => other.SlotID === dr.Reference.value);
+            if (slot) this.ReferenceSlot = slot;
+            else this.MakeFixed();
             this.#edited();
         });
     }
 
-    /** Offers every other slot in the list as the one this slot is relative to. */
+    /** @returns {TimestampEntry[]} every other slot in the list */
+    get #others() {
+        return /** @type {TimestampEntry[]} */ ([...(this.parentElement?.children ?? [])].filter(slot => slot !== this));
+    }
+
+    /** Offers a fixed date, or any other slot in the list to count from. */
     FillReferenceOptions() {
-        const refSelect = this.DataRef.Reference;
-        const currentId = this.ReferenceSlot?.SlotID || refSelect.value;
-        const refs = [...(this.parentElement?.children ?? [])].filter(i => i !== this);
-
-        const options = refs.map(ref => {
-            const opt = new Option(ref.Label || ref.SlotID, ref.SlotID);
-            opt.refValue = ref;
-            return opt;
-        });
-
-        refSelect.replaceChildren(...options);
-        this.ReferenceSlot = refs.find(r => r.SlotID === currentId) ?? refs[0];
-        refSelect.value = this.ReferenceSlot?.SlotID ?? '';
+        const { Reference } = this.DataRef;
+        const others = this.#others;
+        const group = document.createElement('optgroup');
+        group.label = 'Relative to';
+        group.append(...others.map(slot => new Option(slot.Label || slot.SlotID, slot.SlotID)));
+        Reference.replaceChildren(new Option('Fixed date', ''), ...(others.length ? [group] : []));
+        Reference.value = this.#reference?.SlotID ?? '';
     }
 
     toSlotData() {
@@ -213,7 +222,7 @@ export default class TimestampEntry extends Component {
             mode: this.Mode,
             style: this.Style,
             utc: this.Utc,
-            refId: this.ReferenceSlot ? this.ReferenceSlot.SlotID : '',
+            refId: this.#reference?.SlotID ?? '',
             offsetMinutes: this.OffsetMinutes,
         };
     }

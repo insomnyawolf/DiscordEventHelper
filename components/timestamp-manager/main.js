@@ -53,6 +53,10 @@ export default class TimestampManager extends Component {
         // What the slots ask of the list they are in.
         const list = dr.TimestampList;
         list.addEventListener('slot-edit', () => this.RecomputeAll());
+        // Slots that count from it show its new name; the others refill their list when it next gets focus.
+        list.addEventListener('slot-label-change', (e) => {
+            for (const s of this.Slots) if (s.ReferenceSlot === e.target) s.FillReferenceOptions();
+        });
         list.addEventListener('slot-move', (e) => this.MoveSlot(e.target, e.detail.delta));
         list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
         list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
@@ -96,11 +100,15 @@ export default class TimestampManager extends Component {
     }
 
     AddSlot() {
-        this.#createSlot().FillReferenceOptions();
+        const last = this.Slots.at(-1);
+        this.#createSlot().ReferenceSlot = last;
         this.RecomputeAll();
     }
 
-    /** Builds a slot at the end of the list (defaults for anything `initialData` lacks); no recompute, no event. */
+    /**
+     * Builds a slot at the end of the list (defaults for anything `initialData` lacks); no recompute, no event.
+     * The caller sets its `ReferenceSlot` (undefined for a fixed slot) once it is in place.
+     */
     #createSlot(initialData = null) {
         const slots = this.Slots;
         const newId = initialData?.id || this.#nextSlotId(slots);
@@ -115,15 +123,6 @@ export default class TimestampManager extends Component {
         item.Style = initialData?.style || '';
         item.Utc = initialData?.utc || (lastSlot ? '' : nowUtc());
         item.OffsetMinutes = initialData?.offsetMinutes ?? (lastSlot ? 60 : 0);
-
-        const mode = initialData?.mode || (lastSlot ? 'relative' : 'fixed');
-        item.Mode = mode;
-
-        if (initialData?.refId) {
-            item.ReferenceSlot = slots.find(s => s.SlotID === initialData.refId);
-        } else if (mode === 'relative' && lastSlot) {
-            item.ReferenceSlot = lastSlot;
-        }
         return item;
     }
 
@@ -133,7 +132,7 @@ export default class TimestampManager extends Component {
         const base = source.Label.trim().replace(/\s*\(\d+\)$/, '') || 'Slot';
         const copy = this.#createSlot({ ...source.toSlotData(), id: undefined, label: uniqueName(base, name => taken.has(name)) });
         source.after(copy);
-        copy.FillReferenceOptions();
+        copy.ReferenceSlot = source.ReferenceSlot;
         this.RecomputeAll();
 
         copy.scrollIntoView({ block: 'nearest' });
@@ -175,12 +174,9 @@ export default class TimestampManager extends Component {
     /** @param {Slot} Slot */
     RemoveSlot(Slot) {
         Slot.remove();
-        // Only slots that pointed at it need fixing; the others refill their "relative to" list when it next gets focus.
+        // Slots that counted from it keep their time, as fixed ones; the others refill their list when it next gets focus.
         for (const s of this.Slots) {
-            if (s.ReferenceSlot !== Slot) continue;
-            s.Mode = 'fixed';
-            s.ReferenceSlot = undefined;
-            s.FillReferenceOptions();
+            if (s.ReferenceSlot === Slot) s.MakeFixed();
         }
         this.RecomputeAll();
     }
@@ -203,9 +199,7 @@ export default class TimestampManager extends Component {
         // Second pass, now that every slot exists: a slot can be relative to one further down the list.
         const slots = this.Slots;
         slotsData.forEach((data, i) => {
-            const item = slots[i];
-            if (data.refId) item.ReferenceSlot = slots.find(s => s.SlotID === data.refId);
-            item.FillReferenceOptions();
+            slots[i].ReferenceSlot = slots.find(s => s.SlotID === data.refId);
         });
         this.#refresh();
     }
@@ -229,8 +223,8 @@ export default class TimestampManager extends Component {
         this.Emit('slots-change');
     }
 
-    // Each slot shows its resolved time and whether another slot has the same label; the panel lists times already
-    // past, and "Move all" the earliest date.
+    // Each slot shows its resolved time and whether another slot has the same label; the panel counts the times
+    // already past, and "Move all" the earliest date.
     #refresh() {
         this.DataRef.firstDate.value = this.#firstDate;
         const items = this.Slots;
@@ -244,9 +238,8 @@ export default class TimestampManager extends Component {
             items[i].ComputedTime = s.utc || '';
             items[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
         });
-        const now = Date.now();
-        const past = slots.filter(s => s.utc && Date.parse(s.utc) < now).map(s => s.label);
-        this.DataRef.pastNote.textContent = past.length ? `Already in the past: ${past.join(', ')}.` : '';
-        this.DataRef.pastNote.hidden = !past.length;
+        const past = items.filter(item => item.Past).length;
+        this.DataRef.pastNote.textContent = past ? `${past} already in the past` : '';
+        this.DataRef.pastNote.hidden = !past;
     }
 }

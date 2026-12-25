@@ -62,14 +62,15 @@ function offsetAt(ms, zone) {
 }
 
 /**
- * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of the zone in use.
+ * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of `zone`.
  * @param {string} utc ISO UTC string
+ * @param {string} [zone] an IANA time zone (the one in use, unless given)
  * @returns {string} empty when `utc` is empty or invalid
  */
-export function utcToInput(utc) {
+export function utcToInput(utc, zone = current) {
   const ms = Date.parse(utc);
   if (Number.isNaN(ms)) return '';
-  return new Date(wallClockAsUtc(ms, current)).toISOString().slice(0, 16);
+  return new Date(wallClockAsUtc(ms, zone)).toISOString().slice(0, 16);
 }
 
 /**
