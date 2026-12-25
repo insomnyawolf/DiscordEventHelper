@@ -129,6 +129,10 @@ navigation-bar {
     cursor: pointer;
   }
 
+  /* One that belongs to the setting above it (the timeline's), and only shows with it on. */
+  .sub-option { padding-left: 2rem; }
+  :root:not(.show-timeline) & .sub-option { display: none; }
+
   /* Where the bar has no room for everything it takes two lines: the name and the menus, then the preset and the time zone. */
   @media (max-width: 1023.98px) {
     .nav-actions {

@@ -12,6 +12,13 @@ timestamp-manager-item {
     container-type: inline-size; /* lets the date column and the offset react to the card's own width */
   }
 
+  /* Picked on the timeline. */
+  &.is-revealed .slot-card {
+    background: color-mix(in srgb, var(--discord-blurple) 30%, var(--discord-elevated));
+    outline: 3px solid var(--discord-blurple);
+    outline-offset: -3px;
+  }
+
   /* The left edge tells fixed (blurple) from relative (green) slots at a glance. */
   &[data-mode="relative"] .slot-card {
     --slot-accent: var(--discord-green);

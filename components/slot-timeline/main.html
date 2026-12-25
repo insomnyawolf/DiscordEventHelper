@@ -1,0 +1,15 @@
+<!-- From the back: the line, how long each gap is, and the slots. -->
+<div class="line">
+  <div data-ref="axis" class="axis"></div>
+  <div data-ref="gaps" class="gaps" aria-hidden="true"></div>
+  <div data-ref="marks" role="group" aria-label="Timeline of the timestamps"></div>
+</div>
+<!-- One slot: #drawMarks() copies it for each. -->
+<template data-ref="mark">
+  <div class="mark">
+    <div class="stem"></div>
+    <button type="button" class="mark-label"><span class="truncate"></span><span class="mark-time"></span></button>
+  </div>
+</template>
+<!-- The room the labels take under the line. -->
+<div class="box"></div>

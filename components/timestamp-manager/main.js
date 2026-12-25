@@ -60,6 +60,11 @@ export default class TimestampManager extends Component {
         list.addEventListener('slot-move', (e) => this.MoveSlot(e.target, e.detail.delta));
         list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
         list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
+        dr.timeline.addEventListener('timeline-move', (e) => {
+            this.#slotById(e.detail.id).MoveTo(e.detail.minutes);
+            this.RecomputeAll();
+        });
+        dr.timeline.addEventListener('timeline-pick', (e) => this.#slotById(e.detail.id).Reveal());
         dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
         dr.moveBtn.popoverTargetElement = dr.moveMenu;
         // A date still being typed is not valid yet (the year goes 0002, 0020...): it moves nothing.
@@ -93,6 +98,11 @@ export default class TimestampManager extends Component {
     applyData({ globalFormat, slots }) {
         this.globalFormat = globalFormat;
         this.setSlots(slots);
+    }
+
+    /** @returns {Slot} */
+    #slotById(id) {
+        return this.Slots.find(slot => slot.SlotID === id);
     }
 
     #nextSlotId(slots) {
@@ -224,7 +234,7 @@ export default class TimestampManager extends Component {
     }
 
     // Each slot shows its resolved time and whether another slot has the same label; the panel counts the times
-    // already past, and "Move all" the earliest date.
+    // already past, "Move all" shows the earliest date, and the timeline draws them.
     #refresh() {
         this.DataRef.firstDate.value = this.#firstDate;
         const items = this.Slots;
@@ -238,8 +248,9 @@ export default class TimestampManager extends Component {
             items[i].ComputedTime = s.utc || '';
             items[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
         });
+        this.DataRef.timeline.Slots = slots;
         const past = items.filter(item => item.Past).length;
-        this.DataRef.pastNote.textContent = past ? `${past} already in the past` : '';
+        this.DataRef.pastNote.textContent = past ? `${past} in the past` : '';
         this.DataRef.pastNote.hidden = !past;
     }
 }

@@ -72,7 +72,7 @@ template-system {
   }
 
   /* The title row: the total takes the space between the title and the add button, centred in it;
-     the add button ends the row on the right, like Add Timestamp Slot. */
+     the add button ends the row on the right, like the Add button of the timestamps. */
   [data-ref="embedTotal"] {
     flex: 1;
     text-align: center;

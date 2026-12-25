@@ -16,6 +16,7 @@ const COMPONENTS = [
   'timezone-picker',
   'timestamp-manager',
   'timestamp-manager-item',
+  'slot-timeline',
   'embed-item',
   'message-attachments',
   'template-system',

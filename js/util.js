@@ -9,6 +9,24 @@ export function moveSibling(el, delta) {
 }
 
 /**
+ * @param {number} value
+ * @param {number} min
+ * @param {number} max wins if the two cross
+ * @returns {number}
+ */
+export function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * @param {number} total whole minutes, not negative
+ * @returns {[number, number, number]} the same as days, hours and minutes
+ */
+export function splitMinutes(total) {
+  return [Math.floor(total / 1440), Math.floor(total % 1440 / 60), total % 60];
+}
+
+/**
  * Trailing-edge debounce; call .flush() to run a pending call immediately.
  * @template {(...args: any[]) => void} F
  * @param {F} fn

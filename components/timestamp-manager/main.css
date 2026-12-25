@@ -1,4 +1,6 @@
 timestamp-manager {
+  container-type: inline-size;
+
   /* The title row. The style picker and the Add button are separate items of it (their wrapper
      steps aside), so each one drops to a new line on its own when it doesn't fit, staying on the right. */
   summary {
@@ -21,8 +23,20 @@ timestamp-manager {
     transform: rotate(90deg);
   }
 
-  h2 {
-    margin-right: auto;
+  /* The past-times note goes beside the title where it fits, and under it where it doesn't. */
+  .title {
+    flex: 1 1 min-content;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .past-note {
+    font-size: 0.6875rem;
+    white-space: nowrap;
+    color: var(--discord-yellow);
   }
 
   [data-ref="DefaultStylePicker"] {
@@ -127,21 +141,13 @@ timestamp-manager {
     }
   }}
 
-  /* The past-times note and the Add button: one item, so they always share a line. It takes the rest of
-     its line: the note on the left, the button on the right. */
-  .add-row {
-    flex: 1 1 auto;
-    max-width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-
-    button { flex: none; margin-left: auto; } /* the note wraps its words first */
+  slot-timeline {
+    margin-top: 0.75rem;
+    z-index: 1; /* its labels can go over the list */
   }
 
-  .past-note {
-    cursor: default;
-    font-size: 0.75rem;
-    color: var(--discord-yellow);
+  /* Without these the title and its controls share a line in most three-column windows. */
+  @container (max-width: 34rem) {
+    .wide-only { display: none; }
   }
 }

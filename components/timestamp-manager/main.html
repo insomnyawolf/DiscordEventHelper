@@ -1,12 +1,16 @@
 <details class="card" open>
   <summary>
     <span class="arrow">▶</span>
-    <h2 class="panel-title">Timestamps</h2>
+    <!-- With how many times have already passed (say, a preset reused without moving its dates), each marked on its slot. -->
+    <div class="title">
+      <h2 class="panel-title">Timestamps</h2>
+      <p data-ref="pastNote" class="past-note" aria-live="polite" hidden></p>
+    </div>
 
     <div data-ref="DefaultStylePicker">
       <label>
-        Style:
-        <select data-ref="styleSelect" title="Default style for timestamps without their own">
+        <span class="wide-only">Style:</span>
+        <select data-ref="styleSelect" aria-label="Default style" title="Default style for timestamps without their own">
           <option value="F">F - Full Date &amp; Time</option>
           <option value="f" selected>f - Short Date &amp; Time</option>
           <option value="t">t - Short Time Only</option>
@@ -15,18 +19,16 @@
         </select>
       </label>
       <button data-ref="moveBtn" type="button" class="btn-secondary" aria-haspopup="dialog" title="Move every fixed time to another date (relative ones follow)">Move all ▾</button>
-      <!-- How many times have already passed (say, a preset reused without moving its dates), each marked on its slot; shares the Add button's line. -->
-      <div class="add-row">
-        <p data-ref="pastNote" class="past-note" aria-live="polite" hidden></p>
-        <button data-ref="addTimestampBtn" type="button" class="btn-secondary" title="Add a timestamp slot">
-          <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Add Timestamp Slot
-        </button>
-      </div>
+      <button data-ref="addTimestampBtn" type="button" class="btn-secondary" title="Add a timestamp slot" aria-label="Add a timestamp slot">
+        <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span class="wide-only">Add slot</span>
+      </button>
     </div>
   </summary>
+
+  <slot-timeline data-ref="timeline" hidden></slot-timeline>
 
   <div data-ref="TimestampList"></div>
 </details>

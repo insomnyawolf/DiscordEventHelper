@@ -1,6 +1,7 @@
 import Component from "../component.js";
 import { confirmAction } from "../../js/confirm.js";
 import { LOCAL_ZONE, getZone, isLocalZone, utcToInput, inputToUtc } from "../../js/timezone.js";
+import { clamp, splitMinutes } from "../../js/util.js";
 
 const formatters = new Map(); // one formatter per zone, built on first use
 
@@ -75,15 +76,16 @@ export default class TimestampEntry extends Component {
     #carryOffset() {
         const [d, h, m] = this.#offsetParts();
         if ([d, h, m].every(n => Number.isNaN(n) || n >= 0) && !(h >= 24) && !(m >= 60) && !(d > 999)) return; // nothing to carry (also while a field is being retyped)
-        this.#writeOffset(Math.min(Math.max(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0), 999 * 1440 + 1439));
+        this.#writeOffset(clamp(((d || 0) * 24 + (h || 0)) * 60 + (m || 0), 0, 999 * 1440 + 1439));
     }
 
     /** Splits a non-negative number of minutes into the days / hours / minutes fields (empty for 0). */
     #writeOffset(total) {
         const dr = this.DataRef;
-        dr.OffsetDays.value = String(Math.floor(total / 1440) || '');
-        dr.OffsetHours.value = String(Math.floor(total % 1440 / 60) || '');
-        dr.OffsetMinutes.value = String(total % 60 || '');
+        const [days, hours, minutes] = splitMinutes(total);
+        dr.OffsetDays.value = String(days || '');
+        dr.OffsetHours.value = String(hours || '');
+        dr.OffsetMinutes.value = String(minutes || '');
     }
 
     /** The days / hours / minutes fields as numbers (NaN while one is empty or being retyped). */
@@ -102,6 +104,24 @@ export default class TimestampEntry extends Component {
         const num = Number(total) || 0;
         dr.OffsetSignSelect.value = num < 0 ? '-1' : '+1';
         this.#writeOffset(Math.abs(num));
+    }
+
+    /**
+     * Moves the slot, from the timeline.
+     * @param {number} minutes a relative slot's new offset; a fixed one's new time, since 1970
+     */
+    MoveTo(minutes) {
+        if (this.#reference) this.OffsetMinutes = minutes;
+        else this.Utc = new Date(minutes * 60 * 1000).toISOString();
+    }
+
+    /** Scrolls to the slot and lights it up until the next click or key press. */
+    Reveal() {
+        this.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        this.classList.add('is-revealed');
+        const lit = new AbortController();
+        const putOut = () => { this.classList.remove('is-revealed'); lit.abort(); };
+        for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, putOut, { capture: true, signal: lit.signal });
     }
 
     get Style() { return this.DataRef.style.value; }

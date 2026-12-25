@@ -164,6 +164,10 @@ export const EXAMPLES = [
       '**Warmup:** {Warmup:t}\n' +
       '**Start:** {Start:t} ({Start:R})\n' +
       '**End:** {End:t}\n' +
+      '**Sign-ups:** {Sign-ups open:d} to {Sign-ups close:f}\n' +
+      '**Breaks:** {First break}, {Second break}\n' +
+      '**Also at the start:** {Stream} and {Welcome speech and a few words from the hosts}\n' +
+      '**Afterwards:** {🎉 Afterparty}, {Clean-up}, {Photos online}, {Next event}\n' +
       'Overlapping: **bold *not italic** still*',
       image: SAMPLE_SPOILER_PICTURE,
     }],
@@ -171,7 +175,18 @@ export const EXAMPLES = [
       { id: 't1', label: 'Start', mode: 'fixed' },
       { id: 't2', label: 'Doors', mode: 'relative', refId: 't1', offsetMinutes: -30, style: 't' },
       { id: 't3', label: 'Warmup', mode: 'relative', refId: 't2', offsetMinutes: -15 },
-      { id: 't4', label: 'End', mode: 'relative', refId: 't1', offsetMinutes: 150 }
+      { id: 't4', label: 'End', mode: 'relative', refId: 't1', offsetMinutes: 150 },
+      // For the timeline: times minutes and weeks apart, three at once, a long name, and slots that count from a later one.
+      { id: 't5', label: 'Stream', mode: 'relative', refId: 't1', offsetMinutes: 0, style: 'F' },
+      { id: 't6', label: 'Welcome speech and a few words from the hosts', mode: 'relative', refId: 't5', offsetMinutes: 0, style: 't' },
+      { id: 't7', label: 'First break', mode: 'relative', refId: 't8', offsetMinutes: -45, style: 't' },
+      { id: 't8', label: 'Second break', mode: 'relative', refId: 't4', offsetMinutes: -40, style: 't' },
+      { id: 't9', label: '🎉 Afterparty', mode: 'relative', refId: 't4', offsetMinutes: 5, style: 'R' },
+      { id: 't10', label: 'Clean-up', mode: 'relative', refId: 't9', offsetMinutes: 600, style: 'f' },
+      { id: 't11', label: 'Sign-ups open', mode: 'relative', refId: 't12', offsetMinutes: -14 * 24 * 60, style: 'd' },
+      { id: 't12', label: 'Sign-ups close', mode: 'relative', refId: 't1', offsetMinutes: -24 * 60 },
+      { id: 't13', label: 'Photos online', mode: 'relative', refId: 't4', offsetMinutes: 3 * 24 * 60, style: 'd' },
+      { id: 't14', label: 'Next event', mode: 'relative', refId: 't1', offsetMinutes: 28 * 24 * 60 }
     ]
   },
   {

@@ -1,10 +1,13 @@
 import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
-import { isDesktop, isWideLayout, setSingleColumn, isNavPinned, setNavPinned } from '../../js/layout.js';
+import {
+  isDesktop, isWideLayout, setSingleColumn, isNavPinned, setNavPinned, isTimelineShown, setTimelineShown,
+  canDragTimeline, setTimelineDrag,
+} from '../../js/layout.js';
 
 /**
  * The top bar: the name (back to the top), the preset picker, two menus and the time zone dates are typed in.
- * - Settings: one or three columns (desktop), and pinning the bar.
+ * - Settings: one or three columns (desktop), pinning the bar, and the experimental features.
  * - Help: About (the README), Discord's webhook guide, the source on GitHub, and the examples.
  */
 export default class NavigationBar extends Component {
@@ -27,6 +30,8 @@ export default class NavigationBar extends Component {
 
     dr.singleColumnInput.addEventListener('change', () => setSingleColumn(dr.singleColumnInput.checked));
     dr.pinInput.addEventListener('change', () => setNavPinned(dr.pinInput.checked));
+    dr.timelineInput.addEventListener('change', () => setTimelineShown(dr.timelineInput.checked));
+    dr.timelineDragInput.addEventListener('change', () => setTimelineDrag(dr.timelineDragInput.checked));
     // The menu shows the current choices each time it opens (the layout can change with the window size).
     dr.settingsMenu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') this.#showSettings(); });
   }
@@ -36,6 +41,8 @@ export default class NavigationBar extends Component {
     dr.layoutOption.hidden = !isDesktop(); // one or three columns is a choice only where three fit
     dr.singleColumnInput.checked = !isWideLayout();
     dr.pinInput.checked = isNavPinned();
+    dr.timelineInput.checked = isTimelineShown();
+    dr.timelineDragInput.checked = canDragTimeline();
   }
 }
 

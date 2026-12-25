@@ -1,3 +1,5 @@
+import { clamp } from './util.js';
+
 /**
  * A drop-down menu with a search box over a list (the time zone picker, the preset picker): opening it clears the
  * search and starts on the selected option, the arrows move the highlight, and Enter picks the highlighted one.
@@ -40,7 +42,7 @@ export function setupSearchMenu({ button, menu, search, empty, entries, touchFoc
     empty.hidden = shown.length > 0;
     // Not searching: start where we are. Searching: the first match (if any).
     const selected = words.length ? -1 : shown.findIndex(option => option.ariaSelected === 'true');
-    highlight(Math.min(Math.max(selected, 0), shown.length - 1));
+    highlight(clamp(selected, 0, shown.length - 1));
   }
 
   // The browser opens and closes the menu (and keeps aria-expanded on the button in step).

@@ -1,0 +1,172 @@
+/* The labels hang from the line over .box, which is as tall as they need: the script says how many lanes they take
+   (--lanes) and where things go (--x). */
+slot-timeline {
+  --lane: 2.4375rem;
+
+  display: block;
+  position: relative;
+  user-select: none;
+
+  .line {
+    position: relative;
+    z-index: 1;
+    height: 1.75rem;
+  }
+
+  .box { height: calc(var(--lanes, 1) * var(--lane) + 0.5rem); }
+
+  /* The line, a bit past the first and the last slot; the part already behind us is amber, like the past times. */
+  .axis {
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 2px;
+    border-radius: 1px;
+    background: linear-gradient(to right, color-mix(in srgb, var(--discord-yellow) 55%, transparent) var(--now), var(--discord-border) var(--now));
+  }
+
+  .gaps span {
+    position: absolute;
+    top: calc(50% - 1.125rem);
+    left: var(--x);
+    translate: -50%;
+    font-size: 0.625rem;
+    white-space: nowrap;
+    color: var(--discord-faint);
+  }
+
+  /* A slot: its dot on the line, a stem, and its label down in a lane of its own when others are close. */
+  .mark {
+    --accent: var(--discord-green);
+    --drop: calc(var(--row) * var(--lane) + 1.375rem);
+
+    /* No stacking of its own (a translate would): all the stems go behind all the labels, and the dots over both. */
+    position: absolute;
+    top: calc(50% + 1px);
+    left: var(--x);
+    transition: left 0.25s;
+    cursor: pointer;
+
+    :root.timeline-drag & {
+      touch-action: pan-y; /* sideways drags are ours, the page keeps scrolling */
+      cursor: grab;
+      &.dragging { cursor: grabbing; }
+    }
+
+    /* At the same time as others, a fixed slot's dot is the one on top: moving it moves the rest. */
+    &[data-mode="fixed"] {
+      --accent: var(--discord-blurple);
+      &::before { z-index: 4; }
+    }
+
+    /* The dot, with a wider area to grab where there is room (--reach). */
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: 3;
+      inset: -0.75rem auto auto calc(-1 * var(--reach));
+      width: calc(2 * var(--reach));
+      height: 1.5rem;
+      background: radial-gradient(circle, var(--accent) 0.3125rem, var(--discord-surface) 0.375rem 0.4375rem, transparent 0.5rem);
+    }
+
+    /* Pointed at, at either end: its dot and its stem stand out, and the other stems step back. */
+    &:is(:hover, .dragging, :has(:focus-visible)) {
+      &::before {
+        z-index: 5;
+        background: radial-gradient(circle, var(--accent) 0.3125rem, var(--discord-text) 0.375rem 0.4375rem, transparent 0.5rem);
+      }
+
+      .stem {
+        z-index: 1;
+        width: 2px;
+        background: var(--accent);
+      }
+    }
+  }
+
+  .line:has(.mark:hover, .dragging, .mark-label:focus-visible) .mark:not(:hover, .dragging, :has(:focus-visible)) .stem {
+    opacity: 0.3;
+  }
+
+  &:has(.dragging) .mark { transition: none; }
+
+  /* It leans (--lean) when its label had to make room for others. */
+  .stem {
+    position: absolute;
+    left: -0.5px;
+    width: 1px;
+    height: hypot(var(--lean), var(--drop));
+    transform-origin: top;
+    rotate: atan2(-1 * var(--lean), var(--drop));
+    background: color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+
+  .mark-label {
+    position: absolute;
+    z-index: 2;
+    top: var(--drop);
+    left: var(--shift);
+    max-width: 8rem;
+    padding: 0.125rem 0.375rem;
+    background: var(--discord-elevated);
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+    cursor: inherit;
+
+    span { display: block; }
+    .mark-time { white-space: nowrap; color: var(--discord-muted); }
+  }
+
+  .mark:is(:hover, .dragging) .mark-label,
+  .mark-label:focus-visible {
+    border-color: var(--accent);
+  }
+
+  .is-past .mark-time { color: var(--discord-yellow); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mark { transition: none; }
+  }
+
+  /* Three columns: no room to spare, so the labels only show on hover or keyboard focus, over the list. */
+  @media (min-width: 1024px) { :root:not(.single-column) & {
+    .box {
+      position: absolute;
+      inset: 100% 0 auto;
+
+      /* No edge on top: it is the header that grows. A bit wider, so the labels at the ends don't touch the sides. */
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0 -0.5rem;
+        background: var(--discord-surface);
+        border: solid var(--discord-border);
+        border-width: 0 1px 1px;
+        border-radius: 0 0 0.5rem 0.5rem;
+        box-shadow: 0 0.75rem 1rem -0.25rem rgb(0 0 0 / 0.5);
+      }
+    }
+
+    /* The short waits: passing over the line doesn't open it, and slipping off the edge doesn't close it.
+       The labels stay reachable with the keyboard while they don't show. */
+    :is(.box, .gaps, .stem, .mark-label) {
+      transition: opacity 0.12s 0.15s, pointer-events 0s 0.15s allow-discrete;
+    }
+
+    &:is(:not(:hover, :has(.dragging, :focus-visible)), .is-picked) :is(.box, .gaps, .stem, .mark-label) {
+      opacity: 0;
+      pointer-events: none;
+      transition-delay: 0.25s, 0.37s;
+    }
+
+    /* A slot was picked: out of the way at once, to see it. */
+    &.is-picked :is(.box, .gaps, .stem, .mark-label) { transition: none; }
+  }}
+
+  /* Settings > Experimental > Timeline of the slots, off. */
+  :root:not(.show-timeline) & {
+    display: none;
+  }
+}

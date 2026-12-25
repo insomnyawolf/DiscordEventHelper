@@ -18,6 +18,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Move all fixed times at once (so the earliest lands on a date you pick, or by 1, 7 or 30 days), keeping their clock time
 * Times that are already in the past are marked on their slot, and counted at the top
 * Typed Discord timestamps (`<t:1767225600:F>`) can be converted into slots and `{tags}` with one click
+* Experimental (turn it on in Settings): a timeline of the slots, to see them in order, jump to one with a click and, optionally, drag them to move them
 
 ### Writing
 
@@ -82,9 +83,10 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [ ] Undo for what the browser's own Ctrl+Z can't (move all, convert timestamps, removing things), instead of confirm dialogs (maybe?)
 * [ ] Maybe extend the backup to include everything (webhooks and settings too), with optional simple password protection
 * [ ] Code highlighting for code blocks with a language in the preview
-* [ ] Arrow keys (and Home/End) to move through the top bar menus
-* [ ] A visual timeline of the slots
-    * [ ] Dragging the slots on the timeline to move them (this will also update the slots depending on them)
+* [ ] Full keyboard support on the app so you don't need to pick the mouse for anything
+    * [ ] Arrow keys (and Home/End) to move through the top bar menus
+* [x] EXPERIMENTAL: A visual timeline of the slots
+    * [x] EXPERIMENTAL: Dragging the slots on the timeline to move them (this will also update the slots depending on them)
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
 
 ## Ai disclaimer
