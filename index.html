@@ -6,13 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Discord Event Poster - Organizer Tool</title>
     <link rel="stylesheet" href="./styles/app.css">
-    <!-- The layout choices (js/layout.js), applied before the first paint so the page does not jump. -->
+    <!-- The settings that are on (js/settings.js), applied before the first paint so the page does not jump. -->
     <script>
-        if (localStorage.getItem('dc_event_poster_layout_v1') === 'single') document.documentElement.classList.add('single-column');
-        if (localStorage.getItem('dc_event_poster_pin_nav_v1') === 'unpinned') document.documentElement.classList.add('nav-unpinned');
-        if (localStorage.getItem('dc_event_poster_timeline_v1') === 'shown') document.documentElement.classList.add('show-timeline');
-        if (localStorage.getItem('dc_event_poster_timeline_drag_v1') === 'on') document.documentElement.classList.add('timeline-drag');
-        if (localStorage.getItem('dc_event_poster_slot_groups_v1') === 'on') document.documentElement.classList.add('slot-groups');
+        document.documentElement.className = localStorage.getItem('dc_event_poster_settings_v1') ?? 'nav-pinned';
     </script>
 </head>
 

@@ -13,7 +13,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Slots become Discord timestamps (`<t:…>`), so everyone sees the time in their own time zone
 * Fixed slots, or slots relative to another one (e.g. "doors open 15 minutes before the start"), so moving one time moves the rest
 * Slots sort themselves by time, earliest first, once you finish editing them
-* Duplicate and remove slots (removing one can be undone for a few seconds); two slots with the same label are flagged
+* Duplicate and remove slots; two slots with the same label are flagged
 * Insert a slot as a `{tag}` with one click; every Discord display style, as a default or per slot or per tag (`{Start:R}`)
 * Pick the time zone you type dates in (everything is saved as UTC)
 * Move all fixed times at once (so the earliest lands on a date you pick, or by 1, 7 or 30 days), keeping their clock time
@@ -24,6 +24,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 
 ### Writing
 
+* Undo and redo for every edit: the open preset (typing, slots, embeds, files...), creating, renaming, deleting, restoring and switching presets, opening an edit link, and the webhooks. With the buttons in the top bar, or Ctrl+Z and Ctrl+Y; how many steps are kept is in Settings
 * Live preview that follows Discord's markdown: headings, small text, lists, quotes, code blocks, spoilers, links, mentions, custom emoji and timestamps, shown with the name and picture the post will have
 * Raw Markdown view and Copy Markdown, to paste the message anywhere
 * The editor tints known and unknown `{tags}` and every mention, with mentions that ping people in orange, and links inside a `||spoiler||` in yellow
@@ -56,7 +57,7 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * No backend, no tracking, everything stays in your browser
 * Works on phones too (more or less); on desktop, switch between three columns and one
 
-Webhook URLs are secrets, don't share them (or their setup links) with people you don't trust.
+Webhook URLs are secrets, don't share them (or their setup links) with people you don't trust. A webhook you remove can be brought back with undo until you close the page.
 
 Just vanilla JS, no build step: serve the folder with any static server.
 
@@ -82,7 +83,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
 * [x] Allow a message and an embed at the same time, so mentions can ping from the message while the embed holds the details
 * [x] Opcional 1 column layout on desktop
 * [x] Spoiler option for uploaded pictures (as files attached to the message: Discord ignores it for embed pictures)
-* [ ] Undo for what the browser's own Ctrl+Z can't (move all, convert timestamps, removing things), instead of confirm dialogs (maybe?)
+* [x] Undo for what the browser's own Ctrl+Z can't (move all, convert timestamps, removing things), instead of confirm dialogs (maybe?)
 * [ ] Maybe extend the backup to include everything (webhooks and settings too), with optional simple password protection
 * [ ] Code highlighting for code blocks with a language in the preview
 * [ ] Full keyboard support on the app so you don't need to pick the mouse for anything

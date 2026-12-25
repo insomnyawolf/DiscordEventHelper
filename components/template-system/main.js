@@ -1,8 +1,9 @@
 import Component from '../component.js';
-import { blankPreset, makePreset, newPresetId, contentKey, normalizePreset, MAX_EMBEDS } from '../../js/presets.js';
+import { blankPreset, makePreset, newPresetId, contentKey, samePreset, normalizePreset, MAX_EMBEDS } from '../../js/presets.js';
 import { uniqueName, moveSibling } from '../../js/util.js';
 import { renameSlotTag } from '../../js/tags.js';
 import { LIMITS } from '../../js/webhook.js';
+import { sameJSON } from '../../js/storage.js';
 
 /**
  * What preset names are compared by: case-insensitive, surrounding spaces ignored.
@@ -126,11 +127,11 @@ export default class TemplateSystem extends Component {
     };
   }
 
-  /** Adds an embed at the end of the list (no event: the caller announces the change). */
-  #addEmbed(data = {}) {
+  /** Adds an empty embed at the end of the list (no event: the caller announces the change). */
+  #addEmbed() {
     const item = /** @type {any} */ (document.createElement('embed-item'));
     this.DataRef.embedList.append(item);
-    item.Data = data;
+    item.Data = {};
     return item;
   }
 
@@ -178,21 +179,42 @@ export default class TemplateSystem extends Component {
     dr.embedPanel.hidden = !items.length;
   }
 
-  /** @param {import('../../js/presets.js').PresetContent} content a normalized preset (see normalizePreset) */
-  applyData({ template, embeds, silent, hidePreviews, pings }) {
+  /**
+   * Loads a preset's content and the files that go with it.
+   * @param {TemplateSystem['state']} state
+   */
+  applyData({ template, embeds, attachments, silent, hidePreviews, pings }) {
     const dr = this.DataRef;
     dr.editor.value = template;
     dr.silentInput.checked = silent;
     dr.hidePreviewsInput.checked = hidePreviews;
     for (const input of this.#pingInputs()) input.checked = pings.includes(input.dataset.kind);
-    // Embeds already on the page are reused in order, so an uploaded picture stays with its embed when the same preset is loaded again.
+    dr.attachments.Files = attachments;
+    // Embeds already on the page are reused in order.
     const items = this.#embedItems;
     items.slice(embeds.length).forEach(item => item.remove());
     embeds.forEach((data, i) => {
-      if (items[i]) items[i].Data = data;
-      else this.#addEmbed(data);
+      const item = items[i] ?? this.#addEmbed();
+      item.Data = data;
+      item.File = data.file;
     });
     this.#refreshEmbeds();
+  }
+
+  /**
+   * Puts back an earlier `state` of the preset that is open, and shows what is different. Silent, like applyData.
+   * @param {TemplateSystem['state']} state
+   */
+  restore(state) {
+    const dr = this.DataRef;
+    const now = this.state;
+    const embed = state.embeds.findIndex((data, i) => !sameJSON(data, now.embeds[i]) || data.file !== now.embeds[i].file);
+    this.applyData(state);
+    if (embed >= 0) {
+      this.SelectEmbed(embed);
+      this.#selectedEmbed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    if (state.template !== now.template) dr.editor.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   renameTag(oldLabel, newLabel) {
@@ -269,6 +291,20 @@ export default class TemplateSystem extends Component {
     return preset;
   }
 
+  /**
+   * Puts back an earlier list of presets and the one open then. What differs from the list there is now is stamped
+   * as changed now, so it also wins in the other tabs.
+   * @param {TemplateSystem['persistable']} library
+   * @returns {import('../../js/presets.js').Preset} the open one, for the caller to load
+   */
+  restoreLibrary({ customPresets, selectedPresetId }) {
+    const presets = customPresets.map((preset) => {
+      const now = this.getPreset(preset.id);
+      return now && samePreset(now, preset) ? now : { ...preset, updatedAt: Date.now() };
+    });
+    return this.#setLibrary(presets, selectedPresetId);
+  }
+
   /** Selects a preset and returns it, for the caller to load. */
   selectPreset(id) {
     return this.#setLibrary(this.#presets, id);
@@ -298,32 +334,16 @@ export default class TemplateSystem extends Component {
 
   /**
    * Deletes a preset (a blank one stands in if the library would be empty).
-   * Returns the preset to show next (the open one, unless that was deleted) and `restore()`, which puts the
-   * deleted one back, open again if it was, and also returns the preset to show.
+   * Returns the preset to show next: the open one, unless that was deleted.
    */
   deletePreset(id) {
-    const wasOpen = id === this.#selectedId;
-    const index = this.#presets.findIndex(p => p.id === id);
-    const removed = this.#presets[index];
     const rest = this.#presets.filter(p => p.id !== id);
-    const placeholder = rest.length ? null : blankPreset();
-    return {
-      next: this.#setLibrary(placeholder ? [placeholder] : rest),
-      restore: () => this.#restore(removed, index, wasOpen, placeholder?.id),
-    };
-  }
-
-  #restore(preset, index, open, placeholderId) {
-    // The stand-in blank preset goes away again, unless it has been used in the meantime.
-    const list = this.#presets.filter(p => p.id !== placeholderId || p.template || p.slots.length);
-    const restored = { ...preset, name: this.#uniqueName(preset.name) };
-    list.splice(Math.min(index, list.length), 0, restored);
-    return this.#setLibrary(list, open ? restored.id : undefined);
+    return this.#setLibrary(rest.length ? rest : [blankPreset()]);
   }
 
   /**
    * Upserts presets by name: a preset with the same name (case-insensitive) is
-   * updated in place, anything else is added as new (ids re-issued on collision).
+   * updated in place (unless it is the same already), anything else is added as new (ids re-issued on collision).
    * Returns the merged list for the caller to set, how many were added and updated, and the last one.
    */
   #merge(list) {
@@ -337,8 +357,11 @@ export default class TemplateSystem extends Component {
       if (!item || typeof item.name !== 'string' || typeof item.template !== 'string') continue;
       const index = custom.findIndex(p => nameKey(p.name) === nameKey(item.name));
       if (index !== -1) {
-        last = custom[index] = makePreset(custom[index].name, item, custom[index].id);
-        updated++;
+        const old = custom[index];
+        last = makePreset(old.name, item, old.id);
+        if (samePreset(old, last)) last = old;
+        else updated++;
+        custom[index] = last;
         continue;
       }
       const id = item.id && !taken.has(item.id) ? item.id : newPresetId();
@@ -358,21 +381,15 @@ export default class TemplateSystem extends Component {
     return { added, updated };
   }
 
-  /** Merges a single preset (e.g. from an edit link) and selects it; returns { preset, isNew }. */
+  /** Merges a single preset (e.g. from an edit link) and selects it; returns { preset, added, updated }. */
   upsertPreset(item) {
-    const { presets, added, last } = this.#merge([item]);
-    return { preset: this.#setLibrary(presets, last.id), isNew: added > 0 };
+    const { presets, last, ...counts } = this.#merge([item]);
+    return { preset: this.#setLibrary(presets, last.id), ...counts };
   }
 
   /** @returns {import('../../js/presets.js').Preset[]} every preset, for a backup */
   get Presets() {
     return this.#presets;
-  }
-
-  /** The names of existing presets that a merge of `list` would replace (same name, case-insensitive). */
-  replacedNames(list) {
-    const keys = new Set(list.map(item => typeof item?.name === 'string' && nameKey(item.name)));
-    return this.#presets.filter(p => keys.has(nameKey(p.name))).map(p => p.name);
   }
 
   // ---- other tabs ---------------------------------------------------------
@@ -381,21 +398,22 @@ export default class TemplateSystem extends Component {
    * Merges the library another tab just saved into this one, preset by preset (newer `updatedAt`
    * wins). The preset open here is never replaced silently: if the other tab changed it, its
    * version comes back as `conflict` for the caller to ask about (then `adoptRemote` or `keepMine`).
-   * Returns { needsWrite, selectionChanged, conflict }.
+   * Returns { needsWrite, selectionChanged, conflict, changes }: `changes` has the presets that were replaced or
+   * added, by id, and null for the deleted ones.
    */
   mergeRemote({ customPresets, savedAt }) {
     const selectedId = this.#selectedId;
     const remote = new Map(customPresets.map(p => [p.id, p]));
     const merged = [];
+    const changes = new Map();
     let conflict = null;
-    let changed = false;
     let needsWrite = false;
 
     for (const local of this.#presets) {
       const theirs = remote.get(local.id);
       remote.delete(local.id);
       if (!theirs && local.updatedAt <= savedAt) {
-        changed = true; // missing from their library, and not touched here since they saved: deleted there
+        changes.set(local.id, null); // missing from their library, and not touched here since they saved: deleted there
       } else if (!theirs || theirs.updatedAt < local.updatedAt) {
         merged.push(local);
         needsWrite = true;
@@ -406,15 +424,15 @@ export default class TemplateSystem extends Component {
         conflict = theirs;
       } else {
         merged.push(theirs);
-        changed = true;
+        changes.set(theirs.id, theirs);
       }
     }
     for (const theirs of remote.values()) {
       merged.push(theirs); // created in the other tab
-      changed = true;
+      changes.set(theirs.id, theirs);
     }
 
-    if (changed) {
+    if (changes.size) {
       if (!merged.length) {
         merged.push(blankPreset());
         needsWrite = true;
@@ -422,7 +440,7 @@ export default class TemplateSystem extends Component {
       this.#setLibrary(merged);
     }
     const selectionChanged = this.#selectedId !== selectedId;
-    return { needsWrite, selectionChanged, conflict: selectionChanged ? null : conflict };
+    return { needsWrite, selectionChanged, conflict: selectionChanged ? null : conflict, changes };
   }
 
   /** Takes the other tab's version of a preset (the conflict answer "load theirs"); returns it. */

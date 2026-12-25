@@ -302,6 +302,18 @@ export function contentKey(preset) {
   return JSON.stringify(normalizePreset(preset));
 }
 
+/**
+ * Whether two presets are the same but for when they were changed. The order of the slots doesn't count: it follows
+ * from their times.
+ * @param {Preset} a
+ * @param {Preset} b
+ * @returns {boolean}
+ */
+export function samePreset(a, b) {
+  const key = preset => contentKey({ ...preset, slots: preset.slots.toSorted((x, y) => (x.id < y.id ? -1 : 1)) });
+  return a === b || (a.id === b.id && a.name === b.name && key(a) === key(b));
+}
+
 /** @returns {string} */
 export function newPresetId() {
   return `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

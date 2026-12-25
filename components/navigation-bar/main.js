@@ -1,13 +1,11 @@
 import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
-import {
-  isDesktop, isSingleColumn, setSingleColumn, isNavPinned, setNavPinned, isTimelineShown, setTimelineShown,
-  canDragTimeline, setTimelineDrag, areSlotsGrouped, setSlotsGrouped,
-} from '../../js/layout.js';
+import { isOn, setSetting } from '../../js/settings.js';
+import { getUndoLimit, setUndoLimit } from '../../js/history.js';
 
 /**
- * The top bar: the name (back to the top), the preset picker, two menus and the time zone dates are typed in.
- * - Settings: one or three columns (desktop), pinning the bar, and the experimental features.
+ * The top bar: the name (back to the top), the preset picker, undo and redo, two menus and the time zone dates are typed in.
+ * - Settings: one or three columns (desktop), pinning the bar, how much can be undone, and the experimental features.
  * - Help: About (the README), Discord's webhook guide, the source on GitHub, and the examples.
  */
 export default class NavigationBar extends Component {
@@ -27,24 +25,24 @@ export default class NavigationBar extends Component {
       dr.examplesList.append(item);
     }
     dr.brand.addEventListener('click', scrollToTop);
+    dr.undoBtn.addEventListener('click', () => this.Emit('undo-request'));
+    dr.redoBtn.addEventListener('click', () => this.Emit('redo-request'));
 
-    dr.singleColumnInput.addEventListener('change', () => setSingleColumn(dr.singleColumnInput.checked));
-    dr.pinInput.addEventListener('change', () => setNavPinned(dr.pinInput.checked));
-    dr.timelineInput.addEventListener('change', () => setTimelineShown(dr.timelineInput.checked));
-    dr.timelineDragInput.addEventListener('change', () => setTimelineDrag(dr.timelineDragInput.checked));
-    dr.slotGroupsInput.addEventListener('change', () => setSlotsGrouped(dr.slotGroupsInput.checked));
-    // The menu shows the current choices each time it opens (the layout can change with the window size).
-    dr.settingsMenu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') this.#showSettings(); });
+    for (const input of dr.settingsMenu.querySelectorAll('[data-setting]')) {
+      input.checked = isOn(input.dataset.setting);
+      input.addEventListener('change', () => setSetting(input.dataset.setting, input.checked));
+    }
+    dr.undoLimitInput.value = String(getUndoLimit());
+    dr.undoLimitInput.addEventListener('change', () => {
+      if (dr.undoLimitInput.value) setUndoLimit(Number(dr.undoLimitInput.value));
+      dr.undoLimitInput.value = String(getUndoLimit()); // as it was taken
+    });
   }
 
-  #showSettings() {
-    const dr = this.DataRef;
-    dr.layoutOption.hidden = !isDesktop(); // one or three columns is a choice only where three fit
-    dr.singleColumnInput.checked = isSingleColumn();
-    dr.pinInput.checked = isNavPinned();
-    dr.timelineInput.checked = isTimelineShown();
-    dr.timelineDragInput.checked = canDragTimeline();
-    dr.slotGroupsInput.checked = areSlotsGrouped();
+  /** @param {{ undo: boolean, redo: boolean }} can what there is to undo and redo */
+  showHistory({ undo, redo }) {
+    this.DataRef.undoBtn.disabled = !undo;
+    this.DataRef.redoBtn.disabled = !redo;
   }
 }
 

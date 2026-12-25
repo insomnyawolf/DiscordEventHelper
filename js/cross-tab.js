@@ -8,11 +8,11 @@ import { showToast } from './ui.js';
  * @param {object} deps
  * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
  * @param {ReturnType<typeof import('./storage.js').createStore>} deps.library the stored preset library
- * @param {(preset: import('./presets.js').Preset) => void} deps.applyPreset loads a preset into the editor
  * @param {() => void} deps.sync pushes the editor state to the preview and the library
+ * @param {ReturnType<typeof import('./page-history.js').setupPageHistory>} deps.history
  * @returns {(remote: object) => Promise<void>} the library store's `onRemote`
  */
-export function libraryMerger({ templateSystem, library, applyPreset, sync }) {
+export function libraryMerger({ templateSystem, library, sync, history }) {
   let resolvingConflict = false;
   let queuedRemote = null;
 
@@ -24,9 +24,10 @@ export function libraryMerger({ templateSystem, library, applyPreset, sync }) {
     // After a modal, the newest save that arrived meanwhile is merged next.
     for (let next = remote; next; next = queuedRemote) {
       queuedRemote = null;
-      const { needsWrite, selectionChanged, conflict } = templateSystem.mergeRemote(next);
+      const { needsWrite, selectionChanged, conflict, changes } = templateSystem.mergeRemote(next);
+      if (changes.size) history.rebase(step => withChanges(step, changes));
       if (selectionChanged) {
-        applyPreset(templateSystem.selectedPreset);
+        history.applyPreset(templateSystem.selectedPreset);
         showToast('The preset you had open was deleted in another tab');
       } else if (conflict) {
         resolvingConflict = true;
@@ -38,7 +39,7 @@ export function libraryMerger({ templateSystem, library, applyPreset, sync }) {
         );
         resolvingConflict = false;
         if (loadTheirs) {
-          applyPreset(templateSystem.adoptRemote(conflict));
+          history.applyPreset(templateSystem.adoptRemote(conflict));
         } else {
           templateSystem.keepMine();
           sync();
@@ -48,4 +49,20 @@ export function libraryMerger({ templateSystem, library, applyPreset, sync }) {
       }
     }
   };
+}
+
+/**
+ * A step of the history with what another tab did to the presets.
+ * @param {import('./page-history.js').PageStep} step
+ * @param {Map<string, import('./presets.js').Preset | null>} changes see TemplateSystem.mergeRemote
+ * @returns {import('./page-history.js').PageStep | null} null when the preset it had open is gone
+ */
+function withChanges(step, changes) {
+  if (changes.get(step.selectedPresetId) === null) return null;
+  const presets = new Map(step.customPresets.map(preset => [preset.id, preset]));
+  for (const [id, preset] of changes) {
+    if (preset) presets.set(id, preset);
+    else presets.delete(id);
+  }
+  return { ...step, customPresets: [...presets.values()] };
 }

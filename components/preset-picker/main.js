@@ -15,8 +15,6 @@ const ROW_ACTIONS = [
  * <template-system> owns the presets and js/preset-actions.js does the rest.
  */
 export default class PresetPicker extends Component {
-  /** @type {number} clears the "✓ Saved" status after a moment */
-  #statusTimer = 0;
   /** @type {ReturnType<typeof setupSearchMenu>} */
   #searchMenu;
 
@@ -68,19 +66,17 @@ export default class PresetPicker extends Component {
     this.#searchMenu.refresh();
   }
 
-  /** Shows 'saving' while a write is pending and 'saved' (briefly) once it landed. */
+  /**
+   * Shows 'saving' while an edit is going on and 'saved' once it is written: in words for a moment, then only the
+   * icon stays, until the next edit.
+   */
   setSaveStatus(state) {
     const { saveStatus } = this.DataRef;
     if (state === 'saving' && saveStatus.dataset.state === 'saving') return; // already says so
-    clearTimeout(this.#statusTimer);
     saveStatus.dataset.state = state;
-    saveStatus.textContent = state === 'saving' ? 'Saving...' : '✓ Saved';
-    if (state === 'saved') {
-      this.#statusTimer = setTimeout(() => {
-        saveStatus.dataset.state = '';
-        saveStatus.textContent = '';
-      }, 2500);
-    }
+    const word = Object.assign(document.createElement('span'), { textContent: state === 'saving' ? 'Saving' : ' Saved' });
+    saveStatus.replaceChildren(...(state === 'saving' ? [word, '...'] : ['✓', word]));
+    if (state === 'saved') setTimeout(() => { word.hidden = true; }, 2500);
   }
 
   /** What the search goes through: each preset's button, found by its name. */

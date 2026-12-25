@@ -22,6 +22,11 @@ export default class MessageAttachments extends Component {
   get Files() {
     return this.#items.map(item => ({ ...item }));
   }
+  /** Silent, unlike the user's own changes. */
+  set Files(items) {
+    this.#items = items.map(item => ({ ...item }));
+    this.#draw();
+  }
 
   ComponentReady() {
     this.DataRef.addBtn.addEventListener('click', async () => {
@@ -42,8 +47,12 @@ export default class MessageAttachments extends Component {
     });
   }
 
-  // Redraws the list and tells the editor.
   #changed() {
+    this.#draw();
+    this.Emit('attachments-change');
+  }
+
+  #draw() {
     const dr = this.DataRef;
     dr.list.replaceChildren(...this.#items.map(item => {
       const row = /** @type {HTMLElement} */ (dr.row.content.firstElementChild.cloneNode(true));
@@ -63,6 +72,5 @@ export default class MessageAttachments extends Component {
       return row;
     }));
     dr.note.hidden = !this.#items.length;
-    this.Emit('attachments-change');
   }
 }

@@ -1,8 +1,8 @@
 import Component from '../component.js';
-import { STORAGE_WEBHOOK_KEY, createStore } from '../../js/storage.js';
+import { STORAGE_WEBHOOK_KEY, createStore, sameJSON } from '../../js/storage.js';
 import { confirmAction } from '../../js/confirm.js';
 import { showToast, copyText } from '../../js/ui.js';
-import { pageLink, takeFragment } from '../../js/util.js';
+import { pageLink, takeFragment, arrangeChildren } from '../../js/util.js';
 
 /**
  * One saved webhook.
@@ -29,9 +29,21 @@ function normalizeWebhook(item) {
   };
 }
 
+/** @returns {boolean} whether two lists are the same, but for entries without anything in them */
+function sameWebhooks(a, b) {
+  const filled = list => list.filter(({ name, url, username, avatarUrl }) => name || url || username || avatarUrl);
+  return sameJSON(filled(a), filled(b));
+}
+
+/**
+ * The webhooks to post to. It keeps them in localStorage, but js/page-history.js says when: each edit is announced as
+ * `webhook-edit`.
+ */
 export default class WebhookInput extends Component {
   /** @type {ReturnType<typeof createStore> | null} the saved webhook list, shared with other tabs */
   #store = null;
+  /** @type {boolean} there is an edit that has not been saved yet */
+  #unsaved = false;
   /** @type {boolean} a send is in flight */
   #busy = false;
 
@@ -39,40 +51,36 @@ export default class WebhookInput extends Component {
     const dr = this.DataRef;
 
     dr.webhookList.addEventListener('webhook-row-change', () => this.#changed());
-    dr.webhookList.addEventListener('webhook-row-identity', () => this.Emit('webhook-change'));
     dr.webhookList.addEventListener('webhook-row-copy-setup', (e) => this.#copySetup(e.target));
     dr.selectAll.addEventListener('change', () => {
       this.rows.forEach(row => { row.Included = dr.selectAll.checked; });
       this.#changed();
     });
 
-    dr.removeBtn.addEventListener('click', async () => {
+    dr.removeBtn.addEventListener('click', () => {
       const picked = this.rows.filter(row => row.Included);
-      // Empty rows have nothing to lose, so they go without asking.
-      const filled = picked.filter(row => row.Name || row.Url);
-      if (filled.length) {
-        const names = filled.map(row => row.DisplayName).join(', ');
-        if (!await confirmAction('Remove Webhooks', `Remove ${filled.length} webhook(s) (${names}) from this browser?`)) return;
-      }
+      // Nothing to miss in the empty ones.
+      const names = picked.filter(row => row.Name || row.Url).map(row => `"${row.DisplayName}"`).join(', ');
       picked.forEach(row => row.remove());
       if (!this.rows.length) this.#addRow();
       this.#changed();
+      if (names) this.Emit('webhooks-remove', { names });
     });
 
-    // Typing fires per keystroke; the list is saved and announced once things settle.
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {
-      read: () => this.rows.map(row => row.Data),
+      read: () => this.items,
+      same: sameWebhooks,
       accept: value => value === null ? [] : Array.isArray(value) ? value.map(normalizeWebhook) : undefined,
       // Another tab changed the list: follow it, unless an edit made here is still on its way out.
-      onRemote: (items, pending) => {
-        if (pending) return;
-        this.#renderRows(items);
+      onRemote: (items) => {
+        if (this.#unsaved) return;
+        this.restore(items);
+        this.Emit('webhooks-remote');
         showToast('Webhooks updated from another tab');
       },
-      onSave: () => this.#emitChange(),
     });
     const imported = this.#importSetupLink(this.#store.stored ?? []);
-    this.#renderRows(imported ?? this.#store.stored ?? []);
+    this.restore(imported ?? this.#store.stored ?? []);
     if (imported) this.#store.save();
 
     dr.addWebhookBtn.addEventListener('click', () => {
@@ -98,10 +106,22 @@ export default class WebhookInput extends Component {
     await copyText(link, 'Setup link copied!');
   }
 
-  /** An edit made here: refresh the toolbar now, save once things settle. */
+  /** An edit made here: refresh the toolbar now, the rest once it is saved. */
   #changed() {
+    this.#unsaved = true;
     this.#updateToolbar();
+    this.Emit('webhook-edit');
+  }
+
+  /** Writes the list to localStorage, if it is not what is there. */
+  save() {
+    this.#unsaved = false;
     this.#store.save();
+  }
+
+  /** @returns {StoredWebhook[]} */
+  get items() {
+    return this.rows.map(row => row.Data);
   }
 
   /** @returns {HTMLElement[]} every webhook-row, filled in or not */
@@ -154,13 +174,30 @@ export default class WebhookInput extends Component {
     this.DataRef.webhookList.appendChild(row);
     row.Data = item;
     row.Expanded = !item.url; // a new entry opens so the URL can be pasted; a filled one stays tidy
+    return row;
   }
 
-  /** Replaces the list with these entries (one empty row when there are none) and announces it. */
-  #renderRows(items) {
-    this.DataRef.webhookList.replaceChildren();
-    for (const item of items.length ? items : [{}]) this.#addRow(item);
-    this.#emitChange();
+  /**
+   * Shows these entries (one empty row when there are none), on the rows already there as far as possible: they keep
+   * their status and the focus. Silent: no `webhook-edit`.
+   * @param {StoredWebhook[]} items
+   */
+  restore(items) {
+    const spare = this.rows;
+    const take = (index) => spare.splice(index, 1)[0];
+    const entries = (items.length ? items : [{}]).map(normalizeWebhook);
+    const rows = entries.map((item) => {
+      const index = spare.findIndex(row => sameJSON(row.Data, item));
+      return index === -1 ? null : take(index);
+    });
+    entries.forEach((item, i) => {
+      if (rows[i]) return;
+      if (spare.length) (rows[i] = take(0)).Data = item;
+      else rows[i] = this.#addRow(item);
+    });
+    spare.forEach(row => row.remove());
+    arrangeChildren(this.DataRef.webhookList, rows);
+    this.#updateToolbar();
   }
 
   /**
@@ -179,10 +216,5 @@ export default class WebhookInput extends Component {
     } catch {
       return null; // malformed link: ignore it
     }
-  }
-
-  #emitChange() {
-    this.#updateToolbar();
-    this.Emit('webhook-change');
   }
 }

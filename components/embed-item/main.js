@@ -1,5 +1,4 @@
 import Component from '../component.js';
-import { confirmAction } from '../../js/confirm.js';
 import { DEFAULT_COLOR } from '../../js/defaults.js';
 import { LIMITS, UPLOAD_LIMIT, UPLOAD_LIMIT_TEXT } from '../../js/webhook.js';
 import { showToast, pickFiles } from '../../js/ui.js';
@@ -63,7 +62,7 @@ export default class EmbedItem extends Component {
     this.DataRef.moveDownBtn.disabled = index === count - 1;
   }
 
-  /** True when there is something in it worth asking about before removing it. */
+  /** True when there is something in it to miss after removing it. */
   get HasContent() {
     const { title, url, description, image } = this.Data;
     return Boolean(title.trim() || url || description.trim() || image || this.#file);
@@ -102,10 +101,6 @@ export default class EmbedItem extends Component {
 
     dr.moveUpBtn.addEventListener('click', () => this.Emit('embed-move', { delta: -1 }));
     dr.moveDownBtn.addEventListener('click', () => this.Emit('embed-move', { delta: 1 }));
-    dr.removeBtn.addEventListener('click', async () => {
-      const title = dr.titleInput.value.trim();
-      if (this.HasContent && !await confirmAction('Remove Embed', `Remove ${title ? `the embed "${title}"` : 'this embed'} and everything in it?`)) return;
-      this.Emit('embed-remove');
-    });
+    dr.removeBtn.addEventListener('click', () => this.Emit('embed-remove'));
   }
 }

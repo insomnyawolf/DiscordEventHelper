@@ -1,7 +1,7 @@
 import Component from '../component.js';
 import { timeScale } from '../../js/time-scale.js';
 import { utcToInput } from '../../js/timezone.js';
-import { canDragTimeline, isTimelineShown } from '../../js/layout.js';
+import { SETTINGS, isOn } from '../../js/settings.js';
 import { clamp, splitMinutes } from '../../js/util.js';
 
 const MINUTE = 60 * 1000;
@@ -70,7 +70,7 @@ export default class SlotTimeline extends Component {
   ComponentReady() {
     const { marks } = this.DataRef;
     new ResizeObserver(() => this.#draw()).observe(this.DataRef.axis);
-    document.addEventListener('timeline-drag-change', () => this.#draw());
+    document.addEventListener('settings-change', () => this.#draw());
 
     // The mouse leaves the focus where it was, say in the message being written.
     this.addEventListener('mousedown', (e) => e.preventDefault());
@@ -79,7 +79,7 @@ export default class SlotTimeline extends Component {
       if (!slot || e.button) return;
       this.#dragged = false;
       this.#marks.get(slot.id).setPointerCapture(e.pointerId);
-      if (canDragTimeline()) this.#drag = { slot, x: this.#toX(slot.time), pointerX: e.clientX, sent: slot.value };
+      if (isOn(SETTINGS.timelineDrag)) this.#drag = { slot, x: this.#toX(slot.time), pointerX: e.clientX, sent: slot.value };
     });
     marks.addEventListener('pointermove', (e) => this.#dragTo(e.clientX));
     for (const type of ['pointerup', 'pointercancel']) marks.addEventListener(type, () => this.#endDrag());
@@ -94,7 +94,7 @@ export default class SlotTimeline extends Component {
     marks.addEventListener('keydown', (e) => {
       const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       const slot = this.#slotOf(e.target);
-      if (!direction || !slot || this.#drag || !canDragTimeline()) return;
+      if (!direction || !slot || this.#drag || !isOn(SETTINGS.timelineDrag)) return;
       e.preventDefault();
       this.Emit('timeline-move', { id: slot.id, minutes: slot.value + direction * (e.shiftKey ? 60 : 5) });
     });
@@ -154,7 +154,7 @@ export default class SlotTimeline extends Component {
   #draw() {
     this.hidden = this.#slots.length < 2;
     // Turned off, it doesn't even measure; turning it on resizes the line, and that draws it.
-    if (this.hidden || !isTimelineShown()) return;
+    if (this.hidden || !isOn(SETTINGS.timeline)) return;
     const width = this.DataRef.axis.clientWidth;
     if (!width) return;
 
@@ -200,7 +200,7 @@ export default class SlotTimeline extends Component {
       const label = /** @type {HTMLElement} */ (mark.lastElementChild);
       label.children[0].textContent = slot.label;
       label.children[1].textContent = when;
-      label.title = `${slot.label}: click it to see its slot${canDragTimeline() ? ', drag it to move it (or use the arrow keys, with Shift for hours)' : ''}`;
+      label.title = `${slot.label}: click it to see its slot${isOn(SETTINGS.timelineDrag) ? ', drag it to move it (or use the arrow keys, with Shift for hours)' : ''}`;
       return { mark, label, x: place(slot.time) };
     });
 

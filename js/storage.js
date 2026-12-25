@@ -1,5 +1,3 @@
-import { debounce } from './util.js';
-
 export const STORAGE_WEBHOOK_KEY = 'dc_event_poster_webhook_v1';
 export const STORAGE_STATE_KEY = 'dc_event_poster_state_v1';
 
@@ -33,17 +31,27 @@ function writeJSON(key, value) {
  * @returns {boolean}
  */
 export function sameJSON(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
 /**
- * One localStorage entry this tab saves in the background and other tabs may change.
- * `stored` is what storage held when the store was made. `save()` schedules a write of `read()` once
- * edits settle (and on the way out of the page); nothing is written, and no other tab woken, when it
- * is the `same` as what storage already holds.
- * Another tab's change reaches `onRemote(value, pending)` after `accept` has checked and shaped it,
- * unless it is the `same` as what this tab already has. `pending` is true while an edit made here
- * has not been written yet.
+ * Same items in the same order. Items that are the very same object cost nothing to compare.
+ * @template T
+ * @param {T[]} a
+ * @param {T[]} b
+ * @param {(a: T, b: T) => boolean} [same] what makes two items the same (default: same JSON)
+ * @returns {boolean}
+ */
+export function sameList(a, b, same = sameJSON) {
+  return a.length === b.length && a.every((item, i) => same(item, b[i]));
+}
+
+/**
+ * One localStorage entry this tab writes and other tabs may change.
+ * `stored` is what storage held when the store was made. `save()` writes `read()`, unless it is the `same` as what
+ * storage already holds: then no other tab is woken. When to call it is up to the caller.
+ * Another tab's change reaches `onRemote(value)` after `accept` has checked and shaped it, unless it is the `same`
+ * as what this tab already has.
  * @param {string} key
  * @param {object} options
  * @param {() => any} options.read what to store
@@ -51,24 +59,11 @@ export function sameJSON(a, b) {
  *   key is missing); returns undefined for one to ignore
  * @param {(a: any, b: any) => boolean} [options.same] whether two values hold the same content
  *   (default: same JSON)
- * @param {(value: any, pending: boolean) => void} options.onRemote hears another tab's change
- * @param {() => void} options.onSave runs after every scheduled save, written or not
+ * @param {(value: any) => void} options.onRemote hears another tab's change
  * @returns {{ stored: any, save: () => void }}
  */
-export function createStore(key, { read, accept, same = sameJSON, onRemote, onSave }) {
+export function createStore(key, { read, accept, same = sameJSON, onRemote }) {
   let stored = accept(readJSON(key)); // what localStorage holds, as far as this tab knows
-  let pending = false;
-
-  const write = debounce(() => {
-    pending = false;
-    const value = read();
-    if (!same(value, stored)) {
-      writeJSON(key, value);
-      stored = value;
-    }
-    onSave();
-  }, 300);
-  window.addEventListener('pagehide', write.flush);
 
   window.addEventListener('storage', (e) => {
     if (e.key !== key) return;
@@ -80,14 +75,16 @@ export function createStore(key, { read, accept, same = sameJSON, onRemote, onSa
     }
     if (value === undefined) return;
     stored = value;
-    if (!same(value, read())) onRemote(value, pending);
+    if (!same(value, read())) onRemote(value);
   });
 
   return {
     get stored() { return stored; },
     save() {
-      pending = true;
-      write();
+      const value = read();
+      if (same(value, stored)) return;
+      writeJSON(key, value);
+      stored = value;
     },
   };
 }

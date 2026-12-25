@@ -1,21 +1,22 @@
-import { confirmAction } from './confirm.js';
 import { showToast } from './ui.js';
 import { downloadBackup, readBackup } from './backup.js';
 import { convertRawTimestamps } from './timestamps.js';
 
 /**
  * Wires the preset library's requests: examples, new, duplicate, rename, delete, backup and restore.
- * TemplateSystem owns the data; this asks for names, confirms, loads the result and says what happened.
+ * TemplateSystem owns the data; this asks for names, loads the result and says what happened.
  * @param {object} deps
  * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
  * @param {HTMLElement & Record<string, any>} deps.presetPicker the <preset-picker> element
  * @param {HTMLElement & Record<string, any>} deps.saveModal the <save-template> name dialog
- * @param {(preset: object) => void} deps.applyPreset loads a preset into the editor
  * @param {() => void} deps.sync refreshes everything from the editor
  * @param {() => object} deps.getState the current editor state
+ * @param {ReturnType<typeof import('./page-history.js').setupPageHistory>} deps.history
  * @returns {void}
  */
-export function setupPresetActions({ templateSystem, presetPicker, saveModal, applyPreset, sync, getState }) {
+export function setupPresetActions({ templateSystem, presetPicker, saveModal, sync, getState, history }) {
+  const { applyPreset, applyState, offerUndo } = history;
+
   document.addEventListener('example-select', (e) => {
     const preset = templateSystem.createPreset(e.detail.example.name, e.detail.example);
     applyPreset(preset);
@@ -54,32 +55,22 @@ export function setupPresetActions({ templateSystem, presetPicker, saveModal, ap
     presetPicker.open();
   });
 
-  document.addEventListener('delete-preset-request', async (e) => {
+  document.addEventListener('delete-preset-request', (e) => {
     const { id, name } = templateSystem.getPreset(e.detail.id);
-    const ok = await confirmAction('Delete Preset', `Delete preset "${name}"?`);
-    if (ok) {
-      // Another preset than the open one: the editor stays as it is, there is only the list to save.
-      const show = id === templateSystem.selectedId ? applyPreset : sync;
-      const { next, restore } = templateSystem.deletePreset(id);
-      show(next);
-      showToast(`Deleted "${name}"`, false, {
-        label: 'Undo',
-        onClick: () => {
-          show(restore());
-          showToast(`Restored "${name}"`);
-        },
-      });
-    }
+    // Another preset than the open one: the editor stays as it is, there is only the list to save.
+    const show = id === templateSystem.selectedId ? applyPreset : sync;
+    show(templateSystem.deletePreset(id));
+    offerUndo(`Deleted "${name}"`);
     presetPicker.open();
   });
 
-  // Typed <t:...> timestamps become slots and {tags}; loaded like a preset, so the embeds keep their uploads.
+  // Typed <t:...> timestamps become slots and {tags}.
   document.addEventListener('convert-timestamps-request', () => {
     const state = getState();
     const { converted, ...changes } = convertRawTimestamps(state);
     if (!converted) return;
-    applyPreset({ ...state, ...changes });
-    showToast(`Converted ${converted} timestamp(s) into slots.`);
+    applyState({ ...state, ...changes });
+    offerUndo(`Converted ${converted} timestamp(s) into slots.`);
   });
 
   document.addEventListener('export-presets-request', () => downloadBackup(templateSystem.Presets));
@@ -90,16 +81,13 @@ export function setupPresetActions({ templateSystem, presetPicker, saveModal, ap
       showToast(problem, true);
       return;
     }
-    const replaced = templateSystem.replacedNames(presets);
-    if (replaced.length) {
-      const ok = await confirmAction('Restore Presets',
-        `${replaced.length} of your presets will be replaced by the ones in the file: ${replaced.join(', ')}.`,
-        { confirm: 'Restore' });
-      if (!ok) return;
-    }
     const { added, updated } = templateSystem.importPresets(presets);
+    if (!added && !updated) {
+      showToast('You already have everything in that backup');
+      return;
+    }
     // The selected preset may have just been updated: reload it so the editor can't overwrite it.
     applyPreset(templateSystem.selectedPreset);
-    showToast(`Restored presets: ${added} new, ${updated} updated`);
+    offerUndo(`Restored presets: ${added} new, ${updated} updated`);
   });
 }

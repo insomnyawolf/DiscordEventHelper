@@ -9,6 +9,23 @@ export function moveSibling(el, delta) {
 }
 
 /**
+ * Puts an element's children in the given order. Only the ones out of place are moved: a list keeps its scroll, and
+ * what is being edited its focus.
+ * @param {Element} parent
+ * @param {Element[]} children
+ * @returns {boolean} whether any changed place
+ */
+export function arrangeChildren(parent, children) {
+  let moved = false;
+  children.forEach((child, i) => {
+    if (parent.children[i] === child) return;
+    parent.insertBefore(child, parent.children[i] ?? null);
+    moved = true;
+  });
+  return moved;
+}
+
+/**
  * @param {number} value
  * @param {number} min
  * @param {number} max wins if the two cross

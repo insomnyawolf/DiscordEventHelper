@@ -88,11 +88,15 @@ export default class WebhookRow extends Component {
   }
   set Data({ name, url, included, username, avatarUrl }) {
     const dr = this.DataRef;
+    const sameUrl = url === this.Url;
     dr.nameInput.value = name ?? '';
     dr.urlInput.value = url ?? '';
     dr.usernameInput.value = username ?? '';
     dr.avatarInput.value = avatarUrl ?? '';
     this.Included = included;
+    if (sameUrl) return this.#refreshIdentity();
+    this.MessageFailed = false; // that was the other URL
+    this.SetStatus('');
     this.#markUrl();
     this.#checkWebhook(); // redraws the identity too
   }

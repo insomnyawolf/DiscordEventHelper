@@ -45,6 +45,12 @@ preset-picker {
     color: var(--discord-green);
   }
 
+  /* Phones: just the icon, so the name has room. */
+  @media (max-width: 639.98px) {
+    .preset-button::after { padding-left: 1.25rem; }
+    .save-status span { display: none; }
+  }
+
   /* As wide as its button, but never too narrow for the names; it scrolls when the window is short. */
   .preset-menu {
     position-anchor: --preset-button;
