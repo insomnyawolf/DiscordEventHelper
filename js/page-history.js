@@ -1,4 +1,4 @@
-import { createHistory, setupHistoryKeys } from './history.js';
+import { createHistory } from './history.js';
 import { normalizePreset, samePreset } from './presets.js';
 import { sameJSON, sameList } from './storage.js';
 import { showToast } from './ui.js';
@@ -32,14 +32,14 @@ function sameStep(a, b) {
  * The undo history of the whole page: edits of the open preset, which preset is open, the list of presets and the
  * webhooks. It also decides when they are saved: with each step.
  * @param {object} deps
- * @param {HTMLElement & Record<string, any>} deps.templateSystem
- * @param {HTMLElement & Record<string, any>} deps.timestampManager
+ * @param {import('./preset-library.js').PresetLibrary} deps.library
+ * @param {HTMLElement & Record<string, any>} deps.presetEditor
  * @param {HTMLElement & Record<string, any>} deps.webhookInput
  * @param {(can: { undo: boolean, redo: boolean }) => void} deps.showHistory shows what there is to undo and redo
  * @param {() => void} deps.sync refreshes everything from the editor
  * @param {() => void} deps.onSettled an edit is over: time to save
  */
-export function setupPageHistory({ templateSystem, timestampManager, webhookInput, showHistory, sync, onSettled }) {
+export function setupPageHistory({ library, presetEditor, webhookInput, showHistory, sync, onSettled }) {
   // What was said about the last step goes away at the next one: its Undo button would undo that one instead.
   let dismissToasts = [];
   const history = createHistory({
@@ -57,6 +57,12 @@ export function setupPageHistory({ templateSystem, timestampManager, webhookInpu
   setupHistoryKeys(history);
   document.addEventListener('undo-request', history.undo);
   document.addEventListener('redo-request', history.redo);
+  document.addEventListener('undo-offer', (e) => offerUndo(e.detail.message));
+  document.addEventListener('webhook-edit', record);
+  document.addEventListener('webhooks-remote', () => {
+    const webhooks = webhookInput.items;
+    history.rebase(step => ({ ...step, webhooks }));
+  });
 
   // Where the edit being handled is typed (or dragged): those come in many small changes.
   let typedIn = null;
@@ -68,29 +74,18 @@ export function setupPageHistory({ templateSystem, timestampManager, webhookInpu
 
   /** @returns {PageStep} */
   function capture() {
-    const { embeds, attachments } = templateSystem.state;
-    return { ...templateSystem.persistable, files: embeds.map(embed => embed.file), attachments, webhooks: webhookInput.items };
+    const { embeds, attachments } = presetEditor.state;
+    return { ...library.persistable, files: embeds.map(embed => embed.file), attachments, webhooks: webhookInput.items };
   }
 
   /**
-   * Puts a state in the editor. Silent (no change events fire while the editor is half-updated): the caller ends with
-   * one `sync`.
-   * @param {object} state a preset's content and its files, see `withFiles`
-   * @param {'applyData' | 'restore'} how `restore` when it is the preset already open: also shows what is different
-   */
-  function show(state, how) {
-    templateSystem[how](state);
-    timestampManager[how](state);
-  }
-
-  /**
-   * The files the open preset had when it was last open here. An embed that has changed since (in another tab, from a
+   * The files a preset had when it was last open here. An embed that has changed since (in another tab, from a
    * backup) may be another one, so it comes without its picture.
    * @param {import('./presets.js').Preset} preset
    * @returns {Pick<PageStep, 'files' | 'attachments'>}
    */
   function filesOf(preset) {
-    const id = templateSystem.selectedId;
+    const { id } = preset;
     const step = history.findLast(({ selectedPresetId }) => selectedPresetId === id);
     const old = step?.customPresets.find(known => known.id === id).embeds ?? [];
     return {
@@ -102,36 +97,37 @@ export function setupPageHistory({ templateSystem, timestampManager, webhookInpu
   /** @param {PageStep} step */
   function load(step) {
     const before = capture();
-    const preset = templateSystem.restoreLibrary(step);
-    show(withFiles(preset, step), preset.id === before.selectedPresetId ? 'restore' : 'applyData');
+    library.restoreLibrary(step);
+    const preset = library.selectedPreset;
+    const state = withFiles(preset, step);
+    if (preset.id === before.selectedPresetId) presetEditor.restore(state);
+    else presetEditor.applyData(state);
     webhookInput.restore(step.webhooks);
     sync();
     dismissToasts = describe(before, step).map(note => showToast(note));
   }
 
-  /** Loads a changed version of the editor's own state. */
-  function applyState(state) {
-    show(state, 'applyData');
+  /** Takes note of an edit, once the library and the webhooks have it. */
+  function record() {
+    history.record(capture(), typedIn);
+  }
+
+  /** After any change to the library: loads its open preset, with the files it had when it was last open. */
+  function openPreset() {
+    const preset = library.selectedPreset;
+    presetEditor.applyData(withFiles(preset, filesOf(preset)));
     sync();
   }
 
-  return {
-    /** Takes note of an edit, once templateSystem and webhookInput have it. */
-    record: () => history.record(capture(), typedIn),
-    rebase: history.rebase,
+  /**
+   * Says what was just done (and recorded), with a button to undo it.
+   * @param {string} message
+   */
+  function offerUndo(message) {
+    dismissToasts = [showToast(message, false, { label: 'Undo', onClick: history.undo })];
+  }
 
-    applyState,
-    /** Loads the preset that was just selected (or a new version of it), with the files it had when it was last open. */
-    applyPreset: preset => applyState(withFiles(preset, filesOf(preset))),
-
-    /**
-     * Shows a message about what was just removed, with a button to bring it back.
-     * @param {string} message
-     */
-    offerUndo(message) {
-      dismissToasts = [showToast(message, false, { label: 'Undo', onClick: history.undo })];
-    },
-  };
+  return { record, rebase: history.rebase, openPreset, offerUndo };
 }
 
 /**
@@ -166,4 +162,29 @@ function describe(before, after) {
   }
   if (!sameJSON(before.webhooks, after.webhooks)) notes.push('Your webhooks changed');
   return notes;
+}
+
+// Text fields that are not part of the history: they keep the browser's own undo. An empty search has nothing to undo,
+// and it is where the focus is right after deleting or renaming a preset.
+const OTHER_FIELDS = 'dialog *, .search-menu input:not(:placeholder-shown), .settings-menu [type="number"]';
+
+/**
+ * Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd on a Mac), and the browser's own Undo and Redo menu entries, for the whole page.
+ * @param {{ undo: () => void, redo: () => void }} history
+ */
+function setupHistoryKeys({ undo, redo }) {
+  /** @param {Event} e @param {(() => void) | undefined} action */
+  function run(e, action) {
+    if (!action || e.target.matches?.(OTHER_FIELDS) || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    action();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z') run(e, e.shiftKey ? redo : undo);
+    else if (key === 'y' && e.ctrlKey) run(e, redo);
+  });
+  document.addEventListener('beforeinput', (e) => run(e, { historyUndo: undo, historyRedo: redo }[e.inputType]));
 }

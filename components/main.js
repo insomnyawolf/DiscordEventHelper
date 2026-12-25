@@ -19,7 +19,8 @@ const COMPONENTS = [
   'slot-timeline',
   'embed-item',
   'message-attachments',
-  'template-system',
+  'message-editor',
+  'preset-editor',
 ];
 
 /** Settles once every component is registered (or has failed and said why in the console). */

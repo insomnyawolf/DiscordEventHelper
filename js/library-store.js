@@ -1,22 +1,29 @@
 import { confirmAction } from './confirm.js';
+import { STORAGE_STATE_KEY, createStore, sameList } from './storage.js';
 import { showToast } from './ui.js';
 
 /**
- * Keeps this tab's preset library in step with the other tabs' saves (merging is
- * TemplateSystem.mergeRemote). If another tab changed the preset open here, a modal blocks the
- * page until one version is chosen; saves that arrive meanwhile are merged once it is answered.
+ * Where the preset library is saved, in step with the other tabs' saves (merging is PresetLibrary.mergeRemote). If
+ * another tab changed the preset open here, a modal blocks the page until one version is chosen; saves that arrive
+ * meanwhile are merged once it is answered.
  * @param {object} deps
- * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
- * @param {ReturnType<typeof import('./storage.js').createStore>} deps.library the stored preset library
- * @param {() => void} deps.sync pushes the editor state to the preview and the library
+ * @param {import('./preset-library.js').PresetLibrary} deps.library
  * @param {ReturnType<typeof import('./page-history.js').setupPageHistory>} deps.history
- * @returns {(remote: object) => Promise<void>} the library store's `onRemote`
+ * @returns {ReturnType<typeof createStore>}
  */
-export function libraryMerger({ templateSystem, library, sync, history }) {
+export function createLibraryStore({ library, history }) {
   let resolvingConflict = false;
   let queuedRemote = null;
 
-  return async function merge(remote) {
+  const store = createStore(STORAGE_STATE_KEY, {
+    read: () => ({ ...library.persistable, savedAt: Date.now() }),
+    accept: value => Array.isArray(value?.customPresets) ? value : undefined,
+    // `savedAt` is when, not what: it alone changing is nothing to write.
+    same: (a, b) => a.selectedPresetId === b?.selectedPresetId && sameList(a.customPresets, b.customPresets),
+    onRemote: merge,
+  });
+
+  async function merge(remote) {
     if (resolvingConflict) {
       queuedRemote = remote;
       return;
@@ -24,37 +31,36 @@ export function libraryMerger({ templateSystem, library, sync, history }) {
     // After a modal, the newest save that arrived meanwhile is merged next.
     for (let next = remote; next; next = queuedRemote) {
       queuedRemote = null;
-      const { needsWrite, selectionChanged, conflict, changes } = templateSystem.mergeRemote(next);
+      const { needsWrite, selectionChanged, conflict, changes } = library.mergeRemote(next);
       if (changes.size) history.rebase(step => withChanges(step, changes));
       if (selectionChanged) {
-        history.applyPreset(templateSystem.selectedPreset);
+        history.openPreset();
         showToast('The preset you had open was deleted in another tab');
       } else if (conflict) {
         resolvingConflict = true;
-        const name = templateSystem.getPreset(conflict.id).name;
+        const name = library.getPreset(conflict.id).name;
         const loadTheirs = await confirmAction(
           'Changed in Another Tab',
           `"${name}" was edited in another tab. Load that version, or keep the one in this tab? Keeping yours replaces theirs.`,
           { confirm: 'Load theirs', cancel: 'Keep mine', dismissable: false },
         );
         resolvingConflict = false;
-        if (loadTheirs) {
-          history.applyPreset(templateSystem.adoptRemote(conflict));
-        } else {
-          templateSystem.keepMine();
-          sync();
-        }
+        if (loadTheirs) library.adoptRemote(conflict);
+        else library.keepMine();
+        history.openPreset();
       } else if (needsWrite) {
-        library.save();
+        store.save();
       }
     }
-  };
+  }
+
+  return store;
 }
 
 /**
  * A step of the history with what another tab did to the presets.
  * @param {import('./page-history.js').PageStep} step
- * @param {Map<string, import('./presets.js').Preset | null>} changes see TemplateSystem.mergeRemote
+ * @param {Map<string, import('./presets.js').Preset | null>} changes see PresetLibrary.mergeRemote
  * @returns {import('./page-history.js').PageStep | null} null when the preset it had open is gone
  */
 function withChanges(step, changes) {

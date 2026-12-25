@@ -12,7 +12,7 @@ const ROW_ACTIONS = [
 /**
  * The open preset's name in the top bar, and the menu behind it: the presets (searchable, each with its own
  * rename, duplicate and delete), a new one, back up and restore. It only shows and asks:
- * <template-system> owns the presets and js/preset-actions.js does the rest.
+ * js/preset-library.js has the presets and js/preset-actions.js does the rest.
  */
 export default class PresetPicker extends Component {
   /** @type {ReturnType<typeof setupSearchMenu>} */
@@ -55,14 +55,14 @@ export default class PresetPicker extends Component {
 
   /**
    * Lists the presets and shows the open one's name.
-   * @param {{ presets: import('../../js/presets.js').Preset[], selectedId: string }} library
+   * @param {import('../../js/preset-library.js').PresetLibrary['persistable']} library
    */
-  showPresets({ presets, selectedId }) {
+  showPresets({ customPresets, selectedPresetId }) {
     const dr = this.DataRef;
-    const { name } = presets.find(p => p.id === selectedId);
+    const { name } = customPresets.find(p => p.id === selectedPresetId);
     dr.name.textContent = name;
     dr.button.ariaLabel = `Preset: ${name}`;
-    dr.list.replaceChildren(...presets.map((p, i) => presetRow(p, i, p.id === selectedId)));
+    dr.list.replaceChildren(...customPresets.map((p, i) => presetRow(p, i, p.id === selectedPresetId)));
     this.#searchMenu.refresh();
   }
 

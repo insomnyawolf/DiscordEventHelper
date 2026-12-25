@@ -115,12 +115,12 @@ body {
   min-height: 0;
 }
 
-.column > :is(timestamp-manager, template-system) { flex: 1; min-height: 0; }
+.column > :is(timestamp-manager, message-editor) { flex: 1; min-height: 0; }
 
 @media (min-width: 1024px) { :root:not(.single-column) {
   body { height: 100dvh; overflow: hidden; }
   .workspace { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
-  .column:last-child { overflow-y: auto; }
+  .workspace > .column { grid-column: 3; overflow-y: auto; } /* the preview's; the other two are <preset-editor>'s */
 }}
 
 /* One column chosen on a wide screen: keep lines readable, centred. */
@@ -320,7 +320,7 @@ input[type="checkbox"] {
 }
 
 /* Section titles get a small accent bar (the preview has its live dot, timestamps their arrow). */
-:is(webhook-input, template-system) .panel-title::before {
+:is(webhook-input, message-editor) .panel-title::before {
   content: '';
   display: inline-block;
   width: 3px;

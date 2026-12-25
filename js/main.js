@@ -1,11 +1,10 @@
-import { STORAGE_STATE_KEY, createStore, sameList } from './storage.js';
 import { takeSharedTemplate } from './share.js';
 import { showToast } from './ui.js';
-import { libraryMerger } from './cross-tab.js';
+import { createLibraryStore } from './library-store.js';
 import { setupWebhookActions } from './webhook-actions.js';
-import { setupPresetActions } from './preset-actions.js';
-import { buildWebhookPayload, embedCounts, messageWarnings } from './webhook.js';
-import { hasRawTimestamps } from './timestamps.js';
+import { setupPresetActions, openSharedPreset } from './preset-actions.js';
+import { buildWebhookPayload } from './webhook.js';
+import { PresetLibrary } from './preset-library.js';
 import { setupPageHistory } from './page-history.js';
 import { componentsReady } from '../components/main.js';
 
@@ -19,99 +18,64 @@ async function init() {
 
   const webhookInput = document.querySelector('webhook-input');
   const presetPicker = document.querySelector('preset-picker');
-  const templateSystem = document.querySelector('template-system');
-  const timestampManager = document.querySelector('timestamp-manager');
+  const presetEditor = document.querySelector('preset-editor');
   const livePreview = document.querySelector('live-preview');
   const saveModal = document.querySelector('save-template');
   const navigationBar = document.querySelector('navigation-bar');
 
-  const getCurrentState = () => ({
-    ...templateSystem.state,
-    presetName: templateSystem.selectedPreset.name,
-    ...timestampManager.state,
-  });
-
-  // Every edit goes straight into the selected preset: in memory at once, to localStorage with each step of the history (like the webhooks).
-  const library = createStore(STORAGE_STATE_KEY, {
-    read: () => ({ ...templateSystem.persistable, savedAt: Date.now() }),
-    accept: value => Array.isArray(value?.customPresets) ? value : undefined,
-    // `savedAt` is when, not what: it alone changing is nothing to write.
-    same: (a, b) => a.selectedPresetId === b?.selectedPresetId && sameList(a.customPresets, b.customPresets),
-    onRemote: (remote) => mergeRemote(remote),
-  });
-  const save = () => {
-    library.save();
-    webhookInput.save();
-  };
-  window.addEventListener('pagehide', save); // an edit still going on
-
-  const showWebhooks = () => livePreview.setIdentity(webhookInput.previewIdentity);
-
+  const library = new PresetLibrary(changed => presetPicker.showPresets(changed));
   const history = setupPageHistory({
-    templateSystem,
-    timestampManager,
+    library,
+    presetEditor,
     webhookInput,
     showHistory: can => navigationBar.showHistory(can),
-    sync: () => sync(),
-    onSettled: () => {
-      save();
-      showWebhooks();
-      presetPicker.setSaveStatus('saved');
-    },
+    sync,
+    onSettled,
   });
+  const store = createLibraryStore({ library, history });
 
-  const sync = () => {
+  function getCurrentState() {
+    return { ...presetEditor.state, presetName: library.selectedPreset.name };
+  }
+
+  /** After every edit: it goes straight into the open preset, and the rest of the page shows it. */
+  function sync() {
     const state = getCurrentState();
     const payload = buildWebhookPayload(state);
     livePreview.updatePreview(payload);
-    templateSystem.showEmbedCounts(embedCounts(payload), payload.sources);
-    templateSystem.showWarnings(messageWarnings(payload));
-    templateSystem.showConvertTimestamps(hasRawTimestamps(state));
-    templateSystem.setTagLabels(state.slots.map(s => s.label));
-    templateSystem.commit(state);
+    presetEditor.showLimits(payload);
+    library.commit(state);
     presetPicker.setSaveStatus('saving');
-    history.record(); // saves it, once it is a step
-  };
-
-  // Before the first load, which already announces the list.
-  document.addEventListener('library-change', (e) => presetPicker.showPresets(e.detail));
-
-  // Initial hydration
-  const initial = templateSystem.loadPresets(library.stored);
-  history.applyPreset(initial);
-  if (shared) {
-    // Edit link: merge into the preset with this name, or create it. As a step of its own, so undo brings back the user's.
-    const { preset, added, updated } = templateSystem.upsertPreset({ ...shared, name: shared.name.trim() || 'Shared template' });
-    history.applyPreset(preset);
-    if (added || updated) history.offerUndo(`${added ? 'Added' : 'Updated'} preset "${preset.name}" from link`);
-    else showToast(`You already have "${preset.name}" as it is in the link`);
+    history.record(); // `onSettled` once it is a step
   }
+
+  function onSettled() {
+    save();
+    showWebhooks();
+    presetPicker.setSaveStatus('saved');
+  }
+
+  function save() {
+    store.save();
+    webhookInput.save();
+  }
+
+  function showWebhooks() {
+    livePreview.setIdentity(webhookInput.previewIdentity);
+  }
+
+  library.loadPresets(store.stored);
+  history.openPreset();
+  if (shared) openSharedPreset(shared, { library, history });
   if (problem) showToast(problem, true);
 
-  // Editor + slot events
-  document.addEventListener('webhook-row-identity', showWebhooks); // Discord answered with the webhook's own
-  document.addEventListener('webhook-edit', history.record);
-  document.addEventListener('webhooks-remote', () => {
-    const webhooks = webhookInput.items;
-    history.rebase(step => ({ ...step, webhooks }));
-    showWebhooks();
-  });
-  document.addEventListener('slots-change', sync);
-  // No sync here: the slot announces `slots-change` right after this.
-  document.addEventListener('slot-label-change', (e) => templateSystem.renameTag(e.detail.oldLabel, e.detail.newLabel));
-  document.addEventListener('template-change', sync);
-  // Already removed, and recorded, by the list it was in.
-  document.addEventListener('slot-remove', (e) => history.offerUndo(`Removed "${e.target.Label}"`));
-  document.addEventListener('embed-remove', (e) => {
-    if (e.target.HasContent) history.offerUndo(`Removed the embed "${e.target.Data.title.trim() || 'Untitled'}"`);
-  });
-  document.addEventListener('webhooks-remove', (e) => history.offerUndo(`Removed ${e.detail.names}`));
-  document.addEventListener('preset-select', (e) => history.applyPreset(templateSystem.selectPreset(e.detail.id)));
-  document.addEventListener('preview-embed-select', (e) => templateSystem.SelectEmbed(e.detail.index, { focus: true }));
+  window.addEventListener('pagehide', save); // an edit still going on
+  document.addEventListener('preset-change', sync);
+  document.addEventListener('preview-embed-select', (e) => presetEditor.editEmbed(e.detail.index));
+  // Discord answered with the webhook's own name and picture, or another tab changed the list.
+  for (const type of ['webhook-row-identity', 'webhooks-remote']) document.addEventListener(type, showWebhooks);
 
-  const mergeRemote = libraryMerger({ templateSystem, library, sync, history });
-
-  setupPresetActions({ templateSystem, presetPicker, saveModal, sync, getState: getCurrentState, history });
+  setupPresetActions({ library, presetPicker, saveModal, history });
   setupWebhookActions({ webhookInput, getState: getCurrentState });
 }
 

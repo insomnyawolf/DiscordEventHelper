@@ -118,28 +118,3 @@ export function createHistory({ same, load, held, onChange, onSettled }) {
     },
   };
 }
-
-// Text fields that are not part of the history: they keep the browser's own undo. An empty search has nothing to undo,
-// and it is where the focus is right after deleting or renaming a preset.
-const OTHER_FIELDS = 'dialog *, .search-menu input:not(:placeholder-shown), .settings-menu [type="number"]';
-
-/**
- * Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd on a Mac), and the browser's own Undo and Redo menu entries, for the whole page.
- * @param {ReturnType<typeof createHistory>} history
- */
-export function setupHistoryKeys({ undo, redo }) {
-  /** @param {Event} e @param {(() => void) | undefined} action */
-  function run(e, action) {
-    if (!action || e.target.matches?.(OTHER_FIELDS) || document.querySelector('dialog[open]')) return;
-    e.preventDefault();
-    action();
-  }
-
-  document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
-    const key = e.key.toLowerCase();
-    if (key === 'z') run(e, e.shiftKey ? redo : undo);
-    else if (key === 'y' && e.ctrlKey) run(e, redo);
-  });
-  document.addEventListener('beforeinput', (e) => run(e, { historyUndo: undo, historyRedo: redo }[e.inputType]));
-}

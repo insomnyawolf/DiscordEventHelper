@@ -64,7 +64,7 @@ export default class WebhookInput extends Component {
       picked.forEach(row => row.remove());
       if (!this.rows.length) this.#addRow();
       this.#changed();
-      if (names) this.Emit('webhooks-remove', { names });
+      if (names) this.Emit('undo-offer', { message: `Removed ${names}` });
     });
 
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {

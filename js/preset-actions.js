@@ -1,79 +1,71 @@
 import { showToast } from './ui.js';
 import { downloadBackup, readBackup } from './backup.js';
-import { convertRawTimestamps } from './timestamps.js';
 
 /**
- * Wires the preset library's requests: examples, new, duplicate, rename, delete, backup and restore.
- * TemplateSystem owns the data; this asks for names, loads the result and says what happened.
+ * Wires what can be asked of the preset library: open, examples, new, duplicate, rename, delete, backup and
+ * restore. Each changes the library, opens what is selected then and says what happened.
  * @param {object} deps
- * @param {HTMLElement & Record<string, any>} deps.templateSystem the <template-system> element
+ * @param {import('./preset-library.js').PresetLibrary} deps.library
  * @param {HTMLElement & Record<string, any>} deps.presetPicker the <preset-picker> element
  * @param {HTMLElement & Record<string, any>} deps.saveModal the <save-template> name dialog
- * @param {() => void} deps.sync refreshes everything from the editor
- * @param {() => object} deps.getState the current editor state
  * @param {ReturnType<typeof import('./page-history.js').setupPageHistory>} deps.history
  * @returns {void}
  */
-export function setupPresetActions({ templateSystem, presetPicker, saveModal, sync, getState, history }) {
-  const { applyPreset, applyState, offerUndo } = history;
+export function setupPresetActions({ library, presetPicker, saveModal, history }) {
+  const { openPreset, offerUndo } = history;
+
+  /** Adds a preset (see PresetLibrary.createPreset), opens it and says so. */
+  function add(name, content, message) {
+    const preset = library.createPreset(name, content);
+    openPreset();
+    showToast(message(`"${preset.name}"`));
+  }
+
+  document.addEventListener('preset-select', (e) => {
+    library.selectPreset(e.detail.id);
+    openPreset();
+  });
 
   document.addEventListener('example-select', (e) => {
-    const preset = templateSystem.createPreset(e.detail.example.name, e.detail.example);
-    applyPreset(preset);
-    showToast(`Added "${preset.name}" from the examples`);
+    const { example } = e.detail;
+    add(example.name, example, name => `Added ${name} from the examples`);
   });
 
   document.addEventListener('new-preset-request', async () => {
     const name = await saveModal.open('', { title: 'New Preset', hint: 'Starts with an empty template.', confirm: 'Create' });
-    if (!name) return;
-    const preset = templateSystem.createPreset(name);
-    applyPreset(preset);
-    showToast(`Created preset "${preset.name}"`);
+    if (name) add(name, {}, created => `Created preset ${created}`);
   });
 
   document.addEventListener('duplicate-preset-request', async (e) => {
-    const current = templateSystem.getPreset(e.detail.id);
+    const current = library.getPreset(e.detail.id);
     const name = await saveModal.open(`${current.name} (copy)`, {
       title: 'Duplicate Preset',
       hint: 'Copies the template, timestamps and embed settings.',
       confirm: 'Duplicate',
     });
-    if (!name) return;
-    const preset = templateSystem.createPreset(name, current);
-    applyPreset(preset);
-    showToast(`Duplicated as "${preset.name}"`);
+    if (name) add(name, current, copy => `Duplicated as ${copy}`);
   });
 
   document.addEventListener('rename-preset-request', async (e) => {
-    const { id, name: oldName } = templateSystem.getPreset(e.detail.id);
+    const { id, name: oldName } = library.getPreset(e.detail.id);
     const name = await saveModal.open(oldName, { title: 'Rename Preset', confirm: 'Rename' });
     if (name) {
-      const preset = templateSystem.renamePreset(id, name);
-      sync();
+      const preset = library.renamePreset(id, name);
+      openPreset();
       showToast(`Renamed preset to "${preset.name}"`);
     }
     presetPicker.open();
   });
 
   document.addEventListener('delete-preset-request', (e) => {
-    const { id, name } = templateSystem.getPreset(e.detail.id);
-    // Another preset than the open one: the editor stays as it is, there is only the list to save.
-    const show = id === templateSystem.selectedId ? applyPreset : sync;
-    show(templateSystem.deletePreset(id));
+    const { id, name } = library.getPreset(e.detail.id);
+    library.deletePreset(id);
+    openPreset();
     offerUndo(`Deleted "${name}"`);
     presetPicker.open();
   });
 
-  // Typed <t:...> timestamps become slots and {tags}.
-  document.addEventListener('convert-timestamps-request', () => {
-    const state = getState();
-    const { converted, ...changes } = convertRawTimestamps(state);
-    if (!converted) return;
-    applyState({ ...state, ...changes });
-    offerUndo(`Converted ${converted} timestamp(s) into slots.`);
-  });
-
-  document.addEventListener('export-presets-request', () => downloadBackup(templateSystem.Presets));
+  document.addEventListener('export-presets-request', () => downloadBackup(library.persistable.customPresets));
 
   document.addEventListener('import-presets-request', async (e) => {
     const { presets, problem } = await readBackup(e.detail.file);
@@ -81,13 +73,29 @@ export function setupPresetActions({ templateSystem, presetPicker, saveModal, sy
       showToast(problem, true);
       return;
     }
-    const { added, updated } = templateSystem.importPresets(presets);
+    const { added, updated } = library.importPresets(presets);
     if (!added && !updated) {
       showToast('You already have everything in that backup');
       return;
     }
-    // The selected preset may have just been updated: reload it so the editor can't overwrite it.
-    applyPreset(templateSystem.selectedPreset);
+    openPreset(); // it may be one of the updated ones
     offerUndo(`Restored presets: ${added} new, ${updated} updated`);
   });
+}
+
+/**
+ * Opens what an edit link brought: it goes into the preset with that name, or a new one. As a step of its own, so undo
+ * brings back the user's version.
+ * @param {import('./presets.js').PresetContent & { name: string }} shared
+ * @param {object} deps
+ * @param {import('./preset-library.js').PresetLibrary} deps.library
+ * @param {ReturnType<typeof import('./page-history.js').setupPageHistory>} deps.history
+ * @returns {void}
+ */
+export function openSharedPreset(shared, { library, history }) {
+  const { added, updated, last } = library.importPresets([{ ...shared, name: shared.name.trim() || 'Shared template' }]);
+  library.selectPreset(last.id);
+  history.openPreset();
+  if (added || updated) history.offerUndo(`${added ? 'Added' : 'Updated'} preset "${last.name}" from link`);
+  else showToast(`You already have "${last.name}" as it is in the link`);
 }

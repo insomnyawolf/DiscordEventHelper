@@ -1,0 +1,4 @@
+/* Not a box of its own: its columns stand next to the preview's in the workspace. */
+preset-editor {
+  display: contents;
+}
