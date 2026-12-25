@@ -1,5 +1,4 @@
 import Component from "../component.js";
-import { confirmAction } from "../../js/confirm.js";
 import { LOCAL_ZONE, getZone, isLocalZone, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { clamp, splitMinutes } from "../../js/util.js";
 
@@ -41,6 +40,22 @@ export default class TimestampEntry extends Component {
     }
 
     get Mode() { return this.#reference ? 'relative' : 'fixed'; }
+
+    /**
+     * The fixed slot this one counts from in the end, through any others in between (itself when fixed).
+     * @returns {TimestampEntry | undefined} undefined when they only count from each other
+     */
+    get Origin() {
+        /** @type {TimestampEntry} */
+        let slot = this;
+        const seen = new Set();
+        while (slot.ReferenceSlot) {
+            if (seen.has(slot)) return undefined;
+            seen.add(slot);
+            slot = slot.ReferenceSlot;
+        }
+        return slot;
+    }
 
     /** Makes a relative slot fixed, at the time it works out to now. */
     MakeFixed() {
@@ -178,9 +193,7 @@ export default class TimestampEntry extends Component {
         dr.InsertTag.addEventListener('click', () => this.Emit('insert-tag', { tag: this.#tag }));
         // The list itself belongs to <timestamp-manager>, which answers these.
         dr.DuplicateSlot.addEventListener('click', () => this.Emit('slot-duplicate'));
-        dr.RemoveSlot.addEventListener('click', async () => {
-            if (await confirmAction('Remove Timestamp', `Remove timestamp "${this.#tag}"? Any {${this.#tag}} tags using it will stop resolving.`)) this.Emit('slot-remove');
-        });
+        dr.RemoveSlot.addEventListener('click', () => this.Emit('slot-remove'));
 
         // The label is the tag used in the template; renaming it rewrites the template's tags.
         // An empty label keeps the previous tag until a new one is typed.

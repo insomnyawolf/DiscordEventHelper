@@ -6,10 +6,10 @@
  * @param {string} message
  * @param {boolean} [isError] shown in the error colour
  * @param {{ label: string, onClick: () => void } | null} [action]
- * @returns {void}
+ * @returns {() => void} takes the toast away before its time
  */
 export function showToast(message, isError = false, action = null) {
-  document.querySelector('toast-stack').Show(message, isError, action);
+  return document.querySelector('toast-stack').Show(message, isError, action);
 }
 
 /**

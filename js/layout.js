@@ -1,11 +1,13 @@
 // Page layout choices, kept per browser (index.html applies them before the first paint, same keys):
 // - the desktop layout: three columns side by side, or the one column small screens use;
 // - whether the top bar stays pinned while scrolling (it does by default);
-// - experimental, both off by default: the timeline of the slots, and moving them by dragging them on it.
+// - experimental, all off by default: the timeline of the slots, moving them by dragging them on it, and grouping
+//   the slots by the fixed one they count from.
 const LAYOUT_KEY = 'dc_event_poster_layout_v1';
 const PIN_KEY = 'dc_event_poster_pin_nav_v1';
 const TIMELINE_KEY = 'dc_event_poster_timeline_v1';
 const TIMELINE_DRAG_KEY = 'dc_event_poster_timeline_drag_v1';
+const GROUPS_KEY = 'dc_event_poster_slot_groups_v1';
 const root = document.documentElement;
 
 /**
@@ -77,4 +79,18 @@ export function canDragTimeline() {
 export function setTimelineDrag(allowed) {
   setChoice('timeline-drag', TIMELINE_DRAG_KEY, 'on', allowed);
   document.dispatchEvent(new Event('timeline-drag-change'));
+}
+
+/** @returns {boolean} whether the slots are grouped by the fixed one they count from */
+export function areSlotsGrouped() {
+  return root.classList.contains('slot-groups');
+}
+
+/**
+ * Groups the slots by the fixed one they count from or not, and remembers it. Fires `slot-groups-change` on document.
+ * @param {boolean} grouped
+ */
+export function setSlotsGrouped(grouped) {
+  setChoice('slot-groups', GROUPS_KEY, 'on', grouped);
+  document.dispatchEvent(new Event('slot-groups-change'));
 }

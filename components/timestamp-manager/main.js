@@ -2,6 +2,8 @@ import Component from "../component.js";
 import { recomputeRelativeTimestamps, nextSlotId } from "../../js/timestamps.js";
 import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName } from "../../js/util.js";
+import { areSlotsGrouped } from "../../js/layout.js";
+import { showToast } from "../../js/ui.js";
 
 /** @typedef {import("../timestamp-manager-item/main.js").default} Slot */
 
@@ -38,8 +40,11 @@ function dateOf(utc) {
 }
 
 export default class TimestampManager extends Component {
-    /** @type {Slot | undefined} the last slot edited, to show where it goes when the slots are sorted */
+    /** @type {Slot | undefined} the last slot edited since they were sorted, to show where it goes when the slots are sorted */
     #edited = undefined;
+
+    /** @type {(() => void)[]} take away the toasts that offer to undo a removal */
+    #undoToasts = [];
 
     /** @returns {Slot[]} the slots, in list order: earliest first, once they are sorted (the list itself is the only record of them) */
     get Slots() {
@@ -70,6 +75,7 @@ export default class TimestampManager extends Component {
         const sortOutside = (e) => { if (!list.contains(e.target)) this.#sortInSight(); };
         document.addEventListener('click', sortOutside, { capture: true });
         document.addEventListener('focusin', sortOutside);
+        document.addEventListener('slot-groups-change', () => this.#sortInSight());
         dr.timeline.addEventListener('timeline-move', (e) => {
             this.#edited = this.#slotById(e.detail.id);
             this.#edited.MoveTo(e.detail.minutes);
@@ -99,6 +105,7 @@ export default class TimestampManager extends Component {
 
     /** Loads a preset's default style and (a copy of) its slots. It is silent: no `slots-change` fires, so the caller syncs afterwards. */
     applyData({ globalFormat, slots: slotsData }) {
+        for (const dismiss of this.#undoToasts.splice(0)) dismiss(); // those slots were of what is being replaced
         this.DataRef.styleSelect.value = globalFormat;
         this.DataRef.TimestampList.replaceChildren();
         for (const data of slotsData) this.#createSlot(data);
@@ -199,24 +206,54 @@ export default class TimestampManager extends Component {
         if (days) this.MoveAll(days);
     }
 
-    /** @param {Slot} slot */
+    /**
+     * Removes a slot, and offers to undo it for a while.
+     * @param {Slot} slot
+     */
     RemoveSlot(slot) {
         slot.remove();
         // Slots that counted from it keep their time, as fixed ones; the others refill their list when it next gets focus.
-        for (const s of this.Slots) {
-            if (s.ReferenceSlot === slot) s.MakeFixed();
-        }
+        const followers = this.Slots.filter(s => s.ReferenceSlot === slot);
+        for (const s of followers) s.MakeFixed();
+        const times = followers.map(s => s.Utc);
+        this.#sort(); // those may be groups of their own now
         this.RecomputeAll();
+
+        const undo = () => this.#restoreSlot(slot, followers.filter((s, i) => s.Mode === 'fixed' && s.Utc === times[i]));
+        this.#undoToasts.push(showToast(`Removed "${slot.Label}"`, false, { label: 'Undo', onClick: undo }));
+    }
+
+    /**
+     * Brings a removed slot back.
+     * @param {Slot} slot
+     * @param {Slot[]} followers the slots that count from it again: the ones left as its removal made them
+     */
+    #restoreSlot(slot, followers) {
+        if (this.#slotById(slot.SlotID)) slot.SlotID = this.#nextSlotId(this.Slots); // a newer slot took its id
+        this.DataRef.TimestampList.append(slot);
+        if (slot.ReferenceSlot && !slot.ReferenceSlot.isConnected) slot.MakeFixed(); // the one it counted from is gone too
+        for (const s of followers) s.ReferenceSlot = slot;
+        this.#sort();
+        this.RecomputeAll();
+        slot.Reveal();
     }
 
     /**
      * Puts the slots in order of time. The ones at the same time stay as they were, and the ones without a time go last.
+     * Grouped, that is the order inside each group, and the groups go by their earliest slot.
      * @returns {boolean} whether any changed place
      */
     #sort() {
         const slots = this.Slots;
         const times = new Map(this.getSlots().map((data, i) => [slots[i], Date.parse(data.utc) || Infinity]));
-        const sorted = slots.toSorted((a, b) => times.get(a) - times.get(b) || 0); // Infinity - Infinity is NaN
+        let sorted = slots.toSorted((a, b) => times.get(a) - times.get(b) || 0); // Infinity - Infinity is NaN
+        for (const slot of slots) delete slot.dataset.group;
+        if (areSlotsGrouped()) {
+            const groups = Map.groupBy(sorted, slot => slot.Origin);
+            sorted = [...groups.values()].flat();
+            // One group alone has nothing to be told apart from.
+            if (groups.size > 1) for (const [origin, [first]] of groups) first.dataset.group = origin ? origin.Label || origin.SlotID : 'No fixed date';
+        }
         // Only the ones out of place are moved: emptying the list would lose how far it is scrolled.
         const list = this.DataRef.TimestampList;
         let moved = false;
@@ -230,12 +267,13 @@ export default class TimestampManager extends Component {
 
     /** Sorts the slots by sliding them to their new places, and lights up the one just edited if it got another. */
     #sortInSight() {
+        const edited = this.#edited;
+        this.#edited = undefined;
         const before = this.Slots;
         const tops = before.map(slot => slot.getBoundingClientRect().top);
         if (!this.#sort()) return;
         this.RecomputeAll();
 
-        const edited = this.#edited;
         if (edited && before.indexOf(edited) !== this.Slots.indexOf(edited)) edited.LightUp();
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         before.forEach((slot, i) => {

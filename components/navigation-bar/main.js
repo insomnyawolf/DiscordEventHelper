@@ -2,7 +2,7 @@ import Component from '../component.js';
 import { EXAMPLES } from '../../js/presets.js';
 import {
   isDesktop, isSingleColumn, setSingleColumn, isNavPinned, setNavPinned, isTimelineShown, setTimelineShown,
-  canDragTimeline, setTimelineDrag,
+  canDragTimeline, setTimelineDrag, areSlotsGrouped, setSlotsGrouped,
 } from '../../js/layout.js';
 
 /**
@@ -32,6 +32,7 @@ export default class NavigationBar extends Component {
     dr.pinInput.addEventListener('change', () => setNavPinned(dr.pinInput.checked));
     dr.timelineInput.addEventListener('change', () => setTimelineShown(dr.timelineInput.checked));
     dr.timelineDragInput.addEventListener('change', () => setTimelineDrag(dr.timelineDragInput.checked));
+    dr.slotGroupsInput.addEventListener('change', () => setSlotsGrouped(dr.slotGroupsInput.checked));
     // The menu shows the current choices each time it opens (the layout can change with the window size).
     dr.settingsMenu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') this.#showSettings(); });
   }
@@ -43,6 +44,7 @@ export default class NavigationBar extends Component {
     dr.pinInput.checked = isNavPinned();
     dr.timelineInput.checked = isTimelineShown();
     dr.timelineDragInput.checked = canDragTimeline();
+    dr.slotGroupsInput.checked = areSlotsGrouped();
   }
 }
 

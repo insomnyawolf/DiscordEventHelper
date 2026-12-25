@@ -13,13 +13,14 @@ Write your Discord event message once, add timestamp slots, and post it to your 
 * Slots become Discord timestamps (`<t:…>`), so everyone sees the time in their own time zone
 * Fixed slots, or slots relative to another one (e.g. "doors open 15 minutes before the start"), so moving one time moves the rest
 * Slots sort themselves by time, earliest first, once you finish editing them
-* Duplicate and remove slots; two slots with the same label are flagged
+* Duplicate and remove slots (removing one can be undone for a few seconds); two slots with the same label are flagged
 * Insert a slot as a `{tag}` with one click; every Discord display style, as a default or per slot or per tag (`{Start:R}`)
 * Pick the time zone you type dates in (everything is saved as UTC)
 * Move all fixed times at once (so the earliest lands on a date you pick, or by 1, 7 or 30 days), keeping their clock time
 * Times that are already in the past are marked on their slot, and counted at the top
 * Typed Discord timestamps (`<t:1767225600:F>`) can be converted into slots and `{tags}` with one click
 * Experimental (turn it on in Settings): a timeline of the slots, to see them in order, jump to one with a click and, optionally, drag them to move them
+* Experimental (turn it on in Settings): with more than one fixed slot, group each one with the slots that count from it
 
 ### Writing
 
@@ -88,7 +89,7 @@ Just vanilla JS, no build step: serve the folder with any static server.
     * [ ] Arrow keys (and Home/End) to move through the top bar menus
 * [x] EXPERIMENTAL: A visual timeline of the slots
     * [x] EXPERIMENTAL: Dragging the slots on the timeline to move them (this will also update the slots depending on them)
-* [ ] EXPERIMENTAL: Group the slots by the fixed one they count from, to see at a glance which ones move together (only when there is more than one fixed slot)
+* [x] EXPERIMENTAL: Group the slots by the fixed one they count from, to see at a glance which ones move together (only when there is more than one fixed slot)
 * [ ] Cleanups (i'll probably never think it's clean enough i guess)
 
 ## Ai disclaimer

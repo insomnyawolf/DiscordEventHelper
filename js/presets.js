@@ -1,8 +1,17 @@
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
+import { nowUtc } from './timezone.js';
 
 // The test pictures in res/, as full links built from where this file is served (local server or the live site).
 const SAMPLE_PICTURE = new URL('../res/sample1.jpg', import.meta.url).href;
 const SAMPLE_SPOILER_PICTURE = new URL('../res/sample2.jpg', import.meta.url).href;
+
+/**
+ * @param {number} minutes
+ * @returns {string} that long from now, to the minute (ISO UTC)
+ */
+function fromNow(minutes) {
+  return new Date(Date.parse(nowUtc()) + minutes * 60 * 1000).toISOString();
+}
 
 // Starting points offered from the nav bar's Presets menu; choosing one copies it into the user's own presets.
 export const EXAMPLES = [
@@ -165,6 +174,7 @@ export const EXAMPLES = [
       '**Breaks:** {First break}, {Second break}\n' +
       '**Also at the start:** {Stream} and {Welcome speech and a few words from the hosts}\n' +
       '**Afterwards:** {🎉 Afterparty}, {Clean-up}, {Photos online}, {Next event}\n' +
+      '**Tournament:** {Check-in:t}, {Tournament:t}, {Final:t}, {Prizes:t}. **Voting closes:** {Voting closes:R}\n' +
       'Overlapping: **bold *not italic** still*',
       image: SAMPLE_SPOILER_PICTURE,
     }],
@@ -183,7 +193,14 @@ export const EXAMPLES = [
       { id: 't11', label: 'Sign-ups open', mode: 'relative', refId: 't12', offsetMinutes: -14 * 24 * 60, style: 'd' },
       { id: 't12', label: 'Sign-ups close', mode: 'relative', refId: 't1', offsetMinutes: -24 * 60 },
       { id: 't13', label: 'Photos online', mode: 'relative', refId: 't4', offsetMinutes: 3 * 24 * 60, style: 'd' },
-      { id: 't14', label: 'Next event', mode: 'relative', refId: 't1', offsetMinutes: 28 * 24 * 60 }
+      { id: 't14', label: 'Next event', mode: 'relative', refId: 't1', offsetMinutes: 28 * 24 * 60 },
+      // For the groups and for undoing a removal: a second fixed slot in the middle of the first one's times, with slots
+      // that count from it (one of them through another), and a third one on its own.
+      { id: 't15', label: 'Tournament', mode: 'fixed', utc: fromNow(60) },
+      { id: 't16', label: 'Check-in', mode: 'relative', refId: 't15', offsetMinutes: -20, style: 't' },
+      { id: 't17', label: 'Final', mode: 'relative', refId: 't15', offsetMinutes: 75, style: 't' },
+      { id: 't18', label: 'Prizes', mode: 'relative', refId: 't17', offsetMinutes: 30, style: 't' },
+      { id: 't19', label: 'Voting closes', mode: 'fixed', utc: fromNow(2 * 24 * 60) }
     ]
   },
   {

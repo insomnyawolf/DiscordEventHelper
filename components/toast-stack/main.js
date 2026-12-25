@@ -11,7 +11,7 @@ export default class ToastStack extends Component {
    * @param {string} message
    * @param {boolean} [isError] shown in the error colour
    * @param {{ label: string, onClick: () => void } | null} [action]
-   * @returns {void}
+   * @returns {() => void} takes the toast away before its time
    */
   Show(message, isError = false, action = null) {
     const toast = this.DataRef.toast.content.firstElementChild.cloneNode(true);
@@ -19,16 +19,20 @@ export default class ToastStack extends Component {
     toast.classList.toggle('error', isError);
     text.textContent = message;
 
-    const timer = setTimeout(() => toast.remove(), action ? 8000 : 3500);
+    const timer = setTimeout(dismiss, action ? 8000 : 3500);
+    function dismiss() {
+      clearTimeout(timer);
+      toast.remove();
+    }
     if (action) {
       button.hidden = false;
       button.textContent = action.label;
       button.addEventListener('click', () => {
-        clearTimeout(timer);
-        toast.remove();
+        dismiss();
         action.onClick();
       });
     }
     this.append(toast);
+    return dismiss;
   }
 }
