@@ -58,7 +58,11 @@ export function tagPattern(label, styles = STYLE_LETTERS) {
  * @returns {string}
  */
 export function renameSlotTag(text, oldLabel, newLabel) {
-  return text.replace(tagPattern(oldLabel, 'a-zA-Z'), (_, style) => `{${newLabel}${style ? `:${style}` : ''}}`);
+  const anyLetter = 'a-zA-Z';
+  return text.replace(tagPattern(oldLabel, anyLetter), (_, style) => {
+    const suffix = style ? `:${style}` : '';
+    return `{${newLabel}${suffix}}`;
+  });
 }
 
 /**
@@ -68,10 +72,34 @@ export function renameSlotTag(text, oldLabel, newLabel) {
  */
 function tagKind(tag, known) {
   const inner = tag.slice(1, -1);
-  const colon = inner.lastIndexOf(':');
-  const styled = colon > 0 && inner.length - colon === 2
-    && known.has(inner.slice(0, colon)) && STYLE_LETTERS.includes(inner[colon + 1]);
-  return known.has(inner) || styled ? 'ok' : 'bad';
+  if (known.has(inner)) return 'ok';
+  const styled = /^(.+):(.)$/s.exec(inner);
+  if (!styled) return 'bad';
+  const [, label, style] = styled;
+  return known.has(label) && STYLE_LETTERS.includes(style) ? 'ok' : 'bad';
+}
+
+/**
+ * Whether a position is inside a spoiler: an odd number of || come before it (a close enough reading of Discord's rule).
+ * @param {string} text
+ * @param {number} index
+ * @returns {boolean}
+ */
+function isInSpoiler(text, index) {
+  const markerCount = text.slice(0, index).split('||').length - 1;
+  return markerCount % 2 === 1;
+}
+
+/**
+ * @param {Record<string, string | undefined>} groups which part of TEMPLATE_PIECES matched
+ * @param {Set<string>} known the slot labels
+ * @returns {'ok' | 'bad' | 'mention' | 'ref' | 'spoiler-link'}
+ */
+function pieceKind({ tag, mention, link }, known) {
+  if (link) return 'spoiler-link';
+  if (mention) return 'mention';
+  if (tag) return tagKind(tag, known);
+  return 'ref';
 }
 
 /**
@@ -91,14 +119,11 @@ export function splitTemplate(text, labels, { spoilerLinks = false } = {}) {
   const parts = [];
   let last = 0;
   for (const match of text.matchAll(TEMPLATE_PIECES)) {
-    const { tag, mention, link } = match.groups;
-    // Inside a spoiler when an odd number of || come before it (a close enough reading of Discord's rule).
-    const inSpoiler = link && spoilerLinks && (text.slice(0, match.index).split('||').length - 1) % 2 === 1;
-    if (link && !inSpoiler) continue; // stays part of the surrounding text
+    const isMarked = !match.groups.link || (spoilerLinks && isInSpoiler(text, match.index));
+    if (!isMarked) continue; // a plain link stays part of the surrounding text
     if (match.index > last) parts.push({ text: text.slice(last, match.index), kind: 'text' });
     last = match.index + match[0].length;
-    const kind = link ? 'spoiler-link' : mention ? 'mention' : tag ? tagKind(tag, known) : 'ref';
-    parts.push({ text: match[0], kind });
+    parts.push({ text: match[0], kind: pieceKind(match.groups, known) });
   }
   if (last < text.length) parts.push({ text: text.slice(last), kind: 'text' });
   return parts;

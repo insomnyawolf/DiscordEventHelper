@@ -1,11 +1,13 @@
+import { DAY_MINUTES, HOUR_MINUTES } from './time-units.js';
+
 /**
  * Moves an element one place up (delta < 0) or down among its siblings.
  * @param {Element} el
  * @param {number} delta
  */
-export function moveSibling(el, delta) {
-  if (delta < 0) el.previousElementSibling?.before(el);
-  else el.nextElementSibling?.after(el);
+export function moveSibling(element, delta) {
+  if (delta < 0) element.previousElementSibling?.before(element);
+  else element.nextElementSibling?.after(element);
 }
 
 /**
@@ -16,13 +18,14 @@ export function moveSibling(el, delta) {
  * @returns {boolean} whether any changed place
  */
 export function arrangeChildren(parent, children) {
-  let moved = false;
-  children.forEach((child, i) => {
-    if (parent.children[i] === child) return;
-    parent.insertBefore(child, parent.children[i] ?? null);
-    moved = true;
+  let hasMoved = false;
+  children.forEach((child, index) => {
+    const current = parent.children[index];
+    if (current === child) return;
+    parent.insertBefore(child, current ?? null);
+    hasMoved = true;
   });
-  return moved;
+  return hasMoved;
 }
 
 /**
@@ -40,26 +43,29 @@ export function clamp(value, min, max) {
  * @returns {[number, number, number]} the same as days, hours and minutes
  */
 export function splitMinutes(total) {
-  return [Math.floor(total / 1440), Math.floor(total % 1440 / 60), total % 60];
+  const days = Math.floor(total / DAY_MINUTES);
+  const hours = Math.floor((total % DAY_MINUTES) / HOUR_MINUTES);
+  const minutes = total % HOUR_MINUTES;
+  return [days, hours, minutes];
 }
 
 /**
  * Trailing-edge debounce; call .flush() to run a pending call immediately.
- * @param {() => void} fn
- * @param {number} ms
+ * @param {() => void} action
+ * @param {number} delayMs
  * @returns {(() => void) & { flush: () => void }}
  */
-export function debounce(fn, ms) {
+export function debounce(action, delayMs) {
   let timer = null;
   function flush() {
     if (timer === null) return;
     clearTimeout(timer);
     timer = null;
-    fn();
+    action();
   }
   function debounced() {
     clearTimeout(timer);
-    timer = setTimeout(flush, ms);
+    timer = setTimeout(flush, delayMs);
   }
   debounced.flush = flush;
   return debounced;
@@ -73,7 +79,9 @@ export function debounce(fn, ms) {
  */
 export function uniqueName(base, isTaken) {
   let name = base;
-  for (let n = 2; isTaken(name); n++) name = `${base} (${n})`;
+  for (let number = 2; isTaken(name); number++) {
+    name = `${base} (${number})`;
+  }
   return name;
 }
 
@@ -117,9 +125,9 @@ export function hexToInt(hex) {
 
 /**
  * The other way round: a colour as Discord sends it (a number) as `#rrggbb`.
- * @param {number} n
+ * @param {number} color
  * @returns {string}
  */
-export function intToHex(n) {
-  return `#${n.toString(16).padStart(6, '0')}`;
+export function intToHex(color) {
+  return `#${color.toString(16).padStart(6, '0')}`;
 }

@@ -4,6 +4,16 @@ import { LIMITS, UPLOAD_LIMIT, UPLOAD_LIMIT_TEXT } from '../../js/webhook.js';
 import { showToast, pickFiles } from '../../js/ui.js';
 import { hasMention } from '../../js/tags.js';
 
+/**
+ * @param {File} file
+ * @returns {string} why it can't be an embed's picture; '' when it can
+ */
+function pictureProblem(file) {
+  if (!file.type.startsWith('image/')) return `"${file.name}" is not a picture.`;
+  if (file.size > UPLOAD_LIMIT) return `"${file.name}" is too big: webhooks take up to ${UPLOAD_LIMIT_TEXT}.`;
+  return '';
+}
+
 // One embed of the message: title (and its link), colour, text, and a picture from a link or an upload.
 // Announces `embed-change` on every edit, and `embed-move` / `embed-remove` for its list to handle.
 export default class EmbedItem extends Component {
@@ -12,23 +22,23 @@ export default class EmbedItem extends Component {
 
   /** @returns {import('../../js/presets.js').EmbedData} what is saved of this embed */
   get Data() {
-    const dr = this.DataRef;
+    const refs = this.DataRef;
     return {
-      title: dr.titleInput.value,
-      url: dr.urlInput.value.trim(),
-      color: dr.colorInput.value,
-      description: dr.editor.value,
-      image: dr.imageInput.value.trim(),
+      title: refs.titleInput.value,
+      url: refs.urlInput.value.trim(),
+      color: refs.colorInput.value,
+      description: refs.editor.value,
+      image: refs.imageInput.value.trim(),
     };
   }
   set Data({ title, url, color, description, image }) {
-    const dr = this.DataRef;
-    dr.titleInput.value = title || '';
-    dr.urlInput.value = url || '';
-    dr.colorInput.value = color || DEFAULT_COLOR;
-    dr.colorHex.textContent = dr.colorInput.value.toUpperCase();
-    dr.editor.value = description || '';
-    dr.imageInput.value = image || '';
+    const refs = this.DataRef;
+    refs.titleInput.value = title || '';
+    refs.urlInput.value = url || '';
+    refs.colorInput.value = color || DEFAULT_COLOR;
+    refs.colorHex.textContent = refs.colorInput.value.toUpperCase();
+    refs.editor.value = description || '';
+    refs.imageInput.value = image || '';
     this.#showMentionNote();
   }
 
@@ -40,14 +50,14 @@ export default class EmbedItem extends Component {
   /** The uploaded picture (null: none); it wins over the image link while it is set. */
   get File() { return this.#file; }
   set File(file) {
-    const dr = this.DataRef;
+    const refs = this.DataRef;
     this.#file = file;
-    dr.fileName.textContent = file ? file.name : '';
-    dr.fileName.hidden = !file;
-    dr.fileClear.hidden = !file;
-    dr.fileNote.hidden = !file;
-    dr.fileBtn.textContent = file ? '📎 Change' : '📎 Upload picture';
-    dr.imageInput.disabled = Boolean(file);
+    refs.fileName.textContent = file ? file.name : '';
+    refs.fileName.hidden = !file;
+    refs.fileClear.hidden = !file;
+    refs.fileNote.hidden = !file;
+    refs.fileBtn.textContent = file ? '📎 Change' : '📎 Upload picture';
+    refs.imageInput.disabled = Boolean(file);
   }
 
   /** The text box, so tags can be inserted, renamed and highlighted in it. */
@@ -68,39 +78,50 @@ export default class EmbedItem extends Component {
     return Boolean(title.trim() || url || description.trim() || image || this.#file);
   }
 
-  /** Shows how full this embed is (from embedCounts() of the payload that would be sent); null when it is empty and not sent. */
+  /**
+   * Shows how full this embed is (from embedCounts() of the payload that would be sent); null when it is empty and not
+   * sent.
+   */
   set Counts(counts) {
-    const { counts: el } = this.DataRef;
+    const { counts: note } = this.DataRef;
     const { title = 0, description = 0 } = counts ?? {};
-    el.textContent = counts ? `Title ${title} / ${LIMITS.title} | Text ${description} / ${LIMITS.description}` : 'Empty: not sent';
-    el.classList.toggle('over', title > LIMITS.title || description > LIMITS.description);
+    const isOver = title > LIMITS.title || description > LIMITS.description;
+    note.textContent = counts
+      ? `Title ${title} / ${LIMITS.title} | Text ${description} / ${LIMITS.description}`
+      : 'Empty: not sent';
+    note.classList.toggle('over', isOver);
   }
 
   ComponentReady() {
-    const dr = this.DataRef;
+    const refs = this.DataRef;
     const changed = () => this.Emit('embed-change');
-    for (const input of [dr.titleInput, dr.urlInput, dr.editor, dr.imageInput]) input.addEventListener('input', changed);
-    dr.editor.addEventListener('input', () => this.#showMentionNote());
-    dr.colorInput.addEventListener('input', () => {
-      dr.colorHex.textContent = dr.colorInput.value.toUpperCase();
+    for (const input of [refs.titleInput, refs.urlInput, refs.editor, refs.imageInput]) {
+      input.addEventListener('input', changed);
+    }
+    refs.editor.addEventListener('input', () => this.#showMentionNote());
+    refs.colorInput.addEventListener('input', () => {
+      refs.colorHex.textContent = refs.colorInput.value.toUpperCase();
       changed();
     });
 
-    dr.fileBtn.addEventListener('click', async () => {
+    refs.fileBtn.addEventListener('click', async () => {
       const [file] = await pickFiles('image/png,image/jpeg,image/gif,image/webp');
       if (!file) return;
-      if (!file.type.startsWith('image/')) return showToast('That file is not a picture.', true);
-      if (file.size > UPLOAD_LIMIT) return showToast(`The picture is too big: webhooks take up to ${UPLOAD_LIMIT_TEXT}.`, true);
+      const problem = pictureProblem(file);
+      if (problem) {
+        showToast(problem, true);
+        return;
+      }
       this.File = file;
       changed();
     });
-    dr.fileClear.addEventListener('click', () => {
+    refs.fileClear.addEventListener('click', () => {
       this.File = null;
       changed();
     });
 
-    dr.moveUpBtn.addEventListener('click', () => this.Emit('embed-move', { delta: -1 }));
-    dr.moveDownBtn.addEventListener('click', () => this.Emit('embed-move', { delta: 1 }));
-    dr.removeBtn.addEventListener('click', () => this.Emit('embed-remove'));
+    refs.moveUpBtn.addEventListener('click', () => this.Emit('embed-move', { delta: -1 }));
+    refs.moveDownBtn.addEventListener('click', () => this.Emit('embed-move', { delta: 1 }));
+    refs.removeBtn.addEventListener('click', () => this.Emit('embed-remove'));
   }
 }

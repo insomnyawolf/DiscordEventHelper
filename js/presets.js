@@ -1,5 +1,6 @@
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
 import { nowUtc } from './timezone.js';
+import { MINUTE_MS } from './time-units.js';
 
 // The test pictures in res/, as full links built from where this file is served (local server or the live site).
 const SAMPLE_PICTURE = new URL('../res/sample1.jpg', import.meta.url).href;
@@ -10,7 +11,7 @@ const SAMPLE_SPOILER_PICTURE = new URL('../res/sample2.jpg', import.meta.url).hr
  * @returns {string} that long from now, to the minute (ISO UTC)
  */
 function fromNow(minutes) {
-  return new Date(Date.parse(nowUtc()) + minutes * 60 * 1000).toISOString();
+  return new Date(Date.parse(nowUtc()) + minutes * MINUTE_MS).toISOString();
 }
 
 // Starting points offered from the nav bar's Presets menu; choosing one copies it into the user's own presets.
@@ -248,13 +249,23 @@ export const MAX_EMBEDS = 10;
  * @returns {EmbedData[]}
  */
 function cloneEmbeds(embeds) {
-  return (embeds || []).slice(0, MAX_EMBEDS).map(embed => ({
+  const kept = (embeds || []).slice(0, MAX_EMBEDS);
+  return kept.map(embed => ({
     title: embed.title || '',
     url: embed.url || '',
     color: embed.color || DEFAULT_COLOR,
     description: embed.description || '',
     image: embed.image || '',
   }));
+}
+
+/**
+ * @param {any} value
+ * @returns {number} the number it holds, 0 when it is none
+ */
+function finiteOr0(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
 }
 
 /**
@@ -270,7 +281,7 @@ function cloneSlots(slots) {
     style: slot.style || '',
     utc: slot.utc || '',
     refId: (slot.mode === 'relative' && slot.refId) || '', // a fixed slot counts from nothing
-    offsetMinutes: Number.isFinite(Number(slot.offsetMinutes)) ? Number(slot.offsetMinutes) : 0,
+    offsetMinutes: finiteOr0(slot.offsetMinutes),
   }));
 }
 
@@ -303,6 +314,16 @@ export function contentKey(preset) {
 }
 
 /**
+ * What a preset holds, with its slots in an order that doesn't depend on their times.
+ * @param {Preset} preset
+ * @returns {string}
+ */
+function orderlessKey(preset) {
+  const slots = preset.slots.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+  return contentKey({ ...preset, slots });
+}
+
+/**
  * Whether two presets are the same but for when they were changed. The order of the slots doesn't count: it follows
  * from their times.
  * @param {Preset} a
@@ -310,13 +331,15 @@ export function contentKey(preset) {
  * @returns {boolean}
  */
 export function samePreset(a, b) {
-  const key = preset => contentKey({ ...preset, slots: preset.slots.toSorted((x, y) => (x.id < y.id ? -1 : 1)) });
-  return a === b || (a.id === b.id && a.name === b.name && key(a) === key(b));
+  if (a === b) return true;
+  return a.id === b.id && a.name === b.name && orderlessKey(a) === orderlessKey(b);
 }
 
 /** @returns {string} */
 export function newPresetId() {
-  return `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const time = Date.now().toString(36);
+  const random = Math.random().toString(36).slice(2, 6);
+  return `custom-${time}-${random}`;
 }
 
 /**

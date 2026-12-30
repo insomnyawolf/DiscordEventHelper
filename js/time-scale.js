@@ -8,6 +8,8 @@ const EVEN = 15;
 const MAX_GAP = 3.5;
 /** How far past either end a position can point (about 2 years). */
 const MAX_REACH = 11;
+/** How exact a time worked out from a position is, in minutes. */
+const PRECISION = 0.1;
 
 /**
  * @param {number} minutes
@@ -34,25 +36,32 @@ export function timeScale(times) {
   const points = [...new Set(times)].sort((a, b) => a - b);
   const positions = [0];
   for (let i = 1; i < points.length; i++) {
-    positions.push(positions[i - 1] + Math.min(sizeOf(points[i] - points[i - 1]), MAX_GAP));
+    const gap = Math.min(sizeOf(points[i] - points[i - 1]), MAX_GAP);
+    positions.push(positions[i - 1] + gap);
   }
-  const [first, last, size] = [points[0], points.at(-1), positions.at(-1)];
+  const first = points[0];
+  const last = points.at(-1);
+  const size = positions.at(-1);
 
   function toPosition(time) {
     if (time <= first) return -sizeOf(first - time);
     if (time >= last) return size + sizeOf(time - last);
-    const i = points.findIndex(point => point > time);
+    const next = points.findIndex(point => point > time);
+    const previous = next - 1;
     // Inside a gap both of its ends get the detail.
-    const [before, after] = [sizeOf(time - points[i - 1]), sizeOf(points[i] - time)];
-    return positions[i - 1] + (positions[i] - positions[i - 1]) * before / (before + after);
+    const before = sizeOf(time - points[previous]);
+    const after = sizeOf(points[next] - time);
+    const share = before / (before + after);
+    return positions[previous] + (positions[next] - positions[previous]) * share;
   }
 
   function toTime(position) {
     if (position <= 0) return first - minutesOf(-position);
     if (position >= size) return last + minutesOf(position - size);
     // No formula for the inside of a gap: close in on it by halves.
-    let [low, high] = [first, last];
-    while (high - low > 0.1) {
+    let low = first;
+    let high = last;
+    while (high - low > PRECISION) {
       const middle = (low + high) / 2;
       if (toPosition(middle) < position) low = middle;
       else high = middle;

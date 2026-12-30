@@ -11,12 +11,14 @@ const VERSION = 1;
  * @returns {void}
  */
 export function downloadBackup(presets) {
-  const blob = new Blob([JSON.stringify({ app: APP, version: VERSION, presets }, null, 2)], { type: 'application/json' });
+  const json = JSON.stringify({ app: APP, version: VERSION, presets }, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `discord-event-presets-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
+  const today = new Date().toISOString().slice(0, 10);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `discord-event-presets-${today}.json`;
+  link.click();
   URL.revokeObjectURL(url);
 }
 
@@ -26,14 +28,18 @@ export function downloadBackup(presets) {
  * @returns {Promise<{ presets?: object[], problem?: string }>} the presets, or why they can't be read
  */
 export async function readBackup(file) {
-  const notBackup = { problem: 'That file is not a presets backup' };
+  const notBackup = { problem: `"${file.name}" is not a presets backup` };
   let backup;
   try {
     backup = JSON.parse(await file.text());
-  } catch {
+  } catch (error) {
+    console.error(`"${file.name}" is not valid JSON:`, error);
     return notBackup;
   }
   if (backup?.app !== APP) return notBackup;
-  if (backup.version > VERSION) return { problem: "That backup is from a newer version of the page, so it can't be restored here." };
-  return Array.isArray(backup.presets) ? { presets: backup.presets } : notBackup;
+  if (backup.version > VERSION) {
+    return { problem: `"${file.name}" is from a newer version of the page, so it can't be restored here.` };
+  }
+  if (!Array.isArray(backup.presets)) return notBackup;
+  return { presets: backup.presets };
 }

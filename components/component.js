@@ -5,14 +5,14 @@ export default class Component extends HTMLElement {
   static template = null;
 
   /** @type {boolean} the template has been stamped in (it happens once, on first connect) */
-  #Rendered = false;
+  #IsRendered = false;
   /** @type {RefDictionary} the elements marked data-ref in the template, by name */
   #DataRef = {};
 
   /** Render once, on first need (connect, refs access) */
   Render() {
-    if (this.#Rendered) return;
-    this.#Rendered = true;
+    if (this.#IsRendered) return;
+    this.#IsRendered = true;
 
     const template = /** @type {typeof Component} */ (this.constructor).template;
     if (!template) throw new Error(`<${this.localName}> has no template. Was it registered with define()?`);
@@ -43,12 +43,20 @@ export default class Component extends HTMLElement {
   }
 
   #CollectRefs() {
-    for (const el of this.querySelectorAll('[data-ref]')) {
-      let owner = el.parentElement;
+    for (const element of this.querySelectorAll('[data-ref]')) {
+      let owner = element.parentElement;
       while (owner && !owner.localName.includes('-')) owner = owner.parentElement;
-      if (owner === this) this.#DataRef[/** @type {HTMLElement} */(el).dataset.ref] = el;
+      if (owner === this) this.#DataRef[/** @type {HTMLElement} */(element).dataset.ref] = element;
     }
   }
+}
+
+/**
+ * @param {ChildNode} node
+ * @returns {string | null} the slot it asks for (null: the unnamed one)
+ */
+function SlotNameOf(node) {
+  return node instanceof Element ? node.getAttribute('slot') : null;
 }
 
 /**
@@ -61,9 +69,7 @@ export default class Component extends HTMLElement {
 function FillSlots(fragment, children) {
   for (const slot of fragment.querySelectorAll('slot')) {
     const name = slot.getAttribute('name');
-    const matches = children.filter(n =>
-      name ? n.nodeType === 1 && n.getAttribute('slot') === name
-        : !(n.nodeType === 1 && n.hasAttribute('slot')));
+    const matches = children.filter(child => SlotNameOf(child) === name);
     slot.replaceWith(...(matches.length ? matches : slot.childNodes));
   }
 }

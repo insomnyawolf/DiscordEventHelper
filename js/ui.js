@@ -22,8 +22,8 @@ export async function copyText(text, successMessage) {
   try {
     await navigator.clipboard.writeText(await text);
     showToast(successMessage);
-  } catch (err) {
-    showToast(`Copy failed: ${err.message}`, true);
+  } catch (error) {
+    showToast(`Copy failed: ${error.message}`, true);
   }
 }
 

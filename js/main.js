@@ -71,9 +71,11 @@ async function init() {
 
   window.addEventListener('pagehide', save); // an edit still going on
   document.addEventListener('preset-change', sync);
-  document.addEventListener('preview-embed-select', (e) => presetEditor.editEmbed(e.detail.index));
+  document.addEventListener('preview-embed-select', (event) => presetEditor.editEmbed(event.detail.index));
   // Discord answered with the webhook's own name and picture, or another tab changed the list.
-  for (const type of ['webhook-row-identity', 'webhooks-remote']) document.addEventListener(type, showWebhooks);
+  for (const type of ['webhook-row-identity', 'webhooks-remote']) {
+    document.addEventListener(type, showWebhooks);
+  }
 
   setupPresetActions({ library, presetPicker, saveModal, history });
   setupWebhookActions({ webhookInput, getState: getCurrentState });

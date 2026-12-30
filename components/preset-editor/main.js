@@ -10,17 +10,24 @@ import { convertRawTimestamps, hasRawTimestamps } from '../../js/timestamps.js';
 export default class PresetEditor extends Component {
   ComponentReady() {
     const { slots, message } = this.DataRef;
-    for (const type of ['slots-change', 'template-change']) this.addEventListener(type, () => this.#changed());
+    for (const type of ['slots-change', 'template-change']) {
+      this.addEventListener(type, () => this.#changed());
+    }
 
     // What the slots ask of the message. A rename announces no change: the slot's `slots-change` comes right after.
-    slots.addEventListener('slot-label-change', (e) => message.renameTag(e.detail.oldLabel, e.detail.newLabel));
-    slots.addEventListener('insert-tag', (e) => message.insertTag(e.detail.tag));
+    slots.addEventListener('slot-label-change', (event) => {
+      const { oldLabel, newLabel } = event.detail;
+      message.renameTag(oldLabel, newLabel);
+    });
+    slots.addEventListener('insert-tag', (event) => message.insertTag(event.detail.tag));
     message.addEventListener('convert-timestamps-request', () => this.#convertTimestamps());
 
     // Already removed by the list it was in.
-    slots.addEventListener('slot-remove', (e) => this.#offerUndo(`Removed "${e.target.Label}"`));
-    message.addEventListener('embed-remove', (e) => {
-      if (e.target.HasContent) this.#offerUndo(`Removed the embed "${e.target.Data.title.trim() || 'Untitled'}"`);
+    slots.addEventListener('slot-remove', event => this.#offerUndo(`Removed "${event.target.Label}"`));
+    message.addEventListener('embed-remove', (event) => {
+      if (!event.target.HasContent) return;
+      const title = event.target.Data.title.trim() || 'Untitled';
+      this.#offerUndo(`Removed the embed "${title}"`);
     });
   }
 
@@ -52,12 +59,18 @@ export default class PresetEditor extends Component {
     this.#refreshMessage();
   }
 
-  /** @param {ReturnType<typeof import('../../js/webhook.js').buildWebhookPayload>} payload what would be sent, for the message to show its limits and warnings */
+  /**
+   * @param {ReturnType<typeof import('../../js/webhook.js').buildWebhookPayload>} payload what would be sent, for the
+   *   message to show its limits and warnings
+   */
   showLimits(payload) {
     this.DataRef.message.showLimits(payload);
   }
 
-  /** Opens an embed to edit it. @param {number} index in list order */
+  /**
+   * Opens an embed to edit it.
+   * @param {number} index in list order
+   */
   editEmbed(index) {
     this.DataRef.message.SelectEmbed(index, { focus: true });
   }

@@ -15,8 +15,8 @@ function hideUntilDefined(name) {
   const selector = `${name}:not(:defined)`;
   pending.insertRule(`${selector} { visibility: hidden; }`);
   return () => {
-    const i = [...pending.cssRules].findIndex(r => r.selectorText === selector);
-    if (i !== -1) pending.deleteRule(i);
+    const index = [...pending.cssRules].findIndex(rule => rule.selectorText === selector);
+    if (index !== -1) pending.deleteRule(index);
   };
 }
 
@@ -26,8 +26,9 @@ function hideUntilDefined(name) {
  * @param {URL} url
  * @returns {Promise<string | null>}
  */
-function text(url) {
-  return fetch(url).then(r => (r.ok ? r.text() : null));
+async function text(url) {
+  const response = await fetch(url);
+  return response.ok ? response.text() : null;
 }
 
 /**
@@ -36,7 +37,8 @@ function text(url) {
  * @returns {Promise<boolean>}
  */
 async function exists(url) {
-  return (await fetch(url, { method: 'HEAD' })).ok;
+  const response = await fetch(url, { method: 'HEAD' });
+  return response.ok;
 }
 
 /**
@@ -59,12 +61,12 @@ async function loadStyle(url) {
  */
 async function loadClass(url) {
   try {
-    const m = await import(url.href);
-    const Base = m.default ?? Object.values(m).find(v => typeof v === 'function');
+    const module = await import(url.href);
+    const Base = module.default ?? Object.values(module).find(value => typeof value === 'function');
     if (!Base) throw new Error('main.js must export a class');
     return Base;
-  } catch (err) {
-    if (await exists(url)) throw err;   // real bug in main.js -> report it
+  } catch (error) {
+    if (await exists(url)) throw error;   // real bug in main.js -> report it
     return HTMLElement;                 // no main.js -> plain component
   }
 }
@@ -78,7 +80,8 @@ async function loadClass(url) {
  * @returns {Promise<void>}
  */
 export async function load(names) {
-  (await Promise.all(names.map(prepare))).forEach(register);
+  const jobs = await Promise.all(names.map(prepare));
+  jobs.forEach(register);
 }
 
 /**
@@ -89,6 +92,8 @@ export async function load(names) {
  * @property {() => void} unhide
  */
 
+const TAG_NAME = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/;
+
 /**
  * Fetches one component's files and checks them. A failure is reported in the console.
  * @param {string} name the folder (and tag) name
@@ -97,19 +102,18 @@ export async function load(names) {
 async function prepare(name) {
   const unhide = hideUntilDefined(name);
   try {
-    if (!/^[a-z][a-z0-9._]*-[a-z0-9._-]*$/.test(name)) {
+    if (!TAG_NAME.test(name)) {
       throw new Error(`"${name}" is not a valid tag name: use lowercase kebab-case`);
     }
-    const dir = new URL(`${name}/`, root);
+    const folder = new URL(`${name}/`, root);
 
     const [html, Base] = await Promise.all([
-      text(new URL('main.html', dir)).then(h => {
-        if (h === null) throw new Error('missing main.html');
-        return h;
-      }),
-      loadClass(new URL('main.js', dir)),
-      loadStyle(new URL('main.css', dir)),
+      text(new URL('main.html', folder)),
+      loadClass(new URL('main.js', folder)),
+      loadStyle(new URL('main.css', folder)),
     ]);
+
+    if (html === null) throw new Error('missing main.html');
 
     const template = document.createElement('template');
     template.innerHTML = html;
@@ -120,8 +124,8 @@ async function prepare(name) {
       throw new Error('main.js must export a class that extends Component');
     }
     return { name, Class, template, unhide };
-  } catch (err) {
-    console.error(`[components] ${name} failed:`, err);
+  } catch (error) {
+    console.error(`[components] ${name} failed:`, error);
     unhide();
     return null;
   }
@@ -137,8 +141,8 @@ function register(job) {
   try {
     job.Class.template = job.template;
     customElements.define(job.name, job.Class);
-  } catch (err) {
-    console.error(`[components] ${job.name} failed:`, err);
+  } catch (error) {
+    console.error(`[components] ${job.name} failed:`, error);
   } finally {
     job.unhide();
   }

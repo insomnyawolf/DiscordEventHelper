@@ -3,11 +3,13 @@ import Modal from '../modal.js';
 export default class SaveTemplateModal extends Modal {
   ComponentReady() {
     super.ComponentReady();
-    const dr = this.DataRef;
-    dr.cancelBtn.addEventListener('click', () => this.dismiss());
-    dr.confirmBtn.addEventListener('click', () => this.#submit());
+    const refs = this.DataRef;
+    refs.cancelBtn.addEventListener('click', () => this.dismiss());
+    refs.confirmBtn.addEventListener('click', () => this.#submit());
     // Escape is handled by Modal.
-    dr.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.#submit(); });
+    refs.input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') this.#submit();
+    });
   }
 
   /**
@@ -17,12 +19,12 @@ export default class SaveTemplateModal extends Modal {
    */
   open(initialName, { title, hint = '', confirm }) {
     return this.ask(() => {
-      const dr = this.DataRef;
-      dr.title.textContent = title;
-      dr.hint.textContent = hint;
-      dr.hint.hidden = !hint;
-      dr.confirmBtn.textContent = confirm;
-      dr.input.value = initialName;
+      const refs = this.DataRef;
+      refs.title.textContent = title;
+      refs.hint.textContent = hint;
+      refs.hint.hidden = !hint;
+      refs.confirmBtn.textContent = confirm;
+      refs.input.value = initialName;
     });
   }
 

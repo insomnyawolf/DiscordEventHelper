@@ -14,19 +14,35 @@ function fillTags(state, template) {
   let text = template;
   for (const slot of state.slots) {
     if (!slot.label) continue;
-    text = text.replace(tagPattern(slot.label), (_, styleCode) =>
-      formatDiscordTag(slot, styleCode || slot.style || state.globalFormat));
+    const defaultStyle = slot.style || state.globalFormat;
+    text = text.replace(tagPattern(slot.label), (_, style) => formatDiscordTag(slot, style || defaultStyle));
   }
   return text;
 }
 
+const KILOBYTE = 1024;
+const MEGABYTE = 1024 * KILOBYTE;
+
+/**
+ * @param {number} bytes
+ * @returns {string} e.g. "1.2 MB" or "340 KB"
+ */
+export function formatSize(bytes) {
+  if (bytes >= MEGABYTE) return `${(bytes / MEGABYTE).toFixed(1)} MB`;
+  const kilobytes = Math.max(1, Math.round(bytes / KILOBYTE));
+  return `${kilobytes} KB`;
+}
+
 /** The biggest file a webhook accepts (on a server without boosts). */
-export const UPLOAD_LIMIT = 10 * 1024 * 1024;
+export const UPLOAD_LIMIT = 10 * MEGABYTE;
 /** The upload limit as people read it, e.g. "10 MB". */
-export const UPLOAD_LIMIT_TEXT = `${UPLOAD_LIMIT / 1024 / 1024} MB`;
+export const UPLOAD_LIMIT_TEXT = `${UPLOAD_LIMIT / MEGABYTE} MB`;
 
 /** The most files one message can carry, embed pictures included. */
 export const MAX_FILES = 10;
+
+/** What Discord goes by to blur an attached file: its name starts with this. */
+export const SPOILER_PREFIX = 'SPOILER_';
 
 /**
  * The name a file attached to the message is sent under: its own, made safe for `attachment://` and
@@ -39,9 +55,11 @@ export const MAX_FILES = 10;
 function attachmentName(file, spoiler, used) {
   const safe = file.name.replace(/[^\w.-]+/g, '_') || 'file';
   let name = safe;
-  for (let n = 2; used.has(name); n++) name = `${n}_${safe}`;
+  for (let number = 2; used.has(name); number++) {
+    name = `${number}_${safe}`;
+  }
   used.add(name);
-  return `${spoiler ? 'SPOILER_' : ''}${name}`;
+  return spoiler ? SPOILER_PREFIX + name : name;
 }
 
 /**
@@ -51,8 +69,9 @@ function attachmentName(file, spoiler, used) {
  * @returns {string} e.g. 'embed-image-1.jpg'
  */
 function uploadName(file, index) {
-  const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-  return `embed-image-${index + 1}.${ext}`;
+  const subtype = file.type.split('/')[1] || 'png';
+  const extension = subtype.replace('jpeg', 'jpg');
+  return `embed-image-${index + 1}.${extension}`;
 }
 
 /** Discord's text limits: the message, each embed's title and text, and everything in all the embeds together. */
@@ -67,8 +86,22 @@ export const FLAGS = { SUPPRESS_EMBEDS: 1 << 2, SUPPRESS_NOTIFICATIONS: 1 << 12 
  * @returns {{ embeds: { title: number, description: number }[], total: number }} per embed, and all of them together
  */
 export function embedCounts({ embeds = [] }) {
-  const counts = embeds.map(e => ({ title: e.title?.length ?? 0, description: e.description?.length ?? 0 }));
-  return { embeds: counts, total: counts.reduce((sum, c) => sum + c.title + c.description, 0) };
+  const counts = embeds.map(({ title = '', description = '' }) => ({
+    title: title.length,
+    description: description.length,
+  }));
+  const total = counts.reduce((sum, { title, description }) => sum + title + description, 0);
+  return { embeds: counts, total };
+}
+
+/**
+ * @param {string} part what is counted, e.g. 'The message'
+ * @param {number} length
+ * @param {number} limit
+ * @returns {string} the sentence that says it is too long; '' when it fits
+ */
+function lengthProblem(part, length, limit) {
+  return length > limit ? `${part} is ${length} characters (Discord's limit is ${limit}).` : '';
 }
 
 /**
@@ -77,16 +110,23 @@ export function embedCounts({ embeds = [] }) {
  * @returns {string}
  */
 export function limitProblem(payload) {
-  const { content, embeds = [], files = [], sources } = payload;
-  if (files.length > MAX_FILES) return `The message has ${files.length} files (Discord's limit is ${MAX_FILES}, embed pictures included).`;
-  if (content.length > LIMITS.content) return `The message is ${content.length} characters (Discord's limit is ${LIMITS.content}).`;
-  const { embeds: counts, total } = embedCounts(payload);
-  const name = (i) => (embeds.length > 1 ? `Embed ${sources[i] + 1}'s` : 'The embed');
-  for (const [i, { title, description }] of counts.entries()) {
-    if (title > LIMITS.title) return `${name(i)} title is ${title} characters (Discord's limit is ${LIMITS.title}).`;
-    if (description > LIMITS.description) return `${name(i)} text is ${description} characters (Discord's limit is ${LIMITS.description}).`;
+  const { content, files = [], sources = [] } = payload;
+  if (files.length > MAX_FILES) {
+    return `The message has ${files.length} files (Discord's limit is ${MAX_FILES}, embed pictures included).`;
   }
-  if (total > LIMITS.embed) return `The embeds are ${total} characters in total (Discord's limit is ${LIMITS.embed}).`;
+  const contentProblem = lengthProblem('The message', content.length, LIMITS.content);
+  if (contentProblem) return contentProblem;
+
+  const { embeds, total } = embedCounts(payload);
+  for (const [index, { title, description }] of embeds.entries()) {
+    const owner = embeds.length > 1 ? `Embed ${sources[index] + 1}'s` : 'The embed';
+    const embedProblem = lengthProblem(`${owner} title`, title, LIMITS.title)
+      || lengthProblem(`${owner} text`, description, LIMITS.description);
+    if (embedProblem) return embedProblem;
+  }
+  if (total > LIMITS.embed) {
+    return `The embeds are ${total} characters in total (Discord's limit is ${LIMITS.embed}).`;
+  }
   return '';
 }
 
@@ -125,7 +165,52 @@ const PICTURE_COLOR = 0x4e5058;
  * @returns {string[]}
  */
 function pictureUrls(images) {
-  return [...new Set(images.map(image => image.url))];
+  const urls = images.map(image => image.url);
+  return [...new Set(urls)];
+}
+
+/**
+ * The embeds that have something in them, with the pictures uploaded for them.
+ * @param {Parameters<typeof buildWebhookPayload>[0]} state
+ * @returns {{ embeds: object[], files: { name: string, file: File }[], sources: number[] }} sources: which of
+ *   `state.embeds` each one is
+ */
+function buildEmbeds(state) {
+  const embeds = [];
+  const files = [];
+  const sources = [];
+  state.embeds.forEach((data, index) => {
+    const upload = data.file ? { name: uploadName(data.file, index), file: data.file } : null;
+    const embed = buildEmbed(state, data, upload);
+    if (!embed) return;
+    embeds.push(embed);
+    sources.push(index);
+    if (upload) files.push(upload);
+  });
+  return { embeds, files, sources };
+}
+
+/**
+ * Discord doesn't preview picture links in a message that has embeds: an embed for each, while there is room.
+ * @param {string} content the message, tags filled in
+ * @param {number} embedCount how many embeds it has already
+ * @returns {object[]}
+ */
+function buildPictureEmbeds(content, embedCount) {
+  const { images } = renderDiscordMarkdown(content);
+  const shownUrls = pictureUrls(images).slice(0, MAX_EMBEDS - embedCount);
+  return shownUrls.map(url => ({ color: PICTURE_COLOR, image: { url } }));
+}
+
+/**
+ * @param {import('./presets.js').PresetContent} state
+ * @returns {number} the message's FLAGS, combined
+ */
+function messageFlags({ silent, hidePreviews }) {
+  let flags = 0;
+  if (silent) flags |= FLAGS.SUPPRESS_NOTIFICATIONS;
+  if (hidePreviews) flags |= FLAGS.SUPPRESS_EMBEDS;
+  return flags;
 }
 
 /**
@@ -133,40 +218,30 @@ function pictureUrls(images) {
  * something in them, the message flags and who may be pinged.
  * An embed's uploaded picture (its `file`) travels in `files` and the embed points at it. `sources` says
  * which of `state.embeds` each sent embed is (empty ones are skipped); like `files`, it is not posted as JSON.
- * Discord doesn't preview picture links in a message that has embeds, so each gets an embed of its own (PICTURE in
- * `sources`), before the others and only while there is room.
+ * The embeds made for picture links in the message (PICTURE in `sources`) go before the others.
  * Files attached to the message (`state.attachments`) go in `files` too, marked `attached`.
- * @param {import('./presets.js').PresetContent & { embeds: (import('./presets.js').EmbedData & { file?: File | null })[],
+ * @param {import('./presets.js').PresetContent & {
+ *   embeds: (import('./presets.js').EmbedData & { file?: File | null })[],
  *   attachments: { file: File, spoiler: boolean }[] }} state
- * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File, attached?: boolean }[], sources?: number[],
- *   flags?: number, allowed_mentions?: { parse: import('./presets.js').PingKind[] } }}
+ * @returns {{ content: string, embeds?: object[], files?: { name: string, file: File, attached?: boolean }[],
+ *   sources?: number[], flags?: number, allowed_mentions?: { parse: import('./presets.js').PingKind[] } }}
  */
 export function buildWebhookPayload(state) {
   const payload = { content: fillTags(state, state.template) };
-  const embeds = [];
-  const files = [];
-  const sources = [];
-  state.embeds.forEach((data, i) => {
-    const upload = data.file ? { name: uploadName(data.file, i), file: data.file } : null;
-    const embed = buildEmbed(state, data, upload);
-    if (!embed) return;
-    embeds.push(embed);
-    sources.push(i);
-    if (upload) files.push(upload);
-  });
+  const { embeds, files, sources } = buildEmbeds(state);
   if (embeds.length) {
-    const pictures = state.hidePreviews ? [] : pictureUrls(renderDiscordMarkdown(payload.content).images).slice(0, MAX_EMBEDS - embeds.length);
-    payload.embeds = [...pictures.map(url => ({ color: PICTURE_COLOR, image: { url } })), ...embeds];
+    const pictures = state.hidePreviews ? [] : buildPictureEmbeds(payload.content, embeds.length);
+    payload.embeds = [...pictures, ...embeds];
     payload.sources = [...pictures.map(() => PICTURE), ...sources];
   }
   // Files attached to the message itself: Discord shows those no embed points at under the text.
-  const used = new Set(files.map(f => f.name));
+  const usedNames = new Set(files.map(file => file.name));
   for (const { file, spoiler } of state.attachments) {
-    files.push({ name: attachmentName(file, spoiler, used), file, attached: true });
+    files.push({ name: attachmentName(file, spoiler, usedNames), file, attached: true });
   }
   if (files.length) payload.files = files;
 
-  const flags = (state.silent ? FLAGS.SUPPRESS_NOTIFICATIONS : 0) | (state.hidePreviews ? FLAGS.SUPPRESS_EMBEDS : 0);
+  const flags = messageFlags(state);
   if (flags) payload.flags = flags;
   // Left out when everything may ping: that is Discord's default anyway.
   if (state.pings.length < PING_KINDS.length) payload.allowed_mentions = { parse: state.pings };
@@ -181,6 +256,9 @@ export function buildWebhookPayload(state) {
  * @property {string} [avatarUrl] avatar image override, http(s) only (empty: the webhook's own)
  */
 
+/** The longest display name a post can have; Discord refuses a longer one. */
+const MAX_USERNAME = 80;
+
 /**
  * The payload as one target should receive it: the shared message plus its own name and avatar.
  * @param {object} payload
@@ -189,9 +267,27 @@ export function buildWebhookPayload(state) {
  */
 function payloadFor(payload, { username, avatarUrl }) {
   const body = { ...payload };
-  if (username) body.username = username.slice(0, 80);
+  if (username) body.username = username.slice(0, MAX_USERNAME);
   if (isHttpUrl(avatarUrl)) body.avatar_url = avatarUrl;
   return body;
+}
+
+/**
+ * The request that posts a message: plain JSON or, with files, a form with that JSON in `payload_json` and each file
+ * next to it.
+ * @param {object} json the message as Discord takes it
+ * @param {{ name: string, file: File }[]} files
+ * @returns {RequestInit}
+ */
+function postRequest(json, files) {
+  if (!files.length) {
+    return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(json) };
+  }
+  const attachments = files.map(({ name }, id) => ({ id, filename: name }));
+  const form = new FormData();
+  form.append('payload_json', JSON.stringify({ ...json, attachments }));
+  files.forEach(({ name, file }, index) => form.append(`files[${index}]`, file, name));
+  return { method: 'POST', body: form };
 }
 
 /**
@@ -201,42 +297,36 @@ function payloadFor(payload, { username, avatarUrl }) {
  * @param {{ name: string, file: File }[]} [payload.files]
  * @returns {Promise<void>}
  */
-async function postWebhookPayload(webhookUrl, { files, sources, ...json }) {
-  // With files the post is a form: the JSON goes in `payload_json`, each file next to it.
-  let body = JSON.stringify(json);
-  let headers = { 'Content-Type': 'application/json' };
-  if (files?.length) {
-    body = new FormData();
-    body.append('payload_json', JSON.stringify({ ...json, attachments: files.map((f, id) => ({ id, filename: f.name })) }));
-    files.forEach((f, i) => body.append(`files[${i}]`, f.file, f.name));
-    headers = {};
-  }
-  let res;
+async function postWebhookPayload(webhookUrl, { files = [], sources, ...json }) {
+  const request = postRequest(json, files);
+  let response;
   try {
-    res = await fetch(webhookUrl, { method: 'POST', headers, body });
-  } catch {
-    throw new Error('Could not reach Discord: check your connection and the webhook URL.');
+    response = await fetch(webhookUrl, request);
+  } catch (error) {
+    throw new Error('Could not reach Discord: check your connection and the webhook URL.', { cause: error });
   }
-  if (!res.ok) throw new Error(await failureText(res));
+  if (!response.ok) throw new Error(await failureText(response));
 }
 
 /**
  * Why Discord refused a post, in words (Discord's reply carries the details as JSON).
- * @param {Response} res a reply that is not ok
+ * @param {Response} response a reply that is not ok
  * @returns {Promise<string>}
  */
-async function failureText(res) {
-  const data = await res.json().catch(() => ({}));
-  switch (res.status) {
-    case 400: return `Discord refused the message${data.message ? `: ${data.message}` : '.'}`;
+async function failureText(response) {
+  const { status } = response;
+  // Not every refusal comes with JSON (a proxy answers with a page): the status alone says enough then.
+  const details = await response.json().catch(() => ({}));
+  switch (status) {
+    case 400: return `Discord refused the message${details.message ? `: ${details.message}` : '.'}`;
     case 401:
     case 403: return 'The webhook URL is wrong (its token does not match).';
     case 404: return 'This webhook no longer exists (it was deleted, or the URL is wrong).';
     case 413: return 'The uploaded picture is too big for this server.';
-    case 429: return `Too many posts at once: wait ${Math.ceil(data.retry_after ?? 1)} s and retry.`;
-    default: return res.status >= 500
-      ? `Discord is having problems (error ${res.status}): try again later.`
-      : `Discord answered with error ${res.status}.`;
+    case 429: return `Too many posts at once: wait ${Math.ceil(details.retry_after ?? 1)} s and retry.`;
+    default: return status >= 500
+      ? `Discord is having problems (error ${status}): try again later.`
+      : `Discord answered with error ${status}.`;
   }
 }
 
@@ -248,11 +338,13 @@ async function failureText(res) {
  * @returns {Promise<(Error | null)[]>}
  */
 export async function postToTargets(targets, payload) {
-  const results = await Promise.allSettled(targets.map(t => postWebhookPayload(t.url, payloadFor(payload, t))));
-  return results.map(r => (r.status === 'fulfilled' ? null : r.reason));
+  const posts = targets.map(target => postWebhookPayload(target.url, payloadFor(payload, target)));
+  const results = await Promise.allSettled(posts);
+  return results.map(result => (result.status === 'fulfilled' ? null : result.reason));
 }
 
-// Mentions that notify someone, by the `allowed_mentions` kind that lets them: the same patterns the preview and the editor use.
+// Mentions that notify someone, by the `allowed_mentions` kind that lets them: the same patterns the preview and the
+// editor use.
 const PINGS = { everyone: DISCORD_SYNTAX.everyone, roles: DISCORD_SYNTAX.role, users: DISCORD_SYNTAX.user };
 
 /**
@@ -264,7 +356,8 @@ const PINGS = { everyone: DISCORD_SYNTAX.everyone, roles: DISCORD_SYNTAX.role, u
 export function findPings({ content = '', allowed_mentions: allowed }) {
   const kinds = PING_KINDS.filter(kind => !allowed || allowed.parse.includes(kind));
   if (!kinds.length) return [];
-  const pattern = new RegExp(kinds.map(kind => PINGS[kind]).join('|'), 'g');
+  const sources = kinds.map(kind => PINGS[kind]);
+  const pattern = new RegExp(sources.join('|'), 'g');
   return [...new Set(content.match(pattern) ?? [])];
 }
 
@@ -279,14 +372,21 @@ export function messageWarnings(payload) {
   const warnings = [];
   const pings = findPings(payload);
   if (pings.length) {
-    const silently = payload.flags & FLAGS.SUPPRESS_NOTIFICATIONS ? ' (silently: no push or desktop notification)' : '';
+    const isSilent = payload.flags & FLAGS.SUPPRESS_NOTIFICATIONS;
+    const silently = isSilent ? ' (silently: no push or desktop notification)' : '';
     warnings.push(`This message will mention: ${pings.join(', ')}${silently}.`);
   }
   if (payload.embeds?.length && !(payload.flags & FLAGS.SUPPRESS_EMBEDS)) {
     const { images, spoilerLink } = renderDiscordMarkdown(payload.content);
-    if (spoilerLink) warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
-    const left = pictureUrls(images).length - payload.sources.filter(source => source === PICTURE).length;
-    if (left) warnings.push(`${left} picture link(s) in the message won't show as pictures: with embeds, each one takes an embed, and Discord allows ${MAX_EMBEDS}.`);
+    if (spoilerLink) {
+      warnings.push('A link in the message is inside a spoiler, so Discord hides every embed behind a spoiler too.');
+    }
+    const shownCount = payload.sources.filter(source => source === PICTURE).length;
+    const leftOut = pictureUrls(images).length - shownCount;
+    if (leftOut) {
+      warnings.push(`${leftOut} picture link(s) in the message won't show as pictures: with embeds, each one takes `
+        + `an embed, and Discord allows ${MAX_EMBEDS}.`);
+    }
   }
   return warnings;
 }

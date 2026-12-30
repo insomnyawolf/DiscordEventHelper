@@ -1,19 +1,21 @@
+import { SECOND_MS, MINUTE_MS } from './time-units.js';
+
 // The time zone dates are typed in. Everything stored and sent is UTC; this zone only decides how
 // the date fields read and show it. It starts as the browser's own zone and is not remembered.
 
 /** The browser's own time zone, e.g. "Europe/Madrid". */
 export const LOCAL_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-let current = LOCAL_ZONE;
+let currentZone = LOCAL_ZONE;
 
 /** @returns {string} the zone dates are currently typed in */
 export function getZone() {
-  return current;
+  return currentZone;
 }
 
 /** @returns {boolean} true when dates are typed in the browser's own zone */
 export function isLocalZone() {
-  return current === LOCAL_ZONE;
+  return currentZone === LOCAL_ZONE;
 }
 
 /**
@@ -21,7 +23,7 @@ export function isLocalZone() {
  * @returns {void}
  */
 export function setZone(zone) {
-  current = zone;
+  currentZone = zone;
 }
 
 /** @returns {string[]} every zone the browser knows, the browser's own first, UTC included */
@@ -30,7 +32,27 @@ export function listZones() {
   return [...new Set([LOCAL_ZONE, 'UTC', ...all])];
 }
 
-const clocks = new Map();
+const clockFormatters = new Map(); // one formatter per zone, built on first use
+
+/**
+ * @param {string} zone an IANA time zone
+ * @returns {Intl.DateTimeFormat} formats an instant as the numbers on the clock and calendar of that zone
+ */
+function clockFormatter(zone) {
+  if (!clockFormatters.has(zone)) {
+    clockFormatters.set(zone, new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }));
+  }
+  return clockFormatters.get(zone);
+}
 
 /**
  * The wall clock of `zone` at `ms`, read as if it were UTC (so the difference to `ms` is the zone's offset).
@@ -39,16 +61,10 @@ const clocks = new Map();
  * @returns {number} milliseconds since the epoch, whole seconds
  */
 function wallClockAsUtc(ms, zone) {
-  let fmt = clocks.get(zone);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: zone, hourCycle: 'h23',
-      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
-    });
-    clocks.set(zone, fmt);
-  }
-  const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map(({ type, value }) => [type, Number(value)]));
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  const parts = clockFormatter(zone).formatToParts(new Date(ms));
+  const numbers = Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+  const { year, month, day, hour, minute, second } = numbers;
+  return Date.UTC(year, month - 1, day, hour, minute, second);
 }
 
 /**
@@ -58,8 +74,12 @@ function wallClockAsUtc(ms, zone) {
  * @returns {number} the offset in milliseconds (negative west of Greenwich)
  */
 function offsetAt(ms, zone) {
-  return wallClockAsUtc(ms, zone) - Math.floor(ms / 1000) * 1000;
+  const wholeSeconds = Math.floor(ms / SECOND_MS) * SECOND_MS;
+  return wallClockAsUtc(ms, zone) - wholeSeconds;
 }
+
+/** How much of an ISO string a `datetime-local` field takes: "YYYY-MM-DDTHH:mm". */
+const INPUT_LENGTH = 16;
 
 /**
  * An instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") on the wall clock of `zone`.
@@ -67,10 +87,10 @@ function offsetAt(ms, zone) {
  * @param {string} [zone] an IANA time zone (the one in use, unless given)
  * @returns {string} empty when `utc` is empty or invalid
  */
-export function utcToInput(utc, zone = current) {
+export function utcToInput(utc, zone = currentZone) {
   const ms = Date.parse(utc);
   if (Number.isNaN(ms)) return '';
-  return new Date(wallClockAsUtc(ms, zone)).toISOString().slice(0, 16);
+  return new Date(wallClockAsUtc(ms, zone)).toISOString().slice(0, INPUT_LENGTH);
 }
 
 /**
@@ -80,11 +100,13 @@ export function utcToInput(utc, zone = current) {
  * @returns {string} ISO UTC string, empty when `input` is empty or invalid
  */
 export function inputToUtc(input) {
-  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(input || '');
-  if (!m) return '';
-  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  const guess = wall - offsetAt(wall, current);
-  return new Date(wall - offsetAt(guess, current)).toISOString();
+  const match = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(input || '');
+  if (!match) return '';
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  const wallClock = Date.UTC(year, month - 1, day, hour, minute);
+  // The offset depends on the instant, which is what we are after: a first guess gets near enough to know it.
+  const guess = wallClock - offsetAt(wallClock, currentZone);
+  return new Date(wallClock - offsetAt(guess, currentZone)).toISOString();
 }
 
 /**
@@ -93,12 +115,22 @@ export function inputToUtc(input) {
  */
 export function utcToUnix(utc) {
   const ms = Date.parse(utc);
-  return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+  return Number.isNaN(ms) ? null : Math.floor(ms / SECOND_MS);
+}
+
+/**
+ * The other way round.
+ * @param {number} seconds Unix seconds
+ * @returns {string} ISO UTC string
+ */
+export function unixToUtc(seconds) {
+  return new Date(seconds * SECOND_MS).toISOString();
 }
 
 /** @returns {string} the current minute, as an ISO UTC string */
 export function nowUtc() {
-  return new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+  const minutes = Math.floor(Date.now() / MINUTE_MS);
+  return new Date(minutes * MINUTE_MS).toISOString();
 }
 
 // Where each abbreviation is the usual one: EST/PST in the US, CET/CEST and BST in Europe, AEST in
@@ -128,40 +160,56 @@ const COMMON_ABBREVIATIONS = {
 };
 
 /**
- * The zone-name part ("CET", "GMT+9"...) of a date formatted with `fmt`.
- * @param {Intl.DateTimeFormat} fmt a formatter that includes timeZoneName
+ * The zone-name part ("CET", "GMT+9"...) of a date formatted with `formatter`.
+ * @param {Intl.DateTimeFormat} formatter a formatter that includes timeZoneName
  * @param {Date} date
  * @returns {string} '' when there is none
  */
-function partOf(fmt, date) {
-  return fmt.formatToParts(date).find(p => p.type === 'timeZoneName')?.value ?? '';
+function zoneNameIn(formatter, date) {
+  const parts = formatter.formatToParts(date);
+  return parts.find(part => part.type === 'timeZoneName')?.value ?? '';
+}
+
+/** A zone without a name of its own: "GMT+9". */
+const NAMELESS_ZONE = /^(GMT|UTC)[+\u2212-]/;
+
+/**
+ * @param {string} zone
+ * @returns {string[]} its abbreviations in both seasons (EST, EDT, CET, CEST...), lower case
+ */
+function abbreviationsOf(zone) {
+  const abbreviations = new Set();
+  for (const locale of ABBREVIATION_LOCALES) {
+    const formatter = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' });
+    for (const date of [WINTER, SUMMER]) {
+      const name = zoneNameIn(formatter, date);
+      if (name && !NAMELESS_ZONE.test(name)) abbreviations.add(name.toLowerCase());
+    }
+  }
+  for (const abbreviation of COMMON_ABBREVIATIONS[zone] ?? []) abbreviations.add(abbreviation);
+  return [...abbreviations];
 }
 
 /**
- * What a zone can be found by besides its name: its abbreviations in both seasons (EST, EDT, CET,
- * CEST...), its current name when the browser lists an old one, and its UTC offsets in both seasons
- * ("+1", "+2", "+5:30", "-6"). Also the offset it has right now, as shown ("GMT+9").
+ * What a zone can be found by besides its name: its abbreviations, its current name when the browser lists an old one,
+ * and its UTC offsets in both seasons ("+1", "+2", "+5:30", "-6"). Also the offset it has right now, as shown ("GMT+9").
  * @param {string} zone
  * @returns {{ abbreviations: string[], alias: string, offsets: string[], offset: string }} all but
  *   `offset` lower case
  */
 export function zoneTags(zone) {
-  const abbreviations = new Set();
-  for (const locale of ABBREVIATION_LOCALES) {
-    const fmt = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' });
-    for (const date of [WINTER, SUMMER]) {
-      const name = partOf(fmt, date);
-      if (name && !/^(GMT|UTC)[+\u2212-]/.test(name)) abbreviations.add(name.toLowerCase());
-    }
-  }
-  for (const abbr of COMMON_ABBREVIATIONS[zone] ?? []) abbreviations.add(abbr);
-  const offsetFmt = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' });
-  const offsets = new Set();
-  for (const date of [WINTER, SUMMER]) {
+  const formatter = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' });
+  const offsets = [WINTER, SUMMER].map((date) => {
     // "GMT+5:30", "GMT-6", or plain "GMT" for offset zero
-    offsets.add(partOf(offsetFmt, date).replace(/^GMT/, '').replace('\u2212', '-') || '+0');
-  }
-  return { abbreviations: [...abbreviations], alias: RENAMED[zone] ?? '', offsets: [...offsets], offset: partOf(offsetFmt, new Date()) };
+    const name = zoneNameIn(formatter, date);
+    return name.replace(/^GMT/, '').replace('\u2212', '-') || '+0';
+  });
+  return {
+    abbreviations: abbreviationsOf(zone),
+    alias: RENAMED[zone] ?? '',
+    offsets: [...new Set(offsets)],
+    offset: zoneNameIn(formatter, new Date()),
+  };
 }
 
 /**
@@ -179,5 +227,5 @@ export function wordMatchesZone(word, { haystack, abbreviations, offsets }) {
   }
   if (offset === '') return true; // a bare "gmt" or "utc" narrows nothing
   // Abbreviations only match from their start: "est" is EST, not the end of EEST or CEST.
-  return haystack.includes(word) || abbreviations.some(abbr => abbr.startsWith(word));
+  return haystack.includes(word) || abbreviations.some(abbreviation => abbreviation.startsWith(word));
 }

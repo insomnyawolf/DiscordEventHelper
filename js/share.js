@@ -1,6 +1,6 @@
 import { normalizePreset, PING_KINDS } from './presets.js';
 import { DEFAULT_FORMAT, DEFAULT_COLOR } from './defaults.js';
-import { utcToUnix } from './timezone.js';
+import { utcToUnix, unixToUtc } from './timezone.js';
 import { pageLink, takeFragment } from './util.js';
 
 /**
@@ -24,11 +24,9 @@ const LINK_PATTERN = /^#v(\d+)=(.*)$/;
  * @param {CompressionStream | DecompressionStream} stream
  * @returns {Promise<ArrayBuffer>}
  */
-async function pipeThrough(bytes, stream) {
-  const writer = stream.writable.getWriter();
-  writer.write(bytes);
-  writer.close();
-  return new Response(stream.readable).arrayBuffer();
+function pipeThrough(bytes, stream) {
+  const output = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Response(output).arrayBuffer();
 }
 
 /**
@@ -38,9 +36,15 @@ async function pipeThrough(bytes, stream) {
  */
 function toBase64Url(bytes) {
   // In slices: spreading a large array into fromCharCode overflows the call stack.
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+  const sliceSize = 0x8000;
+  let binary = '';
+  for (let start = 0; start < bytes.length; start += sliceSize) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + sliceSize));
+  }
+  return btoa(binary)
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
 }
 
 /**
@@ -49,17 +53,19 @@ function toBase64Url(bytes) {
  * @returns {Uint8Array}
  */
 function fromBase64Url(text) {
-  return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+  const base64 = text.replaceAll('-', '+').replaceAll('_', '/');
+  return Uint8Array.from(atob(base64), character => character.charCodeAt(0));
 }
 
 /**
  * A value as short link-safe text: JSON, deflated, then base64url.
- * @param {any} obj anything JSON can hold
+ * @param {any} value anything JSON can hold
  * @returns {Promise<string>}
  */
-async function compress(obj) {
-  const buf = await pipeThrough(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream('deflate-raw'));
-  return toBase64Url(new Uint8Array(buf));
+async function compress(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const deflated = await pipeThrough(bytes, new CompressionStream('deflate-raw'));
+  return toBase64Url(new Uint8Array(deflated));
 }
 
 /**
@@ -68,60 +74,113 @@ async function compress(obj) {
  * @returns {Promise<any>}
  */
 async function decompress(text) {
-  const buf = await pipeThrough(fromBase64Url(text), new DecompressionStream('deflate-raw'));
-  return JSON.parse(new TextDecoder().decode(buf));
+  const inflated = await pipeThrough(fromBase64Url(text), new DecompressionStream('deflate-raw'));
+  return JSON.parse(new TextDecoder().decode(inflated));
+}
+
+/** How a slot's mode is written in a link. */
+const FIXED = 0;
+const RELATIVE = 1;
+/** Stands for the slot counted from when there is none. */
+const NO_REFERENCE = -1;
+
+/**
+ * @param {import('./presets.js').EmbedData} embed
+ * @returns {string[]} `[title, description, color, image, url]`
+ */
+function packEmbed({ title, description, color, image, url }) {
+  const ownColor = color === DEFAULT_COLOR ? '' : color;
+  return trimTrailing([title, description, ownColor, image, url]);
+}
+
+/**
+ * @param {any[]} row what `packEmbed` made
+ * @returns {Partial<import('./presets.js').EmbedData>}
+ */
+function unpackEmbed([title, description, color, image, url]) {
+  return { title, description, color, image, url };
+}
+
+/**
+ * @param {import('./presets.js').SlotData} slot
+ * @param {Map<string, number>} indexById where each slot is in the list
+ * @returns {any[]} `[label, FIXED, unixSeconds, 0, style]` or `[label, RELATIVE, referenceIndex, offsetMinutes, style]`
+ */
+function packSlot({ label, mode, utc, refId, offsetMinutes, style }, indexById) {
+  if (mode === 'relative') {
+    const referenceIndex = indexById.get(refId) ?? NO_REFERENCE;
+    return trimTrailing([label, RELATIVE, referenceIndex, offsetMinutes, style]);
+  }
+  const unixSeconds = utcToUnix(utc) ?? 0;
+  return trimTrailing([label, FIXED, unixSeconds, 0, style]);
+}
+
+/**
+ * The id a slot from a link gets: links don't carry the ids.
+ * @param {number} index
+ * @returns {string}
+ */
+function slotIdAt(index) {
+  return `t${index + 1}`;
+}
+
+/**
+ * @param {any[]} row what `packSlot` made
+ * @param {number} index
+ * @returns {Partial<import('./presets.js').SlotData>}
+ */
+function unpackSlot([label, mode = FIXED, target = 0, offsetMinutes = 0, style = ''], index) {
+  const id = slotIdAt(index);
+  if (mode === RELATIVE) {
+    const refId = target >= 0 ? slotIdAt(target) : '';
+    return { id, label, mode: 'relative', refId, offsetMinutes, style };
+  }
+  const utc = target ? unixToUtc(target) : '';
+  return { id, label, mode: 'fixed', utc, style };
 }
 
 /**
  * The template in as few characters as possible: one-letter keys, nothing that is empty or the
- * default, each embed as `[title, description, color, image, url]` and each slot as
- * `[label, mode, a, b, style]`, both with the trailing empty values cut off. Pings travel as the
- * first letters of the kinds allowed ('er' = everyone and roles), only when some are off. Slots:
- * fixed `[label, 0, unixSeconds]`, relative `[label, 1, referenceIndex, offsetMinutes]`.
- * @param {import('./presets.js').PresetContent & { presetName?: string }} s
+ * default, and each embed and slot as a row (see `packEmbed`, `packSlot`) with the trailing empty values cut off.
+ * Pings travel as the first letters of the kinds allowed ('er' = everyone and roles), only when some are off.
+ * @param {import('./presets.js').PresetContent & { presetName?: string }} content
  * @returns {object} the packed shape, ready for `compress`
  */
-function pack(s) {
-  const index = new Map(s.slots.map((slot, i) => [slot.id, i]));
+function pack({ presetName, template, globalFormat, embeds, silent, hidePreviews, pings, slots }) {
+  const indexById = new Map(slots.map((slot, index) => [slot.id, index]));
+  const pingLetters = pings.map(kind => kind[0]).join('');
   return { // undefined keys vanish in JSON
-    n: s.presetName || undefined,
-    m: s.template || undefined,
-    g: s.globalFormat !== DEFAULT_FORMAT ? s.globalFormat : undefined,
-    E: s.embeds.length ? s.embeds.map(e => trimTrailing(
-      [e.title, e.description, e.color !== DEFAULT_COLOR ? e.color : '', e.image, e.url])) : undefined,
-    q: s.silent ? 1 : undefined,
-    h: s.hidePreviews ? 1 : undefined,
-    p: s.pings.length < PING_KINDS.length ? s.pings.map(k => k[0]).join('') : undefined,
-    s: s.slots.length ? s.slots.map(slot => {
-      const relative = slot.mode === 'relative';
-      return trimTrailing(relative
-        ? [slot.label, 1, index.get(slot.refId) ?? -1, slot.offsetMinutes, slot.style]
-        : [slot.label, 0, utcToUnix(slot.utc) ?? 0, 0, slot.style]);
-    }) : undefined,
+    n: presetName || undefined,
+    m: template || undefined,
+    g: globalFormat === DEFAULT_FORMAT ? undefined : globalFormat,
+    E: embeds.length ? embeds.map(packEmbed) : undefined,
+    q: silent ? 1 : undefined,
+    h: hidePreviews ? 1 : undefined,
+    p: pings.length < PING_KINDS.length ? pingLetters : undefined,
+    s: slots.length ? slots.map(slot => packSlot(slot, indexById)) : undefined,
   };
 }
 
 /**
  * The other way round: a full template (plus its name) from `pack`'s shape.
- * @param {Record<string, any>} p what `pack` made
+ * @param {Record<string, any>} packed what `pack` made
  * @returns {import('./presets.js').PresetContent & { name: string }}
  */
-function unpack(p) {
-  const id = (i) => `t${i + 1}`;
-  return {
-    name: p.n || '',
-    ...normalizePreset({
-      template: p.m,
-      globalFormat: p.g,
-      embeds: (p.E || []).map(([title, description, color, image, url]) => ({ title, description, color, image, url })),
-      silent: p.q,
-      hidePreviews: p.h,
-      pings: p.p === undefined ? undefined : PING_KINDS.filter(k => p.p.includes(k[0])),
-      slots: (p.s || []).map(([label, mode = 0, a = 0, b = 0, style = ''], i) => (mode === 1
-        ? { id: id(i), label, mode: 'relative', refId: a >= 0 ? id(a) : '', offsetMinutes: b, style }
-        : { id: id(i), label, mode: 'fixed', utc: a ? new Date(a * 1000).toISOString() : '', style })),
-    }),
-  };
+function unpack(packed) {
+  const { n: name, m: template, g: globalFormat, q: silent, h: hidePreviews, p: pingLetters } = packed;
+  const { E: embedRows = [], s: slotRows = [] } = packed;
+  // Without letters every kind is allowed, the default.
+  const pings = pingLetters === undefined ? undefined : PING_KINDS.filter(kind => pingLetters.includes(kind[0]));
+  const content = normalizePreset({
+    template,
+    globalFormat,
+    embeds: embedRows.map(unpackEmbed),
+    silent,
+    hidePreviews,
+    pings,
+    slots: slotRows.map(unpackSlot),
+  });
+  return { name: name || '', ...content };
 }
 
 /**
@@ -130,7 +189,8 @@ function unpack(p) {
  * @returns {Promise<string>} a link ending in `#v1=<compressed template>`
  */
 export async function buildTemplateEditUrl(state) {
-  return pageLink(`v${LINK_VERSION}=${await compress(pack(state))}`);
+  const data = await compress(pack(state));
+  return pageLink(`v${LINK_VERSION}=${data}`);
 }
 
 /**
@@ -142,13 +202,16 @@ export async function takeSharedTemplate() {
   const match = takeFragment(LINK_PATTERN);
   if (!match) return {};
 
-  const version = Number(match[1]);
+  const [, versionText, data] = match;
+  const version = Number(versionText);
   if (version !== LINK_VERSION) {
-    return { problem: `This edit link is from a ${version > LINK_VERSION ? 'newer' : 'different'} version of the page, so it can't be opened here.` };
+    const age = version > LINK_VERSION ? 'newer' : 'different';
+    return { problem: `This edit link is from a ${age} version of the page, so it can't be opened here.` };
   }
   try {
-    return { shared: unpack(await decompress(match[2])) };
-  } catch {
+    return { shared: unpack(await decompress(data)) };
+  } catch (error) {
+    console.error('Could not read the edit link:', error);
     return { problem: 'This edit link is damaged or incomplete (it may have been cut off when copied).' };
   }
 }

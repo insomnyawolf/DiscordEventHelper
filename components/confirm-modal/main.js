@@ -2,18 +2,18 @@ import Modal from '../modal.js';
 
 export default class ConfirmModal extends Modal {
   /** @type {boolean} whether Escape or a click outside may close the question (as a "no") */
-  #dismissable = true;
+  #isDismissable = true;
 
   ComponentReady() {
     super.ComponentReady();
-    const dr = this.DataRef;
-    dr.cancelBtn.addEventListener('click', () => this.close(false));
-    dr.acceptBtn.addEventListener('click', () => this.close(true));
+    const refs = this.DataRef;
+    refs.cancelBtn.addEventListener('click', () => this.close(false));
+    refs.acceptBtn.addEventListener('click', () => this.close(true));
   }
 
   /** Escape or a click outside counts as Cancel, unless the question was asked with `dismissable: false`. */
   dismiss() {
-    if (this.#dismissable) this.close(false);
+    if (this.#isDismissable) this.close(false);
   }
 
   /**
@@ -25,12 +25,12 @@ export default class ConfirmModal extends Modal {
    */
   open(title, message, { confirm = 'Confirm', cancel = 'Cancel', dismissable = true } = {}) {
     return this.ask(() => {
-      const dr = this.DataRef;
-      dr.title.textContent = title;
-      dr.message.textContent = message;
-      dr.acceptBtn.textContent = confirm;
-      dr.cancelBtn.textContent = cancel;
-      this.#dismissable = dismissable;
+      const refs = this.DataRef;
+      refs.title.textContent = title;
+      refs.message.textContent = message;
+      refs.acceptBtn.textContent = confirm;
+      refs.cancelBtn.textContent = cancel;
+      this.#isDismissable = dismissable;
     });
   }
 }

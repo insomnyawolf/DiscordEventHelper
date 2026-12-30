@@ -16,6 +16,15 @@ import { showToast } from './ui.js';
  */
 
 /**
+ * @param {PageStep['attachments'][number]} a
+ * @param {PageStep['attachments'][number]} b
+ * @returns {boolean}
+ */
+function sameAttachment(a, b) {
+  return a.file === b.file && a.spoiler === b.spoiler;
+}
+
+/**
  * @param {PageStep} a
  * @param {PageStep} b
  * @returns {boolean} whether two steps hold the same
@@ -24,7 +33,7 @@ function sameStep(a, b) {
   return a.selectedPresetId === b.selectedPresetId
     && sameList(a.customPresets, b.customPresets, samePreset)
     && sameList(a.files, b.files, Object.is)
-    && sameList(a.attachments, b.attachments, (x, y) => x.file === y.file && x.spoiler === y.spoiler)
+    && sameList(a.attachments, b.attachments, sameAttachment)
     && sameJSON(a.webhooks, b.webhooks);
 }
 
@@ -46,7 +55,7 @@ export function setupPageHistory({ library, presetEditor, webhookInput, showHist
     same: sameStep,
     load,
     // A send reports back on the webhooks it went to: they stay until it is over.
-    held: () => webhookInput.Busy || Boolean(document.querySelector('slot-timeline .dragging')),
+    isHeld: () => webhookInput.Busy || Boolean(document.querySelector('slot-timeline .dragging')),
     onChange: (can) => {
       dismissToasts.forEach(dismiss => dismiss());
       dismissToasts = [];
@@ -57,7 +66,7 @@ export function setupPageHistory({ library, presetEditor, webhookInput, showHist
   setupHistoryKeys(history);
   document.addEventListener('undo-request', history.undo);
   document.addEventListener('redo-request', history.redo);
-  document.addEventListener('undo-offer', (e) => offerUndo(e.detail.message));
+  document.addEventListener('undo-offer', (event) => offerUndo(event.detail.message));
   document.addEventListener('webhook-edit', record);
   document.addEventListener('webhooks-remote', () => {
     const webhooks = webhookInput.items;
@@ -66,16 +75,26 @@ export function setupPageHistory({ library, presetEditor, webhookInput, showHist
 
   // Where the edit being handled is typed (or dragged): those come in many small changes.
   let typedIn = null;
-  const isTyped = (e) => e.type === 'timeline-move' || (e.isTrusted && !e.target.matches('select, [type="checkbox"]'));
+  function isTyped(event) {
+    if (event.type === 'timeline-move') return true;
+    return event.isTrusted && !event.target.matches('select, [type="checkbox"]');
+  }
   for (const type of ['input', 'timeline-move']) {
-    window.addEventListener(type, (e) => { typedIn = isTyped(e) ? e.target : null; }, { capture: true });
+    window.addEventListener(type, (event) => {
+      typedIn = isTyped(event) ? event.target : null;
+    }, { capture: true });
     window.addEventListener(type, () => { typedIn = null; });
   }
 
   /** @returns {PageStep} */
   function capture() {
     const { embeds, attachments } = presetEditor.state;
-    return { ...library.persistable, files: embeds.map(embed => embed.file), attachments, webhooks: webhookInput.items };
+    return {
+      ...library.persistable,
+      files: embeds.map(embed => embed.file),
+      attachments,
+      webhooks: webhookInput.items,
+    };
   }
 
   /**
@@ -87,9 +106,10 @@ export function setupPageHistory({ library, presetEditor, webhookInput, showHist
   function filesOf(preset) {
     const { id } = preset;
     const step = history.findLast(({ selectedPresetId }) => selectedPresetId === id);
-    const old = step?.customPresets.find(known => known.id === id).embeds ?? [];
+    const oldEmbeds = step?.customPresets.find(known => known.id === id).embeds ?? [];
+    const { embeds } = normalizePreset(preset);
     return {
-      files: normalizePreset(preset).embeds.map((embed, i) => (sameJSON(embed, old[i]) ? step.files[i] : null)),
+      files: embeds.map((embed, index) => (sameJSON(embed, oldEmbeds[index]) ? step.files[index] : null)),
       attachments: step?.attachments ?? [],
     };
   }
@@ -137,7 +157,8 @@ export function setupPageHistory({ library, presetEditor, webhookInput, showHist
  */
 function withFiles(preset, { files, attachments }) {
   const content = normalizePreset(preset);
-  return { ...content, embeds: content.embeds.map((embed, i) => ({ ...embed, file: files[i] })), attachments };
+  const embeds = content.embeds.map((embed, index) => ({ ...embed, file: files[index] }));
+  return { ...content, embeds, attachments };
 }
 
 /**
@@ -148,20 +169,39 @@ function withFiles(preset, { files, attachments }) {
  * @returns {string[]}
  */
 function describe(before, after) {
-  const notes = [];
-  const old = new Map(before.customPresets.map(preset => [preset.id, preset.name]));
-  const now = new Map(after.customPresets.map(preset => [preset.id, preset.name]));
-  if (after.selectedPresetId !== before.selectedPresetId) {
-    notes.push(`Now in "${now.get(after.selectedPresetId)}"`);
-  } else {
-    for (const [id, name] of now) {
-      if (!old.has(id)) notes.push(`"${name}" is back`);
-      else if (old.get(id) !== name) notes.push(`"${old.get(id)}" is "${name}" again`);
-    }
-    for (const [id, name] of old) if (!now.has(id)) notes.push(`"${name}" is gone again`);
-  }
+  const notes = after.selectedPresetId === before.selectedPresetId
+    ? describePresets(before.customPresets, after.customPresets)
+    : [`Now in "${namesById(after.customPresets).get(after.selectedPresetId)}"`];
   if (!sameJSON(before.webhooks, after.webhooks)) notes.push('Your webhooks changed');
   return notes;
+}
+
+/**
+ * @param {import('./presets.js').Preset[]} before
+ * @param {import('./presets.js').Preset[]} after
+ * @returns {string[]} which presets are back, renamed or gone
+ */
+function describePresets(before, after) {
+  const notes = [];
+  const oldNames = namesById(before);
+  const newNames = namesById(after);
+  for (const [id, name] of newNames) {
+    const oldName = oldNames.get(id);
+    if (oldName === undefined) notes.push(`"${name}" is back`);
+    else if (oldName !== name) notes.push(`"${oldName}" is "${name}" again`);
+  }
+  for (const [id, name] of oldNames) {
+    if (!newNames.has(id)) notes.push(`"${name}" is gone again`);
+  }
+  return notes;
+}
+
+/**
+ * @param {import('./presets.js').Preset[]} presets
+ * @returns {Map<string, string>}
+ */
+function namesById(presets) {
+  return new Map(presets.map(preset => [preset.id, preset.name]));
 }
 
 // Text fields that are not part of the history: they keep the browser's own undo. An empty search has nothing to undo,
@@ -173,18 +213,26 @@ const OTHER_FIELDS = 'dialog *, .search-menu input:not(:placeholder-shown), .set
  * @param {{ undo: () => void, redo: () => void }} history
  */
 function setupHistoryKeys({ undo, redo }) {
-  /** @param {Event} e @param {(() => void) | undefined} action */
-  function run(e, action) {
-    if (!action || e.target.matches?.(OTHER_FIELDS) || document.querySelector('dialog[open]')) return;
-    e.preventDefault();
+  /**
+   * @param {Event} event
+   * @param {(() => void) | undefined} action
+   */
+  function run(event, action) {
+    if (!action) return;
+    const isOtherField = event.target.matches?.(OTHER_FIELDS);
+    if (isOtherField || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
     action();
   }
 
-  document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
-    const key = e.key.toLowerCase();
-    if (key === 'z') run(e, e.shiftKey ? redo : undo);
-    else if (key === 'y' && e.ctrlKey) run(e, redo);
+  document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z') run(event, event.shiftKey ? redo : undo);
+    else if (key === 'y' && event.ctrlKey) run(event, redo);
   });
-  document.addEventListener('beforeinput', (e) => run(e, { historyUndo: undo, historyRedo: redo }[e.inputType]));
+  document.addEventListener('beforeinput', (event) => {
+    const actions = { historyUndo: undo, historyRedo: redo };
+    run(event, actions[event.inputType]);
+  });
 }

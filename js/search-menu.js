@@ -18,11 +18,11 @@ export function setupSearchMenu({ button, menu, search, empty, entries, touchFoc
   /** @type {HTMLElement[]} the options the search leaves visible */
   let shown = [];
   /** @type {number} index in `shown` of the highlighted one (-1 = none) */
-  let active = -1;
+  let activeIndex = -1;
 
   function highlight(index) {
-    shown[active]?.classList.remove('active');
-    active = index;
+    shown[activeIndex]?.classList.remove('active');
+    activeIndex = index;
     const option = shown[index];
     option?.classList.add('active');
     // The search box keeps focus, so tell assistive tech which option the arrows are on.
@@ -41,34 +41,39 @@ export function setupSearchMenu({ button, menu, search, empty, entries, touchFoc
     }
     empty.hidden = shown.length > 0;
     // Not searching: start where we are. Searching: the first match (if any).
-    const selected = words.length ? -1 : shown.findIndex(option => option.ariaSelected === 'true');
-    highlight(clamp(selected, 0, shown.length - 1));
+    const selectedIndex = shown.findIndex(option => option.ariaSelected === 'true');
+    const startIndex = words.length ? 0 : selectedIndex;
+    highlight(clamp(startIndex, 0, shown.length - 1));
   }
 
   // The browser opens and closes the menu (and keeps aria-expanded on the button in step).
   button.popoverTargetElement = menu;
-  menu.addEventListener('beforetoggle', (e) => {
-    if (e.newState === 'open') {
+  menu.addEventListener('beforetoggle', (event) => {
+    if (event.newState === 'open') {
       search.value = '';
       refresh();
     } else if (menu.contains(document.activeElement)) {
       button.focus(); // do not strand keyboard focus in the closed menu
     }
   });
-  menu.addEventListener('toggle', (e) => {
-    if (e.newState !== 'open') return;
-    shown[active]?.scrollIntoView({ block: 'nearest' }); // it could not scroll before it was on screen
-    if (touchFocus || !matchMedia('(hover: none)').matches) search.focus();
+  menu.addEventListener('toggle', (event) => {
+    if (event.newState !== 'open') return;
+    shown[activeIndex]?.scrollIntoView({ block: 'nearest' }); // it could not scroll before it was on screen
+    const isTouchScreen = matchMedia('(hover: none)').matches;
+    if (touchFocus || !isTouchScreen) search.focus();
   });
   search.addEventListener('input', refresh);
-  search.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') highlight(Math.min(active + 1, shown.length - 1));
-    else if (e.key === 'ArrowUp') highlight(Math.max(active - 1, 0));
-    else if (e.key === 'Enter') shown[active]?.click();
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') highlight(Math.min(activeIndex + 1, shown.length - 1));
+    else if (event.key === 'ArrowUp') highlight(Math.max(activeIndex - 1, 0));
+    else if (event.key === 'Enter') shown[activeIndex]?.click();
     else return;
-    e.preventDefault();
+    event.preventDefault();
   });
 
   // Closed, there is nothing to filter: opening it does that.
-  return { refresh: () => { if (menu.matches(':popover-open')) refresh(); } };
+  function refreshIfOpen() {
+    if (menu.matches(':popover-open')) refresh();
+  }
+  return { refresh: refreshIfOpen };
 }

@@ -17,32 +17,37 @@ export default class Modal extends Component {
 
   ComponentReady() {
     const { modal } = this.DataRef;
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) this.dismiss();
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) this.dismiss();
     });
     // Escape.
-    modal.addEventListener('cancel', (e) => {
-      e.preventDefault();
+    modal.addEventListener('cancel', (event) => {
+      event.preventDefault();
       this.dismiss();
     });
     // Browsers may close it anyway when Escape is pressed again and again: a question without an answer comes back.
-    modal.addEventListener('close', () => { if (this.#resolve && !modal.open) this.#show(); });
+    modal.addEventListener('close', () => {
+      const isUnanswered = Boolean(this.#resolve) && !modal.open;
+      if (isUnanswered) this.#show();
+    });
   }
 
   /** Opens it. Keyboard users land on its text field if it has one, else on its main button, else on its first control. */
   #show() {
     const { modal } = this.DataRef;
     modal.showModal();
-    (modal.querySelector('input') ?? modal.querySelector('.btn-primary'))?.focus();
+    const target = modal.querySelector('input') ?? modal.querySelector('.btn-primary');
+    target?.focus();
   }
 
   /** @param {() => void} fill */
   ask(fill) {
-    const answer = this.#queue.then(() => new Promise((resolve) => {
+    const open = () => new Promise((resolve) => {
       this.#resolve = resolve;
       fill();
       this.#show();
-    }));
+    });
+    const answer = this.#queue.then(open);
     this.#queue = answer;
     return answer;
   }

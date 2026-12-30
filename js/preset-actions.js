@@ -21,23 +21,27 @@ export function setupPresetActions({ library, presetPicker, saveModal, history }
     showToast(message(`"${preset.name}"`));
   }
 
-  document.addEventListener('preset-select', (e) => {
-    library.selectPreset(e.detail.id);
+  document.addEventListener('preset-select', (event) => {
+    library.selectPreset(event.detail.id);
     openPreset();
   });
 
-  document.addEventListener('example-select', (e) => {
-    const { example } = e.detail;
+  document.addEventListener('example-select', (event) => {
+    const { example } = event.detail;
     add(example.name, example, name => `Added ${name} from the examples`);
   });
 
   document.addEventListener('new-preset-request', async () => {
-    const name = await saveModal.open('', { title: 'New Preset', hint: 'Starts with an empty template.', confirm: 'Create' });
+    const name = await saveModal.open('', {
+      title: 'New Preset',
+      hint: 'Starts with an empty template.',
+      confirm: 'Create',
+    });
     if (name) add(name, {}, created => `Created preset ${created}`);
   });
 
-  document.addEventListener('duplicate-preset-request', async (e) => {
-    const current = library.getPreset(e.detail.id);
+  document.addEventListener('duplicate-preset-request', async (event) => {
+    const current = library.getPreset(event.detail.id);
     const name = await saveModal.open(`${current.name} (copy)`, {
       title: 'Duplicate Preset',
       hint: 'Copies the template, timestamps and embed settings.',
@@ -46,8 +50,8 @@ export function setupPresetActions({ library, presetPicker, saveModal, history }
     if (name) add(name, current, copy => `Duplicated as ${copy}`);
   });
 
-  document.addEventListener('rename-preset-request', async (e) => {
-    const { id, name: oldName } = library.getPreset(e.detail.id);
+  document.addEventListener('rename-preset-request', async (event) => {
+    const { id, name: oldName } = library.getPreset(event.detail.id);
     const name = await saveModal.open(oldName, { title: 'Rename Preset', confirm: 'Rename' });
     if (name) {
       const preset = library.renamePreset(id, name);
@@ -57,8 +61,8 @@ export function setupPresetActions({ library, presetPicker, saveModal, history }
     presetPicker.open();
   });
 
-  document.addEventListener('delete-preset-request', (e) => {
-    const { id, name } = library.getPreset(e.detail.id);
+  document.addEventListener('delete-preset-request', (event) => {
+    const { id, name } = library.getPreset(event.detail.id);
     library.deletePreset(id);
     openPreset();
     offerUndo(`Deleted "${name}"`);
@@ -67,8 +71,8 @@ export function setupPresetActions({ library, presetPicker, saveModal, history }
 
   document.addEventListener('export-presets-request', () => downloadBackup(library.persistable.customPresets));
 
-  document.addEventListener('import-presets-request', async (e) => {
-    const { presets, problem } = await readBackup(e.detail.file);
+  document.addEventListener('import-presets-request', async (event) => {
+    const { presets, problem } = await readBackup(event.detail.file);
     if (problem) {
       showToast(problem, true);
       return;
@@ -93,9 +97,14 @@ export function setupPresetActions({ library, presetPicker, saveModal, history }
  * @returns {void}
  */
 export function openSharedPreset(shared, { library, history }) {
-  const { added, updated, last } = library.importPresets([{ ...shared, name: shared.name.trim() || 'Shared template' }]);
+  const name = shared.name.trim() || 'Shared template';
+  const { added, updated, last } = library.importPresets([{ ...shared, name }]);
   library.selectPreset(last.id);
   history.openPreset();
-  if (added || updated) history.offerUndo(`${added ? 'Added' : 'Updated'} preset "${last.name}" from link`);
-  else showToast(`You already have "${last.name}" as it is in the link`);
+  if (!added && !updated) {
+    showToast(`You already have "${last.name}" as it is in the link`);
+    return;
+  }
+  const verb = added ? 'Added' : 'Updated';
+  history.offerUndo(`${verb} preset "${last.name}" from link`);
 }

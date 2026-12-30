@@ -29,10 +29,31 @@ function normalizeWebhook(item) {
   };
 }
 
-/** @returns {boolean} whether two lists are the same, but for entries without anything in them */
+/**
+ * @param {StoredWebhook} webhook
+ * @returns {boolean} whether there is anything in it
+ */
+function isFilled({ name, url, username, avatarUrl }) {
+  return Boolean(name || url || username || avatarUrl);
+}
+
+/**
+ * @param {StoredWebhook[]} a
+ * @param {StoredWebhook[]} b
+ * @returns {boolean} whether two lists are the same, but for entries without anything in them
+ */
 function sameWebhooks(a, b) {
-  const filled = list => list.filter(({ name, url, username, avatarUrl }) => name || url || username || avatarUrl);
-  return sameJSON(filled(a), filled(b));
+  return sameJSON(a.filter(isFilled), b.filter(isFilled));
+}
+
+/**
+ * A stored list with every entry complete.
+ * @param {any} value null when nothing was stored yet
+ * @returns {StoredWebhook[] | undefined} undefined when it is no list at all
+ */
+function acceptWebhooks(value) {
+  if (value === null) return [];
+  return Array.isArray(value) ? value.map(normalizeWebhook) : undefined;
 }
 
 /**
@@ -43,79 +64,87 @@ export default class WebhookInput extends Component {
   /** @type {ReturnType<typeof createStore> | null} the saved webhook list, shared with other tabs */
   #store = null;
   /** @type {boolean} there is an edit that has not been saved yet */
-  #unsaved = false;
+  #hasUnsavedEdit = false;
   /** @type {boolean} a send is in flight */
-  #busy = false;
+  #isBusy = false;
 
   ComponentReady() {
-    const dr = this.DataRef;
-
-    dr.webhookList.addEventListener('webhook-row-change', () => this.#changed());
-    dr.webhookList.addEventListener('webhook-row-copy-setup', (e) => this.#copySetup(e.target));
-    dr.selectAll.addEventListener('change', () => {
-      this.rows.forEach(row => { row.Included = dr.selectAll.checked; });
-      this.#changed();
-    });
-
-    dr.removeBtn.addEventListener('click', () => {
-      const picked = this.rows.filter(row => row.Included);
-      // Nothing to miss in the empty ones.
-      const names = picked.filter(row => row.Name || row.Url).map(row => `"${row.DisplayName}"`).join(', ');
-      picked.forEach(row => row.remove());
-      if (!this.rows.length) this.#addRow();
-      this.#changed();
-      if (names) this.Emit('undo-offer', { message: `Removed ${names}` });
-    });
+    this.#setupList();
+    // The sending itself lives in js/webhook-actions.js.
+    const { sendBtn, sendLinkBtn } = this.DataRef;
+    sendBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'message' }));
+    sendLinkBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'link' }));
 
     this.#store = createStore(STORAGE_WEBHOOK_KEY, {
       read: () => this.items,
       same: sameWebhooks,
-      accept: value => value === null ? [] : Array.isArray(value) ? value.map(normalizeWebhook) : undefined,
+      accept: acceptWebhooks,
       // Another tab changed the list: follow it, unless an edit made here is still on its way out.
       onRemote: (items) => {
-        if (this.#unsaved) return;
+        if (this.#hasUnsavedEdit) return;
         this.restore(items);
         this.Emit('webhooks-remote');
         showToast('Webhooks updated from another tab');
       },
     });
-    const imported = this.#importSetupLink(this.#store.stored ?? []);
-    this.restore(imported ?? this.#store.stored ?? []);
+    const stored = this.#store.stored ?? [];
+    const imported = this.#importSetupLink(stored);
+    this.restore(imported ?? stored);
     if (imported) this.#store.save();
+  }
 
-    dr.addWebhookBtn.addEventListener('click', () => {
+  #setupList() {
+    const { webhookList, selectAll, addWebhookBtn, removeBtn } = this.DataRef;
+    webhookList.addEventListener('webhook-row-change', () => this.#changed());
+    webhookList.addEventListener('webhook-row-copy-setup', event => this.#copySetup(event.target));
+    selectAll.addEventListener('change', () => {
+      this.rows.forEach(row => { row.Included = selectAll.checked; });
+      this.#changed();
+    });
+    addWebhookBtn.addEventListener('click', () => {
       this.#addRow();
       this.#changed();
     });
+    removeBtn.addEventListener('click', () => this.#removeSelected());
+  }
 
-    // The sending itself lives in js/webhook-actions.js.
-    dr.sendBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'message' }));
-    dr.sendLinkBtn.addEventListener('click', () => this.Emit('webhook-send', { kind: 'link' }));
+  #removeSelected() {
+    const selected = this.rows.filter(row => row.Included);
+    const filled = selected.filter(row => row.Name || row.Url); // nothing to miss in the empty ones
+    const names = filled.map(row => `"${row.DisplayName}"`).join(', ');
+    selected.forEach(row => row.remove());
+    if (!this.rows.length) this.#addRow();
+    this.#changed();
+    if (names) this.Emit('undo-offer', { message: `Removed ${names}` });
   }
 
   /** Copies a link that adds this one webhook to someone else's browser (it carries the secret URL, hence the warning). */
   async #copySetup(row) {
-    if (!row.Url) return showToast('Enter this webhook\'s URL first.', true);
-    const ok = await confirmAction(
+    if (!row.Url) {
+      showToast('Enter this webhook\'s URL first.', true);
+      return;
+    }
+    const isConfirmed = await confirmAction(
       'Copy Setup Link',
-      `This link contains the secret URL of the webhook "${row.DisplayName}". Anyone who has it can post to that channel, so only share it with people you trust. Copy it?`,
+      `This link contains the secret URL of the webhook "${row.DisplayName}". Anyone who has it can post to `
+        + 'that channel, so only share it with people you trust. Copy it?',
     );
-    if (!ok) return;
+    if (!isConfirmed) return;
     const { included, ...entry } = row.Data;
-    const link = pageLink(`webhooks=${encodeURIComponent(JSON.stringify([entry]))}`);
-    await copyText(link, 'Setup link copied!');
+    const data = encodeURIComponent(JSON.stringify([entry]));
+    await copyText(pageLink(`webhooks=${data}`), 'Setup link copied!');
   }
 
   /** An edit made here: refresh the toolbar now, the rest once it is saved. */
   #changed() {
-    this.#unsaved = true;
+    this.#hasUnsavedEdit = true;
     this.#updateToolbar();
     this.Emit('webhook-edit');
   }
 
   /** Writes the list to localStorage, if it is not what is there. */
   save() {
-    this.#unsaved = false;
+    this.#hasUnsavedEdit = false;
     this.#store.save();
   }
 
@@ -137,35 +166,38 @@ export default class WebhookInput extends Component {
   }
 
   /** True while a send is in flight; setting it locks the send buttons. */
-  get Busy() { return this.#busy; }
+  get Busy() { return this.#isBusy; }
   set Busy(value) {
-    this.#busy = value;
+    this.#isBusy = value;
     this.#updateToolbar();
   }
 
   /** Counts, labels and enabled state of the toolbar, from the current selection. */
   #updateToolbar() {
-    const dr = this.DataRef;
+    const refs = this.DataRef;
     const rows = this.rows;
     const selected = rows.filter(row => row.Included);
     const withUrl = selected.filter(row => row.Url);
     const failed = withUrl.filter(row => row.MessageFailed).length;
 
-    dr.sendBtn.textContent = failed ? `↻ Retry Failed (${failed})` : `➤ Send (${withUrl.length})`;
-    dr.sendBtn.title = failed
+    refs.sendBtn.textContent = failed ? `↻ Retry Failed (${failed})` : `➤ Send (${withUrl.length})`;
+    refs.sendBtn.title = failed
       ? 'Re-send only to the webhooks that failed last time'
       : 'Post the message to the selected webhooks that have a URL';
-    dr.sendBtn.disabled = this.#busy || !withUrl.length;
-    dr.sendLinkBtn.disabled = this.#busy || !withUrl.length;
-    dr.removeBtn.textContent = `Remove (${selected.length})`;
-    dr.removeBtn.disabled = this.#busy || !selected.length;
-    dr.selectAll.checked = selected.length === rows.length;
-    dr.selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
+    refs.sendBtn.disabled = this.#isBusy || !withUrl.length;
+    refs.sendLinkBtn.disabled = this.#isBusy || !withUrl.length;
+    refs.removeBtn.textContent = `Remove (${selected.length})`;
+    refs.removeBtn.disabled = this.#isBusy || !selected.length;
+    refs.selectAll.checked = selected.length === rows.length;
+    refs.selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
   }
 
-  /** Who the preview should show as posting: the first ticked webhook with a name or picture (its override, else its own in Discord), else null. */
+  /**
+   * Who the preview should show as posting: the first ticked webhook with a name or picture (its override, else its own
+   * in Discord), else null.
+   */
   get previewIdentity() {
-    const row = this.rows.find(r => r.Included && (r.PostName || r.PostAvatar));
+    const row = this.rows.find(({ Included, PostName, PostAvatar }) => Included && (PostName || PostAvatar));
     return row ? { name: row.PostName, avatarUrl: row.PostAvatar } : null;
   }
 
@@ -184,16 +216,17 @@ export default class WebhookInput extends Component {
    */
   restore(items) {
     const spare = this.rows;
-    const take = (index) => spare.splice(index, 1)[0];
     const entries = (items.length ? items : [{}]).map(normalizeWebhook);
-    const rows = entries.map((item) => {
-      const index = spare.findIndex(row => sameJSON(row.Data, item));
-      return index === -1 ? null : take(index);
+    // First the rows that already show an entry, then any other for the entries left.
+    const rows = entries.map((entry) => {
+      const index = spare.findIndex(row => sameJSON(row.Data, entry));
+      return index === -1 ? null : spare.splice(index, 1)[0];
     });
-    entries.forEach((item, i) => {
-      if (rows[i]) return;
-      if (spare.length) (rows[i] = take(0)).Data = item;
-      else rows[i] = this.#addRow(item);
+    entries.forEach((entry, index) => {
+      if (rows[index]) return;
+      const row = spare.shift();
+      if (row) row.Data = entry;
+      rows[index] = row ?? this.#addRow(entry);
     });
     spare.forEach(row => row.remove());
     arrangeChildren(this.DataRef.webhookList, rows);
@@ -208,13 +241,22 @@ export default class WebhookInput extends Component {
   #importSetupLink(stored) {
     const match = takeFragment(/^#webhooks=(.*)$/);
     if (!match) return null;
+    let incoming;
     try {
-      const incoming = JSON.parse(decodeURIComponent(match[1]));
-      const known = new Set(stored.map(w => w.url));
-      const added = incoming.filter(w => typeof w?.url === 'string' && w.url.trim() && !known.has(w.url.trim())).map(normalizeWebhook);
-      return [...stored, ...added];
+      incoming = JSON.parse(decodeURIComponent(match[1]));
     } catch {
-      return null; // malformed link: ignore it
+      incoming = null;
     }
+    if (!Array.isArray(incoming)) {
+      // Said without its content: it carries webhook URLs, which are secrets.
+      showToast('This setup link is damaged or incomplete (it may have been cut off when copied).', true);
+      return null;
+    }
+    const knownUrls = new Set(stored.map(webhook => webhook.url));
+    const added = incoming
+      .filter(webhook => typeof webhook?.url === 'string')
+      .map(normalizeWebhook)
+      .filter(({ url }) => url && !knownUrls.has(url));
+    return [...stored, ...added];
   }
 }

@@ -2,6 +2,9 @@ import Component from '../component.js';
 import { setupSearchMenu } from '../../js/search-menu.js';
 import { pickFiles } from '../../js/ui.js';
 
+/** How long the word "Saved" stays next to its icon. */
+const SAVED_WORD_MS = 2500;
+
 /** What can be done to a preset from its line in the list; each asks with a `<action>-preset-request` event. */
 const ROW_ACTIONS = [
   { action: 'rename', icon: '✎', label: 'Rename' },
@@ -19,31 +22,34 @@ export default class PresetPicker extends Component {
   #searchMenu;
 
   ComponentReady() {
-    const dr = this.DataRef;
+    const refs = this.DataRef;
     this.#searchMenu = setupSearchMenu({
-      button: dr.button,
-      menu: dr.menu,
-      search: dr.search,
-      empty: dr.empty,
+      button: refs.button,
+      menu: refs.menu,
+      search: refs.search,
+      empty: refs.empty,
       entries: () => this.#entries(),
       touchFocus: false, // the keyboard would cover the list, and most of the time it is one tap away
     });
 
     // Every button in the menu closes it first: what they open (dialogs) would end up under it.
-    const onClick = (el, action) => el.addEventListener('click', () => { dr.menu.hidePopover(); action(); });
-    onClick(dr.newBtn, () => this.Emit('new-preset-request'));
-    onClick(dr.exportBtn, () => this.Emit('export-presets-request'));
-    onClick(dr.importBtn, async () => {
+    const onClick = (button, action) => button.addEventListener('click', () => {
+      refs.menu.hidePopover();
+      action();
+    });
+    onClick(refs.newBtn, () => this.Emit('new-preset-request'));
+    onClick(refs.exportBtn, () => this.Emit('export-presets-request'));
+    onClick(refs.importBtn, async () => {
       const [file] = await pickFiles('.json,application/json');
       if (file) this.Emit('import-presets-request', { file });
     });
     // One listener for every preset and its buttons.
-    dr.list.addEventListener('click', (e) => {
-      const target = e.target.closest('button');
+    refs.list.addEventListener('click', (event) => {
+      const target = event.target.closest('button');
       if (!target) return;
       const { id } = target.closest('.preset-row').dataset;
       const { action } = target.dataset;
-      dr.menu.hidePopover();
+      refs.menu.hidePopover();
       this.Emit(action ? `${action}-preset-request` : 'preset-select', { id });
     });
   }
@@ -58,11 +64,12 @@ export default class PresetPicker extends Component {
    * @param {import('../../js/preset-library.js').PresetLibrary['persistable']} library
    */
   showPresets({ customPresets, selectedPresetId }) {
-    const dr = this.DataRef;
-    const { name } = customPresets.find(p => p.id === selectedPresetId);
-    dr.name.textContent = name;
-    dr.button.ariaLabel = `Preset: ${name}`;
-    dr.list.replaceChildren(...customPresets.map((p, i) => presetRow(p, i, p.id === selectedPresetId)));
+    const refs = this.DataRef;
+    const { name } = customPresets.find(preset => preset.id === selectedPresetId);
+    refs.name.textContent = name;
+    refs.button.ariaLabel = `Preset: ${name}`;
+    const rows = customPresets.map((preset, index) => presetRow(preset, index, preset.id === selectedPresetId));
+    refs.list.replaceChildren(...rows);
     this.#searchMenu.refresh();
   }
 
@@ -74,9 +81,15 @@ export default class PresetPicker extends Component {
     const { saveStatus } = this.DataRef;
     if (state === 'saving' && saveStatus.dataset.state === 'saving') return; // already says so
     saveStatus.dataset.state = state;
-    const word = Object.assign(document.createElement('span'), { textContent: state === 'saving' ? 'Saving' : ' Saved' });
-    saveStatus.replaceChildren(...(state === 'saving' ? [word, '...'] : ['✓', word]));
-    if (state === 'saved') setTimeout(() => { word.hidden = true; }, 2500);
+    const word = document.createElement('span');
+    if (state === 'saving') {
+      word.textContent = 'Saving';
+      saveStatus.replaceChildren(word, '...');
+      return;
+    }
+    word.textContent = ' Saved';
+    saveStatus.replaceChildren('✓', word);
+    setTimeout(() => { word.hidden = true; }, SAVED_WORD_MS);
   }
 
   /** What the search goes through: each preset's button, found by its name. */
@@ -93,10 +106,10 @@ export default class PresetPicker extends Component {
  * A preset's line in the list: its name (opens it), then a button per action.
  * @param {import('../../js/presets.js').Preset} preset
  * @param {number} index
- * @param {boolean} selected
+ * @param {boolean} isSelected
  * @returns {HTMLElement}
  */
-function presetRow({ id, name }, index, selected) {
+function presetRow({ id, name }, index, isSelected) {
   const row = document.createElement('div');
   row.className = 'preset-row';
   row.role = 'row';
@@ -106,7 +119,7 @@ function presetRow({ id, name }, index, selected) {
   pick.id = `preset-${index}`;
   pick.role = 'gridcell';
   pick.title = name;
-  pick.ariaSelected = String(selected);
+  pick.ariaSelected = String(isSelected);
 
   const actions = document.createElement('span');
   actions.className = 'preset-actions';

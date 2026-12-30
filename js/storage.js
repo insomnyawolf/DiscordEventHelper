@@ -2,16 +2,27 @@ export const STORAGE_WEBHOOK_KEY = 'dc_event_poster_webhook_v1';
 export const STORAGE_STATE_KEY = 'dc_event_poster_state_v1';
 
 /**
+ * What a localStorage entry holds. A corrupt one is reported in the console, and undefined.
+ * @param {string} key
+ * @param {string | null} text the entry as stored; null (a missing entry) gives null
+ * @returns {any}
+ */
+function parseEntry(key, text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    console.error(`Ignored localStorage["${key}"], it is not valid JSON:`, error);
+    return undefined;
+  }
+}
+
+/**
  * Parsed localStorage[key], or null when it is missing or corrupt.
  * @param {string} key
  * @returns {any}
  */
 function readJSON(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key)); // a missing key is null, and so is that parsed
-  } catch {
-    return null;
-  }
+  return parseEntry(key, localStorage.getItem(key)) ?? null;
 }
 
 /**
@@ -43,7 +54,7 @@ export function sameJSON(a, b) {
  * @returns {boolean}
  */
 export function sameList(a, b, same = sameJSON) {
-  return a.length === b.length && a.every((item, i) => same(item, b[i]));
+  return a.length === b.length && a.every((item, index) => same(item, b[index]));
 }
 
 /**
@@ -65,14 +76,11 @@ export function sameList(a, b, same = sameJSON) {
 export function createStore(key, { read, accept, same = sameJSON, onRemote }) {
   let stored = accept(readJSON(key)); // what localStorage holds, as far as this tab knows
 
-  window.addEventListener('storage', (e) => {
-    if (e.key !== key) return;
-    let value;
-    try {
-      value = accept(JSON.parse(e.newValue));
-    } catch {
-      return; // corrupt entry: ignore
-    }
+  window.addEventListener('storage', (event) => {
+    if (event.key !== key) return;
+    const entry = parseEntry(key, event.newValue);
+    if (entry === undefined) return;
+    const value = accept(entry);
     if (value === undefined) return;
     stored = value;
     if (!same(value, read())) onRemote(value);

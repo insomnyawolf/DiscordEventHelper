@@ -1,14 +1,6 @@
 import Component from '../component.js';
-import { MAX_FILES, UPLOAD_LIMIT, UPLOAD_LIMIT_TEXT } from '../../js/webhook.js';
+import { MAX_FILES, UPLOAD_LIMIT, UPLOAD_LIMIT_TEXT, formatSize } from '../../js/webhook.js';
 import { showToast, pickFiles } from '../../js/ui.js';
-
-/**
- * @param {number} bytes
- * @returns {string} e.g. "1.2 MB" or "340 KB"
- */
-function formatSize(bytes) {
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 /**
  * Files sent under the message, as normal Discord attachments (pictures show, other files as a download), each
@@ -31,20 +23,24 @@ export default class MessageAttachments extends Component {
   ComponentReady() {
     this.DataRef.addBtn.addEventListener('click', async () => {
       const files = await pickFiles('', true);
-      if (!files.length) return;
-      for (const file of files) {
-        if (this.#items.length >= MAX_FILES) {
-          showToast(`Discord takes up to ${MAX_FILES} files per message.`, true);
-          break;
-        }
-        if (file.size > UPLOAD_LIMIT) {
-          showToast(`"${file.name}" is too big: webhooks take up to ${UPLOAD_LIMIT_TEXT} per file.`, true);
-          continue;
-        }
-        this.#items.push({ file, spoiler: false });
-      }
-      this.#changed();
+      if (files.length) this.#add(files);
     });
+  }
+
+  /** Adds the files that fit, and says why another one doesn't. */
+  #add(files) {
+    for (const file of files) {
+      if (this.#items.length >= MAX_FILES) {
+        showToast(`Discord takes up to ${MAX_FILES} files per message.`, true);
+        break;
+      }
+      if (file.size > UPLOAD_LIMIT) {
+        showToast(`"${file.name}" is too big: webhooks take up to ${UPLOAD_LIMIT_TEXT} per file.`, true);
+        continue;
+      }
+      this.#items.push({ file, spoiler: false });
+    }
+    this.#changed();
   }
 
   #changed() {
@@ -53,24 +49,35 @@ export default class MessageAttachments extends Component {
   }
 
   #draw() {
-    const dr = this.DataRef;
-    dr.list.replaceChildren(...this.#items.map(item => {
-      const row = /** @type {HTMLElement} */ (dr.row.content.firstElementChild.cloneNode(true));
-      row.querySelector('.attach-name').textContent = item.file.name;
-      row.querySelector('.attach-name').title = item.file.name;
-      row.querySelector('.attach-size').textContent = formatSize(item.file.size);
-      const spoiler = row.querySelector('input');
-      spoiler.checked = item.spoiler;
-      spoiler.addEventListener('change', () => {
-        item.spoiler = spoiler.checked;
-        this.Emit('attachments-change');
-      });
-      row.querySelector('button').addEventListener('click', () => {
-        this.#items.splice(this.#items.indexOf(item), 1);
-        this.#changed();
-      });
-      return row;
-    }));
-    dr.note.hidden = !this.#items.length;
+    const { list, note } = this.DataRef;
+    const rows = this.#items.map(item => this.#itemRow(item));
+    list.replaceChildren(...rows);
+    note.hidden = !this.#items.length;
+  }
+
+  /**
+   * One attached file's line: its name and size, whether it is a spoiler, and a button to remove it.
+   * @param {{ file: File, spoiler: boolean }} item
+   * @returns {HTMLElement}
+   */
+  #itemRow(item) {
+    const { name, size } = item.file;
+    const row = /** @type {HTMLElement} */ (this.DataRef.row.content.firstElementChild.cloneNode(true));
+    const nameElement = row.querySelector('.attach-name');
+    nameElement.textContent = name;
+    nameElement.title = name;
+    row.querySelector('.attach-size').textContent = formatSize(size);
+
+    const spoilerInput = row.querySelector('input');
+    spoilerInput.checked = item.spoiler;
+    spoilerInput.addEventListener('change', () => {
+      item.spoiler = spoilerInput.checked;
+      this.Emit('attachments-change');
+    });
+    row.querySelector('button').addEventListener('click', () => {
+      this.#items.splice(this.#items.indexOf(item), 1);
+      this.#changed();
+    });
+    return row;
   }
 }

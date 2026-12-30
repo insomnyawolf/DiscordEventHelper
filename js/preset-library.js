@@ -11,6 +11,14 @@ function nameKey(name) {
 }
 
 /**
+ * @param {any} item an entry of a backup or an edit link
+ * @returns {boolean} whether it can be a preset at all
+ */
+function isImportable(item) {
+  return typeof item?.name === 'string' && typeof item.template === 'string';
+}
+
+/**
  * The user's presets and which one is open. Edits go straight into that one (see `commit`). It knows nothing of the
  * page: after selecting or replacing the open preset, js/page-history.js `openPreset` puts it in the editor.
  */
@@ -21,7 +29,10 @@ export class PresetLibrary {
   #selectedId = '';
   #onChange;
 
-  /** @param {(library: PresetLibrary['persistable']) => void} onChange hears of every change the preset picker shows (see #setLibrary), not of edits to the content */
+  /**
+   * @param {(library: PresetLibrary['persistable']) => void} onChange hears of every change the preset picker shows
+   *   (see #setLibrary), not of edits to the content
+   */
   constructor(onChange) {
     this.#onChange = onChange;
   }
@@ -36,7 +47,7 @@ export class PresetLibrary {
   }
 
   getPreset(id) {
-    return this.#presets.find(p => p.id === id);
+    return this.#presets.find(preset => preset.id === id);
   }
 
   /** Takes the saved presets (if any), once at startup. */
@@ -63,8 +74,9 @@ export class PresetLibrary {
    */
   restoreLibrary({ customPresets, selectedPresetId }) {
     const presets = customPresets.map((preset) => {
-      const now = this.getPreset(preset.id);
-      return now && samePreset(now, preset) ? now : { ...preset, updatedAt: Date.now() };
+      const current = this.getPreset(preset.id);
+      const isUnchanged = current && samePreset(current, preset);
+      return isUnchanged ? current : { ...preset, updatedAt: Date.now() };
     });
     this.#setLibrary(presets, selectedPresetId);
   }
@@ -73,15 +85,22 @@ export class PresetLibrary {
     this.#setLibrary(this.#presets, id);
   }
 
-  /** Auto-save: writes the editor's content into the selected preset. Nothing changes (not even the list) unless the content did. */
+  /**
+   * Auto-save: writes the editor's content into the selected preset. Nothing changes (not even the list) unless the
+   * content did.
+   */
   commit(data) {
     const content = normalizePreset(data);
-    if (contentKey(this.selectedPreset) !== JSON.stringify(content)) this.#presets = this.#withChanges(this.#selectedId, content);
+    const hasChanged = contentKey(this.selectedPreset) !== JSON.stringify(content);
+    if (hasChanged) this.#presets = this.#withChanges(this.#selectedId, content);
   }
 
   /** The list with some fields of one preset changed, and that preset stamped as the newest version. */
   #withChanges(id, changes) {
-    return this.#presets.map(p => (p.id === id ? { ...p, ...changes, updatedAt: Date.now() } : p));
+    return this.#presets.map((preset) => {
+      if (preset.id !== id) return preset;
+      return { ...preset, ...changes, updatedAt: Date.now() };
+    });
   }
 
   /** Adds a preset built from `data` (an example, another preset, `{}` = blank), selects it and returns it. */
@@ -98,7 +117,7 @@ export class PresetLibrary {
   }
 
   deletePreset(id) {
-    this.#setLibrary(this.#presets.filter(p => p.id !== id));
+    this.#setLibrary(this.#presets.filter(preset => preset.id !== id));
   }
 
   /**
@@ -107,31 +126,32 @@ export class PresetLibrary {
    * Returns how many were added and updated, and the last one.
    */
   importPresets(list) {
-    const custom = [...this.#presets];
-    const taken = new Set(custom.map(p => p.id));
+    const presets = [...this.#presets];
+    const takenIds = new Set(presets.map(preset => preset.id));
     let added = 0;
     let updated = 0;
     let last = null;
 
     for (const item of list) {
-      if (!item || typeof item.name !== 'string' || typeof item.template !== 'string') continue;
-      const index = custom.findIndex(p => nameKey(p.name) === nameKey(item.name));
-      if (index !== -1) {
-        const old = custom[index];
-        last = makePreset(old.name, item, old.id);
-        if (samePreset(old, last)) last = old;
-        else updated++;
-        custom[index] = last;
+      if (!isImportable(item)) continue;
+      const index = presets.findIndex(preset => nameKey(preset.name) === nameKey(item.name));
+      if (index === -1) {
+        const id = item.id && !takenIds.has(item.id) ? item.id : newPresetId();
+        takenIds.add(id);
+        last = makePreset(item.name, item, id);
+        presets.push(last);
+        added++;
         continue;
       }
-      const id = item.id && !taken.has(item.id) ? item.id : newPresetId();
-      taken.add(id);
-      last = makePreset(item.name, item, id);
-      custom.push(last);
-      added++;
+      const old = presets[index];
+      const imported = makePreset(old.name, item, old.id);
+      const isUnchanged = samePreset(old, imported);
+      last = isUnchanged ? old : imported;
+      presets[index] = last;
+      if (!isUnchanged) updated++;
     }
 
-    this.#setLibrary(custom);
+    this.#setLibrary(presets);
     return { added, updated, last };
   }
 
@@ -141,12 +161,12 @@ export class PresetLibrary {
    * Merges the library another tab just saved into this one, preset by preset (newer `updatedAt`
    * wins). The preset open here is never replaced silently: if the other tab changed it, its
    * version comes back as `conflict` for the caller to ask about (then `adoptRemote` or `keepMine`).
-   * Returns { needsWrite, selectionChanged, conflict, changes }: `changes` has the presets that were replaced or
+   * Returns { needsWrite, hasSelectionChanged, conflict, changes }: `changes` has the presets that were replaced or
    * added, by id, and null for the deleted ones.
    */
   mergeRemote({ customPresets, savedAt }) {
     const selectedId = this.#selectedId;
-    const remote = new Map(customPresets.map(p => [p.id, p]));
+    const remote = new Map(customPresets.map(preset => [preset.id, preset]));
     const merged = [];
     const changes = new Map();
     let conflict = null;
@@ -156,7 +176,8 @@ export class PresetLibrary {
       const theirs = remote.get(local.id);
       remote.delete(local.id);
       if (!theirs && local.updatedAt <= savedAt) {
-        changes.set(local.id, null); // missing from their library, and not touched here since they saved: deleted there
+        // Missing from their library, and not touched here since they saved: deleted there.
+        changes.set(local.id, null);
       } else if (!theirs || theirs.updatedAt < local.updatedAt) {
         merged.push(local);
         needsWrite = true;
@@ -176,13 +197,13 @@ export class PresetLibrary {
     }
 
     if (changes.size) this.#setLibrary(merged);
-    const selectionChanged = this.#selectedId !== selectedId;
-    return { needsWrite, selectionChanged, conflict, changes };
+    const hasSelectionChanged = this.#selectedId !== selectedId;
+    return { needsWrite, hasSelectionChanged, conflict, changes };
   }
 
   /** Takes the other tab's version of a preset (the conflict answer "load theirs"). */
   adoptRemote(theirs) {
-    this.#setLibrary(this.#presets.map(p => (p.id === theirs.id ? theirs : p)));
+    this.#setLibrary(this.#presets.map(preset => (preset.id === theirs.id ? theirs : preset)));
   }
 
   /** The conflict answer "keep mine": stamps the open preset as the newest version. */
@@ -192,7 +213,8 @@ export class PresetLibrary {
 
   // Names stay unique (case-insensitive) because imports and edit links match presets by name.
   #uniqueName(name, exceptId) {
-    const taken = new Set(this.#presets.filter(p => p.id !== exceptId).map(p => nameKey(p.name)));
-    return uniqueName(name.trim() || 'Untitled', candidate => taken.has(nameKey(candidate)));
+    const otherPresets = this.#presets.filter(preset => preset.id !== exceptId);
+    const takenKeys = new Set(otherPresets.map(preset => nameKey(preset.name)));
+    return uniqueName(name.trim() || 'Untitled', candidate => takenKeys.has(nameKey(candidate)));
   }
 }

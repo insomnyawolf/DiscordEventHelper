@@ -4,13 +4,25 @@ import { nowUtc, utcToInput, inputToUtc } from "../../js/timezone.js";
 import { uniqueName, arrangeChildren } from "../../js/util.js";
 import { SETTINGS, isOn } from "../../js/settings.js";
 import { sameJSON } from "../../js/storage.js";
+import { HOUR_MINUTES, MINUTE_MS, DAY_MS } from "../../js/time-units.js";
 
 /** @typedef {import("../timestamp-manager-item/main.js").default} Slot */
 
-// hours * minutes * seconds * milliseconds
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a slot takes to slide to its new place. */
+const SLIDE_MS = 300;
+/** How long after the last slot a new one starts, in minutes. */
+const NEW_SLOT_OFFSET = HOUR_MINUTES;
 
 // Calendar dates are "YYYY-MM-DD" strings, worked out in UTC so no time zone or daylight saving gets in the way.
+const DATE_LENGTH = 'YYYY-MM-DD'.length;
+
+/**
+ * @param {string} date "YYYY-MM-DD"
+ * @returns {number} its start, in milliseconds since the epoch
+ */
+function dateToMs(date) {
+    return Date.parse(`${date}T00:00Z`);
+}
 
 /**
  * @param {string} date "YYYY-MM-DD"
@@ -18,7 +30,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @returns {string} "YYYY-MM-DD"
  */
 function addDays(date, days) {
-    return new Date(Date.parse(`${date}T00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+    const moved = new Date(dateToMs(date) + days * DAY_MS);
+    return moved.toISOString().slice(0, DATE_LENGTH);
 }
 
 /**
@@ -27,7 +40,7 @@ function addDays(date, days) {
  * @returns {number} whole days from `from` to `to`
  */
 function daysBetween(from, to) {
-    return Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / DAY_MS);
+    return Math.round((dateToMs(to) - dateToMs(from)) / DAY_MS);
 }
 
 /**
@@ -36,14 +49,33 @@ function daysBetween(from, to) {
  * @returns {string} "YYYY-MM-DD"
  */
 function dateOf(utc) {
-    return utcToInput(utc).slice(0, 10);
+    return utcToInput(utc).slice(0, DATE_LENGTH);
+}
+
+/**
+ * Makes a slot slide to where it is now.
+ * @param {Slot} slot
+ * @param {number} distance how far above or below it was, in pixels
+ * @param {boolean} isOnTop whether it goes over the slots it passes
+ */
+function slideFrom(slot, distance, isOnTop) {
+    const zIndex = isOnTop ? 1 : 0;
+    const start = { transform: `translateY(${distance}px)`, zIndex };
+    const end = { transform: 'none', zIndex };
+    slot.animate([start, end], { duration: SLIDE_MS, easing: 'ease-out' });
 }
 
 export default class TimestampManager extends Component {
-    /** @type {Slot | undefined} the last slot edited since they were sorted, to show where it goes when the slots are sorted */
+    /**
+     * The last slot edited since they were sorted, to show where it goes when they are.
+     * @type {Slot | undefined}
+     */
     #edited = undefined;
 
-    /** @returns {Slot[]} the slots, in list order: earliest first, once they are sorted (the list itself is the only record of them) */
+    /**
+     * The slots, in list order: earliest first, once they are sorted (the list itself is the only record of them).
+     * @returns {Slot[]}
+     */
     get Slots() {
         return /** @type {Slot[]} */ ([...this.DataRef.TimestampList.children]);
     }
@@ -51,48 +83,75 @@ export default class TimestampManager extends Component {
     ComponentReady() {
         document.addEventListener('timezone-change', () => this.RefreshZone());
         // Times pass while the page is open: check once a minute which are behind us.
-        setInterval(() => this.#refresh(), 60 * 1000);
-        const dr = this.DataRef;
+        setInterval(() => this.#refresh(), MINUTE_MS);
 
-        dr.addTimestampBtn.addEventListener('click', () => this.AddSlot());
-        // What the slots ask of the list they are in.
-        const list = dr.TimestampList;
-        list.addEventListener('slot-edit', (e) => {
-            this.#edited = e.target;
+        const refs = this.DataRef;
+        refs.addTimestampBtn.addEventListener('click', () => this.AddSlot());
+        refs.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
+        // Clicks around the controls shouldn't open/close the section (on the buttons themselves they don't).
+        refs.DefaultStylePicker.addEventListener('click', (event) => {
+            if (!event.target.closest('button')) event.preventDefault();
+        });
+        this.#setupList();
+        this.#setupSorting();
+        this.#setupTimeline();
+        this.#setupMoveMenu();
+    }
+
+    /** What the slots ask of the list they are in. */
+    #setupList() {
+        const list = this.DataRef.TimestampList;
+        list.addEventListener('slot-edit', (event) => {
+            this.#edited = event.target;
             this.RecomputeAll();
         });
         // Slots that count from it show its new name; the others refill their list when it next gets focus.
-        list.addEventListener('slot-label-change', (e) => {
-            for (const s of this.Slots) if (s.ReferenceSlot === e.target) s.FillReferenceOptions();
+        list.addEventListener('slot-label-change', (event) => {
+            for (const slot of this.Slots) {
+                if (slot.ReferenceSlot === event.target) slot.FillReferenceOptions();
+            }
         });
-        list.addEventListener('slot-duplicate', (e) => this.DuplicateSlot(e.target));
-        list.addEventListener('slot-remove', (e) => this.RemoveSlot(e.target));
-        // Nothing changes place while slots are being edited: they are sorted once something outside the list is
-        // clicked or focused. Before that click is handled, so "Add slot" counts from the latest one.
-        const sortOutside = (e) => { if (!list.contains(e.target)) this.#sortInSight(); };
+        list.addEventListener('slot-duplicate', event => this.DuplicateSlot(event.target));
+        list.addEventListener('slot-remove', event => this.RemoveSlot(event.target));
+    }
+
+    /**
+     * Nothing changes place while slots are being edited: they are sorted once something outside the list is
+     * clicked or focused. Before that click is handled, so "Add slot" counts from the latest one.
+     */
+    #setupSorting() {
+        const list = this.DataRef.TimestampList;
+        const sortOutside = (event) => {
+            if (!list.contains(event.target)) this.#sortInSight();
+        };
         document.addEventListener('click', sortOutside, { capture: true });
         document.addEventListener('focusin', sortOutside);
         document.addEventListener('settings-change', () => this.#sortInSight());
-        dr.timeline.addEventListener('timeline-move', (e) => {
-            this.#edited = this.#slotById(e.detail.id);
-            this.#edited.MoveTo(e.detail.minutes);
+    }
+
+    #setupTimeline() {
+        const { timeline } = this.DataRef;
+        timeline.addEventListener('timeline-move', (event) => {
+            const { id, minutes } = event.detail;
+            this.#edited = this.#slotById(id);
+            this.#edited.MoveTo(minutes);
             this.RecomputeAll();
         });
-        dr.timeline.addEventListener('timeline-pick', (e) => this.#slotById(e.detail.id).Reveal());
-        dr.styleSelect.addEventListener('change', () => this.Emit('slots-change'));
-        dr.moveBtn.popoverTargetElement = dr.moveMenu;
-        // A date still being typed is not valid yet (the year goes 0002, 0020...): it moves nothing.
-        dr.firstDate.addEventListener('change', () => {
-            if (dr.firstDate.value && dr.firstDate.validity.valid) this.MoveFirstTo(dr.firstDate.value);
+        timeline.addEventListener('timeline-pick', event => this.#slotById(event.detail.id).Reveal());
+    }
+
+    #setupMoveMenu() {
+        const { moveBtn, moveMenu, firstDate, todayBtn, moveDays } = this.DataRef;
+        moveBtn.popoverTargetElement = moveMenu;
+        firstDate.addEventListener('change', () => {
+            // A date still being typed is not valid yet (the year goes 0002, 0020...): it moves nothing.
+            if (firstDate.value && firstDate.validity.valid) this.MoveFirstTo(firstDate.value);
         });
-        dr.todayBtn.addEventListener('click', () => this.MoveFirstTo(dateOf(nowUtc())));
-        dr.moveDays.addEventListener('click', (e) => {
-            const button = e.target.closest('button');
+        todayBtn.addEventListener('click', () => this.MoveFirstTo(dateOf(nowUtc())));
+        moveDays.addEventListener('click', (event) => {
+            const button = event.target.closest('button');
             if (button) this.MoveAll(Number(button.dataset.days));
         });
-
-        // Clicks around the controls shouldn't open/close the section (on the buttons themselves they don't).
-        dr.DefaultStylePicker.addEventListener('click', (e) => { if (!e.target.closest('button')) e.preventDefault(); });
     }
 
     /** This panel's part of the editor state. */
@@ -100,36 +159,51 @@ export default class TimestampManager extends Component {
         return { globalFormat: this.DataRef.styleSelect.value, slots: this.getSlots() };
     }
 
-    /** Loads a preset's default style and (a copy of) its slots. It is silent: no `slots-change` fires, so the caller syncs afterwards. */
+    /**
+     * Loads a preset's default style and (a copy of) its slots. It is silent: no `slots-change` fires, so the caller
+     * syncs afterwards.
+     */
     applyData({ globalFormat, slots: slotsData }) {
         this.DataRef.styleSelect.value = globalFormat;
         // Slots already on the page are reused, so going back a step keeps the focus and the scroll.
         const old = new Map(this.Slots.map(slot => [slot.SlotID, slot]));
         const slots = new Map(slotsData.map(({ id }) => [id, old.get(id) ?? this.#newSlot(id)]));
-        for (const [id, slot] of old) if (!slots.has(id)) slot.remove();
-        // A first slot without a date (the examples') is for now.
-        slotsData.forEach((data, i) => this.#fill(slots.get(data.id), { ...data, utc: data.utc || (i ? '' : nowUtc()) }));
+        for (const [id, slot] of old) {
+            if (!slots.has(id)) slot.remove();
+        }
+        slotsData.forEach((data, index) => {
+            // A first slot without a date (the examples') is for now.
+            const defaultUtc = index === 0 ? nowUtc() : '';
+            this.#fill(slots.get(data.id), { ...data, utc: data.utc || defaultUtc });
+        });
         // Now that every slot exists: a slot can be relative to one further down the list.
-        for (const { id, refId } of slotsData) slots.get(id).ReferenceSlot = slots.get(refId);
+        for (const { id, refId } of slotsData) {
+            slots.get(id).ReferenceSlot = slots.get(refId);
+        }
         arrangeChildren(this.DataRef.TimestampList, [...slots.values()]);
         this.#sort();
         this.RefreshZone();
     }
 
     /**
-     * Puts back an earlier `state` and shows the slot that is different, when it is only one, or one that was not there. Silent, like applyData.
+     * Puts back an earlier `state` and shows the slot that is different, when it is only one, or one that was not
+     * there. Silent, like applyData.
      * @param {TimestampManager['state']} state
      */
     restore({ globalFormat, slots }) {
         const state = { globalFormat, slots };
         if (sameJSON(state, this.state)) return;
         // A relative slot's time follows from another's.
-        const contentOf = (slot) => JSON.stringify({ ...slot.toSlotData(), utc: slot.Mode === 'fixed' ? slot.Utc : '' });
+        const contentOf = (slot) => {
+            const utc = slot.Mode === 'fixed' ? slot.Utc : '';
+            return JSON.stringify({ ...slot.toSlotData(), utc });
+        };
         const before = new Map(this.Slots.map(slot => [slot.SlotID, contentOf(slot)]));
         this.applyData(state);
         const changed = this.Slots.filter(slot => contentOf(slot) !== before.get(slot.SlotID));
         const added = changed.find(slot => !before.has(slot.SlotID));
-        (added ?? (changed.length === 1 ? changed[0] : undefined))?.Reveal();
+        const onlyChange = changed.length === 1 ? changed[0] : undefined;
+        (added ?? onlyChange)?.Reveal();
     }
 
     /** @returns {Slot} */
@@ -139,7 +213,7 @@ export default class TimestampManager extends Component {
 
     #nextSlotId() {
         const slots = this.Slots;
-        return nextSlotId(new Set(slots.map(s => s.SlotID)), slots.length + 1);
+        return nextSlotId(new Set(slots.map(slot => slot.SlotID)), slots.length + 1);
     }
 
     /** Adds a slot that counts from the last one, and lands on its label for naming it. */
@@ -147,7 +221,12 @@ export default class TimestampManager extends Component {
         const last = this.Slots.at(-1);
         const id = this.#nextSlotId();
         const slot = this.#newSlot(id);
-        this.#fill(slot, { label: `Slot ${id.toUpperCase()}`, style: '', utc: last ? '' : nowUtc(), offsetMinutes: last ? 60 : 0 });
+        this.#fill(slot, {
+            label: `Slot ${id.toUpperCase()}`,
+            style: '',
+            utc: last ? '' : nowUtc(),
+            offsetMinutes: last ? NEW_SLOT_OFFSET : 0,
+        });
         slot.ReferenceSlot = last;
         this.#landOn(slot);
     }
@@ -179,12 +258,16 @@ export default class TimestampManager extends Component {
         slot.OffsetMinutes = offsetMinutes;
     }
 
-    /** Copies a slot (right below itself, as both have the same time), with a label that doesn't clash, and lands on its label for renaming. */
+    /**
+     * Copies a slot (right below itself, as both have the same time), with a label that doesn't clash, and lands on its
+     * label for renaming.
+     */
     DuplicateSlot(source) {
-        const taken = new Set(this.Slots.map(s => s.Label.trim()));
-        const base = source.Label.trim().replace(/\s*\(\d+\)$/, '') || 'Slot';
+        const takenLabels = new Set(this.Slots.map(slot => slot.Label.trim()));
+        const withoutNumber = source.Label.trim().replace(/\s*\(\d+\)$/, '');
+        const label = uniqueName(withoutNumber || 'Slot', name => takenLabels.has(name));
         const copy = this.#newSlot(this.#nextSlotId());
-        this.#fill(copy, { ...source.toSlotData(), label: uniqueName(base, name => taken.has(name)) });
+        this.#fill(copy, { ...source.toSlotData(), label });
         source.after(copy);
         copy.ReferenceSlot = source.ReferenceSlot;
         this.#landOn(copy);
@@ -210,7 +293,8 @@ export default class TimestampManager extends Component {
 
     /** The date of the earliest dated slot, "YYYY-MM-DD" (empty when there is none). */
     get #firstDate() {
-        return this.#datedSlots.map(slot => dateOf(slot.Utc)).sort()[0] ?? '';
+        const dates = this.#datedSlots.map(slot => dateOf(slot.Utc));
+        return dates.sort()[0] ?? '';
     }
 
     /**
@@ -226,8 +310,8 @@ export default class TimestampManager extends Component {
     RemoveSlot(slot) {
         slot.remove();
         // Slots that counted from it keep their time, as fixed ones; the others refill their list when it next gets focus.
-        for (const s of this.Slots) {
-            if (s.ReferenceSlot === slot) s.MakeFixed();
+        for (const other of this.Slots) {
+            if (other.ReferenceSlot === slot) other.MakeFixed();
         }
         this.#sort(); // those may be groups of their own now
         this.RecomputeAll();
@@ -240,16 +324,28 @@ export default class TimestampManager extends Component {
      */
     #sort() {
         const slots = this.Slots;
-        const times = new Map(this.getSlots().map((data, i) => [slots[i], Date.parse(data.utc) || Infinity]));
-        let sorted = slots.toSorted((a, b) => times.get(a) - times.get(b) || 0); // Infinity - Infinity is NaN
+        const timeOf = ({ utc }) => Date.parse(utc) || Infinity;
+        const times = new Map(this.getSlots().map((data, index) => [slots[index], timeOf(data)]));
+        const sorted = slots.toSorted((a, b) => times.get(a) - times.get(b) || 0); // Infinity - Infinity is NaN
         for (const slot of slots) delete slot.dataset.group;
-        if (isOn(SETTINGS.slotGroups)) {
-            const groups = Map.groupBy(sorted, slot => slot.Origin);
-            sorted = [...groups.values()].flat();
-            // One group alone has nothing to be told apart from.
-            if (groups.size > 1) for (const [origin, [first]] of groups) first.dataset.group = origin ? origin.Label || origin.SlotID : 'No fixed date';
+        const arranged = isOn(SETTINGS.slotGroups) ? this.#group(sorted) : sorted;
+        return arrangeChildren(this.DataRef.TimestampList, arranged);
+    }
+
+    /**
+     * Brings the slots that count from the same fixed one together, and writes over each group which one that is.
+     * @param {Slot[]} sorted
+     * @returns {Slot[]}
+     */
+    #group(sorted) {
+        const groups = Map.groupBy(sorted, slot => slot.Origin);
+        // One group alone has nothing to be told apart from.
+        if (groups.size > 1) {
+            for (const [origin, [first]] of groups) {
+                first.dataset.group = origin ? origin.Label || origin.SlotID : 'No fixed date';
+            }
         }
-        return arrangeChildren(this.DataRef.TimestampList, sorted);
+        return [...groups.values()].flat();
     }
 
     /** Sorts the slots by sliding them to their new places, and lights up the one just edited if it got another. */
@@ -257,29 +353,32 @@ export default class TimestampManager extends Component {
         const edited = this.#edited;
         this.#edited = undefined;
         const before = this.Slots;
-        const tops = before.map(slot => slot.getBoundingClientRect().top);
+        const oldTops = before.map(slot => slot.getBoundingClientRect().top);
         if (!this.#sort()) return;
         this.RecomputeAll();
 
-        if (edited && before.indexOf(edited) !== this.Slots.indexOf(edited)) edited.LightUp();
+        const hasEditedMoved = edited && before.indexOf(edited) !== this.Slots.indexOf(edited);
+        if (hasEditedMoved) edited.LightUp();
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        before.forEach((slot, i) => {
-            const distance = tops[i] - slot.getBoundingClientRect().top;
-            const zIndex = slot === edited ? 1 : 0; // the edited one goes over the rest
-            if (distance) slot.animate([{ transform: `translateY(${distance}px)`, zIndex }, { transform: 'none', zIndex }], { duration: 300, easing: 'ease-out' });
+        before.forEach((slot, index) => {
+            const distance = oldTops[index] - slot.getBoundingClientRect().top;
+            if (distance) slideFrom(slot, distance, slot === edited);
         });
     }
 
     /** The slots' data, relative times resolved (a fresh copy on every call). */
     getSlots() {
-        const slots = this.Slots.map(s => s.toSlotData());
+        const slots = this.Slots.map(slot => slot.toSlotData());
         recomputeRelativeTimestamps(slots);
         return slots;
     }
 
-    /** Every date field shows its instant again: the zone dates are typed in changed, or the slots were just loaded. Nothing is saved. */
+    /**
+     * Every date field shows its instant again: the zone dates are typed in changed, or the slots were just loaded.
+     * Nothing is saved.
+     */
     RefreshZone() {
-        this.Slots.forEach(s => s.RefreshZone());
+        this.Slots.forEach(slot => slot.RefreshZone());
         this.#refresh();
     }
 
@@ -292,21 +391,19 @@ export default class TimestampManager extends Component {
     // Each slot shows its resolved time and whether another slot has the same label; the panel counts the times
     // already past, "Move all" shows the earliest date, and the timeline draws them.
     #refresh() {
-        this.DataRef.firstDate.value = this.#firstDate;
+        const { firstDate, timeline, pastNote } = this.DataRef;
+        firstDate.value = this.#firstDate;
         const items = this.Slots;
         const slots = this.getSlots();
-        const labelCounts = new Map();
-        for (const s of slots) {
-            const key = s.label.trim();
-            if (key) labelCounts.set(key, (labelCounts.get(key) || 0) + 1);
-        }
-        slots.forEach((s, i) => {
-            items[i].ComputedTime = s.utc || '';
-            items[i].Duplicate = labelCounts.get(s.label.trim()) > 1;
+        const slotsByLabel = Map.groupBy(slots, slot => slot.label.trim());
+        slots.forEach(({ label, utc }, index) => {
+            const key = label.trim();
+            items[index].ComputedTime = utc || '';
+            items[index].Duplicate = key !== '' && slotsByLabel.get(key).length > 1;
         });
-        this.DataRef.timeline.Slots = slots;
-        const past = items.filter(item => item.Past).length;
-        this.DataRef.pastNote.textContent = past ? `${past} in the past` : '';
-        this.DataRef.pastNote.hidden = !past;
+        timeline.Slots = slots;
+        const pastCount = items.filter(item => item.Past).length;
+        pastNote.textContent = pastCount ? `${pastCount} in the past` : '';
+        pastNote.hidden = !pastCount;
     }
 }

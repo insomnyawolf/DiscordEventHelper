@@ -1,5 +1,9 @@
 import Component from '../component.js';
 
+/** How long a message stays: longer when there is something to click. */
+const TOAST_MS = 3500;
+const ACTION_TOAST_MS = 8000;
+
 /**
  * The page's short messages, stacked in the bottom corner. Each goes away by itself. The element is
  * the live region (role="status" in index.html), so screen readers read each message out.
@@ -19,7 +23,7 @@ export default class ToastStack extends Component {
     toast.classList.toggle('error', isError);
     text.textContent = message;
 
-    const timer = setTimeout(dismiss, action ? 8000 : 3500);
+    const timer = setTimeout(dismiss, action ? ACTION_TOAST_MS : TOAST_MS);
     function dismiss() {
       clearTimeout(timer);
       toast.remove();

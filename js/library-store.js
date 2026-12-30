@@ -12,46 +12,56 @@ import { showToast } from './ui.js';
  * @returns {ReturnType<typeof createStore>}
  */
 export function createLibraryStore({ library, history }) {
-  let resolvingConflict = false;
+  let isResolvingConflict = false;
   let queuedRemote = null;
 
   const store = createStore(STORAGE_STATE_KEY, {
     read: () => ({ ...library.persistable, savedAt: Date.now() }),
-    accept: value => Array.isArray(value?.customPresets) ? value : undefined,
+    accept: value => (Array.isArray(value?.customPresets) ? value : undefined),
     // `savedAt` is when, not what: it alone changing is nothing to write.
-    same: (a, b) => a.selectedPresetId === b?.selectedPresetId && sameList(a.customPresets, b.customPresets),
+    same: (a, b) => a.selectedPresetId === b?.selectedPresetId
+      && sameList(a.customPresets, b.customPresets),
     onRemote: merge,
   });
 
   async function merge(remote) {
-    if (resolvingConflict) {
+    if (isResolvingConflict) {
       queuedRemote = remote;
       return;
     }
     // After a modal, the newest save that arrived meanwhile is merged next.
     for (let next = remote; next; next = queuedRemote) {
       queuedRemote = null;
-      const { needsWrite, selectionChanged, conflict, changes } = library.mergeRemote(next);
+      const { needsWrite, hasSelectionChanged, conflict, changes } = library.mergeRemote(next);
       if (changes.size) history.rebase(step => withChanges(step, changes));
-      if (selectionChanged) {
+      if (hasSelectionChanged) {
         history.openPreset();
         showToast('The preset you had open was deleted in another tab');
       } else if (conflict) {
-        resolvingConflict = true;
-        const name = library.getPreset(conflict.id).name;
-        const loadTheirs = await confirmAction(
-          'Changed in Another Tab',
-          `"${name}" was edited in another tab. Load that version, or keep the one in this tab? Keeping yours replaces theirs.`,
-          { confirm: 'Load theirs', cancel: 'Keep mine', dismissable: false },
-        );
-        resolvingConflict = false;
-        if (loadTheirs) library.adoptRemote(conflict);
-        else library.keepMine();
+        isResolvingConflict = true;
+        await resolveConflict(conflict);
+        isResolvingConflict = false;
         history.openPreset();
       } else if (needsWrite) {
         store.save();
       }
     }
+  }
+
+  /**
+   * Asks which version of the open preset to keep, and takes it.
+   * @param {import('./presets.js').Preset} theirs the other tab's version
+   */
+  async function resolveConflict(theirs) {
+    const { name } = library.getPreset(theirs.id);
+    const shouldLoadTheirs = await confirmAction(
+      'Changed in Another Tab',
+      `"${name}" was edited in another tab. Load that version, or keep the one in this tab? `
+        + 'Keeping yours replaces theirs.',
+      { confirm: 'Load theirs', cancel: 'Keep mine', dismissable: false },
+    );
+    if (shouldLoadTheirs) library.adoptRemote(theirs);
+    else library.keepMine();
   }
 
   return store;
